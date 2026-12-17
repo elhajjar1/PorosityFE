@@ -44,8 +44,9 @@ SUPPORTED_FAILURE_CRITERIA: tuple[str, ...] = ('tsai_wu', 'hashin', 'max_stress'
 #: stand-in and still takes the coefficient of its own entry here
 #: (``sigma_3t``, ``tau_13``), not the stand-in's.
 #: ``sigma_2c`` has no dataset and takes the in-plane shear coefficient,
-#: transverse compression being a matrix shear failure; the choice does
-#: not move the validation of the FE path (theory page on failure).
+#: transverse compression being a matrix shear failure; another choice
+#: moves the validation error of the FE strengths by 0.03 percentage
+#: points at most (theory page on failure).
 EMPIRICAL_STRENGTH_MODES: dict[str, str] = {
     'sigma_1t': 'tension',
     'sigma_1c': 'compression',

@@ -38,9 +38,18 @@ The laminate and the scope of a run are options:
   production coupon mesh; ``ilss`` on the ASTM D2344 short beam;
   ``flexure_3pt`` / ``flexure_4pt`` on the ASTM D7264 specimen), written
   to ``porosity_fe_<loading>_<config>_<Vp>.json`` with one summary line.
-  The FE strength rests on an uncalibrated heuristic
+  By default the FE strength rests on an uncalibrated heuristic
   (:doc:`theory/failure`): take the size of a strength knockdown from the
-  sweep.
+  sweep, or pass ``--strength-degradation empirical``.
+- ``--strength-degradation {stiffness,empirical}`` sets the rule that
+  degrades the FE ply strengths, with ``--fe``, ``--fe-uq``,
+  ``--delamination`` or ``--material-cards``. ``stiffness`` (default) is
+  the heuristic; ``empirical`` (opt-in) puts each ply strength on the
+  calibrated Judd-Wright law of its mode at the element's void content
+  (:doc:`theory/failure`, "Calibrated strengths"). Only the failure
+  indices, the first-ply-failure load factors and the strengths on a card
+  change; the JSON records the rule (``solver.strength_degradation``, or
+  ``fe_uq.strength_degradation``), and the summary line names it.
 - ``--required-knockdown R`` adds the allowable porosity of the laminate:
   the largest void content at which each strength mode still retains the
   fraction ``R`` of its pristine strength, for the three laws, with the
@@ -77,7 +86,9 @@ The laminate and the scope of a run are options:
   elements (``*ELASTIC, TYPE=ENGINEERING CONSTANTS`` or ``MAT9``) instead
   of shells (``TYPE=LAMINA`` with ``*FAIL STRESS``, or ``MAT8``), and
   ``--porosity-degradation`` selects the stiffness mapping. The strengths
-  carry the same uncalibrated heuristic as the FE failure indices.
+  carry the same rule as the FE failure indices: the uncalibrated
+  heuristic by default, the calibrated law with
+  ``--strength-degradation empirical``; the card header says which.
 
 .. code-block:: bash
 
@@ -229,6 +240,15 @@ pipeline's, and adds an "FE path" section to
 change. The FE moduli match the data as laminate theory does; the FE
 strengths rest on an uncalibrated heuristic and do not (see
 :doc:`theory/failure`, "Degraded strengths").
+
+``--fe-strength empirical`` (with ``--fe``) runs the FE solver with the
+opt-in strength rule instead
+(``FESolver(strength_degradation='empirical')``; :doc:`theory/failure`,
+"Calibrated strengths"). The FE strength error then falls from 21.7 % to
+6.7 % over the bundled datasets, against 6.0 % for the empirical
+pipeline; the moduli do not change. The coefficients of that rule were
+fitted to these datasets, so this shows that the FE path reproduces them
+and is not an independent check; the report says so.
 
 Exit codes: ``0`` when the report was written (datasets that failed to
 load are listed as ``[ERROR]`` in the summary), ``2`` when the datasets

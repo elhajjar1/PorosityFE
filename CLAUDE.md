@@ -106,8 +106,14 @@ different numerical answers for the same inputs**, not the same answer:
   and the knockdown's pristine reference follows `solver`, so `'cg'`
   factorizes nothing. Strength degradation uses a
   heuristic `strength ~ sqrt(stiffness_retention)` scaling (see
-  `degraded_strengths` in `fe/failure.py`). The FE path **does** pick up
-  distribution-shape differences. `solver.py` holds only the
+  `degraded_strengths` in `fe/failure.py`); the opt-in
+  `strength_degradation='empirical'` (constructor, or `solve()` for one
+  call) puts each ply strength on the calibrated Judd-Wright law of its
+  mode at the element's `Vp` instead (`EMPIRICAL_STRENGTH_MODES`; `Z_t`
+  and `S_13` take their own mode's coefficient even when a stand-in fills
+  them). Only the failure quantities read the rule, so no cache is keyed on
+  it, and it must never become the default without the owner's decision.
+  The FE path **does** pick up distribution-shape differences. `solver.py` holds only the
   orchestration; the steps live in private `fe/` modules: `_load_cases`
   (loading modes, checks, BC dispatch), `_constrained_solve` (elimination,
   LU cache, CG), `_knockdown` (pristine reference, solved before the
@@ -292,8 +298,10 @@ copy in `screenshots/` is rendered at `savefig.dpi` 110).
 against the strength and modulus datasets, one solve per data point, and
 reports its MAE apart from the headline: the FE moduli match the data, the
 FE first-ply-failure strengths (the uncalibrated `sqrt` heuristic) do not.
-Its full-database numbers are pinned by a test behind
-`POROSITY_FE_VALIDATION=1` (about a minute).
+`--fe-strength empirical` runs the opt-in strength rule instead (6.67 %
+against 21.71 % on the strengths; its coefficients were fitted to these
+data). The full-database numbers of both are pinned by tests behind
+`POROSITY_FE_VALIDATION=1` (about a minute each).
 
 ### Streamlit app bootstrap
 
