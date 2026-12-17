@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import sys
+import textwrap
 import warnings
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any, Dict
@@ -663,9 +664,11 @@ def _run_one_dataset(path: str):
                 'predicted': pred,
                 'mae': mae,
                 # The MAE and the point count leave out the normalization
-                # anchors (_baseline_anchors); the lists above keep them.
+                # anchors (_baseline_anchors); the lists above keep them,
+                # and 'baseline' marks them.
                 'n_points': len(scored),
                 'n_baseline_points': len(vp) - len(scored),
+                'baseline': anchors,
                 **extra,
             }
             # Issue #65: surface a per-point 1-sigma validation band when
@@ -693,7 +696,7 @@ def _run_one_dataset_fe(path: str):
     ``(name, dataset_results)`` with one entry per strength or modulus
     property: the keys of the empirical entry (``vp_pcts``,
     ``experimental``, ``predicted``, ``mae``, ``n_points``,
-    ``n_baseline_points``) plus ``loading`` (the FE loading) and
+    ``n_baseline_points``, ``baseline``) plus ``loading`` (the FE loading) and
     ``quantity`` (``'stiffness'`` or ``'first_ply_failure'``). The
     toughness properties are left out. Top-level, so it can be sent to a
     worker process.
@@ -731,6 +734,7 @@ def _run_one_dataset_fe(path: str):
                                    [exp[i] for i in scored]),
                 'n_points': len(scored),
                 'n_baseline_points': len(vp) - len(scored),
+                'baseline': anchors,
                 'loading': _FE_PROPERTY_LOADING[prop_key][0],
                 'quantity': ('stiffness' if prop_key in _MODULUS_PROPS
                              else 'first_ply_failure'),
@@ -868,6 +872,320 @@ def _emit_per_paper_band_pngs(results: Dict[str, Any], output_dir: str) -> list:
             plt.close(fig)
             written.append(png_path)
     return written
+
+
+# ----------------------------------------------------------------------
+# Parity plots: predicted against measured, per property
+# ----------------------------------------------------------------------
+
+#: Panel titles of the parity figures, in panel order; a property that is
+#: not listed is appended under its own name.
+_PARITY_TITLES = {
+    'compression_strength': 'Compression strength',
+    'tensile_strength': 'Tensile strength',
+    'shear_strength': 'In-plane shear strength',
+    'ilss': 'Interlaminar shear strength',
+    'transverse_tensile_strength': 'Transverse tensile strength',
+    'tensile_modulus': 'Tensile modulus',
+    'transverse_tensile_modulus': 'Transverse tensile modulus',
+    'shear_modulus': 'In-plane shear modulus',
+    'flexural_modulus': 'Flexural modulus',
+    'G_Ic': 'Mode I toughness G_Ic',
+    'G_IIc': 'Mode II toughness G_IIc',
+}
+
+#: Half-width (percent of the measured value) of the band drawn around the
+#: 1:1 line of a parity plot, and of the "within" count of its panels.
+PARITY_BAND_PCT = 10.0
+
+#: File names of the parity figures of :func:`generate_parity_plots`.
+PARITY_PNG_EMPIRICAL = 'validation_parity_strength_modulus.png'
+PARITY_PNG_TOUGHNESS = 'validation_parity_toughness.png'
+PARITY_PNG_FE = 'validation_parity_fe.png'
+
+
+def parity_points(results: Dict[str, Any],
+                  toughness: bool | None = None) -> Dict[str, Dict[str, list]]:
+    """The scored (measured, predicted) pairs of a validation run, by property.
+
+    Parameters
+    ----------
+    results:
+        The result of :func:`run_all_datasets` or :func:`run_all_datasets_fe`.
+    toughness:
+        ``True`` keeps the interlaminar toughness properties only, ``False``
+        the strength and modulus ones only, ``None`` (default) all of them.
+
+    Returns
+    -------
+    dict
+        ``{property: {'dataset': [...], 'vp_pct': [...], 'measured': [...],
+        'predicted': [...]}}``, the four lists parallel, one entry per data
+        point. Measured and predicted values are normalized to the
+        dataset's baseline. The baseline anchors (1 by construction, the
+        entry's ``baseline`` mask) are left out, as they are from the MAE,
+        and so are datasets and properties that failed. An entry without
+        the mask (results built by hand) drops the points measured and
+        predicted at exactly 1. Properties are in the panel order of the
+        parity figures.
+    """
+    found: Dict[str, Dict[str, list]] = {}
+    for ds_name, ds_results in sorted(results.items()):
+        if 'error' in ds_results:
+            continue
+        for prop, entry in sorted(ds_results.items()):
+            if 'error' in entry or 'skipped' in entry:
+                continue
+            if toughness is not None and (prop in _TOUGHNESS_PROPS) != toughness:
+                continue
+            rows = found.setdefault(
+                prop, {'dataset': [], 'vp_pct': [], 'measured': [], 'predicted': []})
+            anchors = entry.get('baseline')
+            if anchors is None:
+                # Results built by hand, without the mask of the runners.
+                anchors = [float(e) == 1.0 and float(q) == 1.0
+                           for e, q in zip(entry['experimental'], entry['predicted'],
+                                           strict=True)]
+            for vp, exp, pred, anchor in zip(
+                    entry['vp_pcts'], entry['experimental'], entry['predicted'],
+                    anchors, strict=True):
+                if anchor:
+                    continue
+                rows['dataset'].append(ds_name)
+                rows['vp_pct'].append(float(vp))
+                rows['measured'].append(float(exp))
+                rows['predicted'].append(float(pred))
+    order = [p for p in _PARITY_TITLES if p in found]
+    order += sorted(p for p in found if p not in _PARITY_TITLES)
+    return {p: found[p] for p in order if found[p]['measured']}
+
+
+def parity_statistics(points: Dict[str, list]) -> Dict[str, Any]:
+    """Agreement of one property's parity points (:func:`parity_points`).
+
+    ``mae`` (percent over the points, as :func:`compute_mae`),
+    ``dataset_mae`` (the mean of the datasets' own MAEs, the
+    property-weighted form of the report's tables), ``within_band`` (the
+    fraction of points whose prediction is within :data:`PARITY_BAND_PCT`
+    percent of the measured value), ``n_points``, ``n_datasets``, and the
+    dataset with the largest MAE (``worst_dataset``, ``worst_mae``).
+    """
+    measured = np.asarray(points['measured'], dtype=float)
+    predicted = np.asarray(points['predicted'], dtype=float)
+    datasets = np.asarray(points['dataset'])
+    err = np.abs(predicted - measured) / np.maximum(np.abs(measured), 1e-12) * 100.0
+    per_dataset = {str(d): float(err[datasets == d].mean())
+                   for d in sorted(set(datasets.tolist()))}
+    worst = max(per_dataset, key=lambda d: per_dataset[d])
+    return {
+        'mae': float(err.mean()),
+        'dataset_mae': float(np.mean(list(per_dataset.values()))),
+        'within_band': float(np.mean(err <= PARITY_BAND_PCT)),
+        'n_points': int(err.size),
+        'n_datasets': len(per_dataset),
+        'worst_dataset': worst,
+        'worst_mae': per_dataset[worst],
+    }
+
+
+def _parity_panel(ax, points: Dict[str, list], title: str, norm) -> None:
+    """One property's parity panel: the 1:1 line, the band and the points."""
+    x = np.asarray(points['measured'], dtype=float)
+    y = np.asarray(points['predicted'], dtype=float)
+    vp = np.asarray(points['vp_pct'], dtype=float)
+    lo, hi = float(min(x.min(), y.min())), float(max(x.max(), y.max(), 1.0))
+    pad = max(0.06 * (hi - lo), 0.02)
+    lo, hi = max(lo - pad, 0.0), hi + pad
+    line = np.array([lo, hi])
+    band = PARITY_BAND_PCT / 100.0
+    ax.fill_between(line, (1.0 - band) * line, (1.0 + band) * line, color='0.92',
+                    linewidth=0, zorder=0)
+    ax.plot(line, line, color='0.25', linewidth=1.2, zorder=2)
+    order = np.argsort(vp, kind='stable')
+    ax.scatter(x[order], y[order], c=vp[order], norm=norm, s=30, edgecolors='white',
+               linewidths=0.7, zorder=3)
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    ax.set_aspect('equal')
+    stats = parity_statistics(points)
+    several = stats['n_datasets'] > 1
+    lines = [f"MAE {stats['mae']:.1f} % by point"
+             + (f", {stats['dataset_mae']:.1f} % by dataset" if several else ""),
+             f"{stats['n_points']} points in {stats['n_datasets']} "
+             f"dataset{'s' if several else ''}, "
+             f"{100.0 * stats['within_band']:.0f} % within ±{PARITY_BAND_PCT:g} %"]
+    if several:
+        lines.append(f"Largest dataset MAE: {stats['worst_dataset']} "
+                     f"({stats['worst_mae']:.0f} %)")
+    ax.set_title(title, loc='left', fontsize=11, pad=8 + 13 * len(lines))
+    ax.annotate("\n".join(lines), xy=(0.0, 1.0), xycoords='axes fraction',
+                xytext=(0, 5), textcoords='offset points', ha='left', va='bottom',
+                fontsize=8, color='0.3', linespacing=1.35)
+
+
+def _emit_parity_png(points: Dict[str, Dict[str, list]], path: str, title: str,
+                     note: str, predicted_label: str = 'Predicted') -> str | None:
+    """Write one parity figure (a panel per property of ``points``).
+
+    Returns ``path``, or ``None`` (and writes nothing) without points.
+    """
+    props = list(points)
+    if not props:
+        return None
+    ncols = min(3, len(props))
+    nrows = -(-len(props) // ncols)
+    width = 4.0 * ncols
+    measured = np.concatenate([points[p]['measured'] for p in props])
+    predicted = np.concatenate([points[p]['predicted'] for p in props])
+    err = np.abs(predicted - measured) / np.maximum(np.abs(measured), 1e-12) * 100.0
+    # No-break spaces keep a number and its unit on one line when wrapped.
+    overall = (f"All panels: MAE {err.mean():.1f}\u00a0% over {err.size} points, "
+               f"{100.0 * np.mean(err <= PARITY_BAND_PCT):.0f}\u00a0% within "
+               f"±{PARITY_BAND_PCT:g}\u00a0%.")
+    # The header is wrapped to the figure's width (about 8.5 characters of
+    # the title and 13.5 of the note per inch) and the panels start below it.
+    head = textwrap.fill(title, width=int(8.5 * width))
+    body = "\n".join(textwrap.fill(line, width=int(13.5 * width))
+                     for line in f"{note}\n{overall}".split("\n"))
+    head_in = 0.27 * (head.count("\n") + 1)
+    header = 0.15 + head_in + 0.1 + 0.18 * (body.count("\n") + 1)
+    # One column is too narrow for the key beside the colour bar: stack them.
+    stacked = ncols == 1
+    foot = 2.1 if stacked else 1.3
+    height = header + 4.1 * nrows + 0.3 + foot
+    fig, axes = plt.subplots(nrows, ncols, figsize=(width, height), squeeze=False)
+    vmax = max(max(points[p]['vp_pct']) for p in props)
+    norm = matplotlib.colors.Normalize(0.0, vmax if vmax > 0.0 else 1.0)
+    for k, prop in enumerate(props):
+        ax = axes[k // ncols][k % ncols]
+        _parity_panel(ax, points[prop], _PARITY_TITLES.get(prop, prop.replace('_', ' ')),
+                      norm)
+        if k % ncols == 0:
+            ax.set_ylabel(f"{predicted_label} (fraction of baseline)", fontsize=10)
+        if k + ncols >= len(props):
+            ax.set_xlabel("Measured (fraction of baseline)", fontsize=10)
+    for k in range(len(props), nrows * ncols):
+        axes[k // ncols][k % ncols].set_visible(False)
+
+    fig.text(0.012, 1.0 - 0.15 / height, head, ha='left', va='top', fontsize=13,
+             fontweight='bold')
+    fig.text(0.012, 1.0 - (0.25 + head_in) / height, body, ha='left', va='top',
+             fontsize=9, color='0.3', linespacing=1.4)
+    fig.subplots_adjust(left=0.24 / ncols + 0.02, right=0.985,
+                        top=1.0 - (header + 1.0) / height, bottom=foot / height,
+                        wspace=0.3, hspace=0.75)
+    cax = fig.add_axes((0.2, 0.55 / height, 0.7, 0.13 / height) if stacked
+                       else (0.58, 0.55 / height, 0.38, 0.13 / height))
+    colorbar = fig.colorbar(matplotlib.cm.ScalarMappable(norm=norm), cax=cax,
+                            orientation='horizontal')
+    colorbar.set_label('Void content (%)', fontsize=9)
+    colorbar.ax.tick_params(labelsize=8)
+    key = [plt.Line2D([], [], color='0.25', linewidth=1.2, label='1:1, perfect agreement'),
+           matplotlib.patches.Patch(color='0.92',
+                                    label=f'within ±{PARITY_BAND_PCT:g} % of measured')]
+    fig.legend(handles=key, loc='center left', frameon=False, fontsize=9,
+               bbox_to_anchor=(0.04, (1.25 if stacked else 0.6) / height),
+               ncol=1 if stacked else 2)
+    fig.savefig(path)
+    plt.close(fig)
+    return path
+
+
+def generate_parity_plots(results: Dict[str, Any], output_dir: str | None = None,
+                          fe_results: Dict[str, Any] | None = None) -> list:
+    """Write the parity figures of a validation run: predicted against measured.
+
+    One panel per property, every scored point of every dataset
+    (:func:`parity_points`), coloured by void content, with the 1:1 line of
+    perfect agreement and a band of :data:`PARITY_BAND_PCT` percent of the
+    measured value around it. Both axes are normalized to each dataset's
+    baseline. Each panel gives the MAE (over its points, and averaged by
+    dataset as the report's tables do), the share of points in the band and
+    the dataset that is furthest off.
+
+    - :data:`PARITY_PNG_EMPIRICAL`: the empirical path, strength (the
+      Judd-Wright law) and modulus (Mori-Tanaka micromechanics);
+    - :data:`PARITY_PNG_TOUGHNESS`: the interlaminar toughness (the
+      exponential law, uncalibrated placeholders), when the run has
+      toughness data;
+    - :data:`PARITY_PNG_FE`: the FE path, with ``fe_results``.
+
+    Parameters
+    ----------
+    results:
+        The result of :func:`run_all_datasets`.
+    output_dir:
+        Where to write (default: the current directory).
+    fe_results:
+        The result of :func:`run_all_datasets_fe`, optional.
+
+    Returns
+    -------
+    list of str
+        The paths written, in the order above; a figure without points is
+        not written.
+    """
+    if output_dir is None:
+        output_dir = os.getcwd()
+    normalized = ("Both axes are normalized to the dataset's baseline; the baseline "
+                  "points, 1 by construction, are left out.")
+    figures = [
+        (parity_points(results, toughness=False), PARITY_PNG_EMPIRICAL,
+         "Empirical model against experiment: strength and stiffness",
+         "Strengths by the Judd-Wright law, moduli by Mori-Tanaka micromechanics. "
+         + normalized, 'Predicted'),
+        (parity_points(results, toughness=True), PARITY_PNG_TOUGHNESS,
+         "Empirical model against experiment: interlaminar toughness",
+         "Exponential porosity law with its uncalibrated placeholder coefficients. "
+         + normalized, 'Predicted'),
+    ]
+    if fe_results is not None:
+        figures.append(
+            (parity_points(fe_results, toughness=False), PARITY_PNG_FE,
+             "FE model against experiment: strength and stiffness",
+             "Moduli from the solve's stiffness; strengths are the first-ply failure "
+             "load of the uncalibrated sqrt(stiffness retention) heuristic.\n"
+             + normalized, 'FE predicted'))
+    written = []
+    for points, name, title, note, label in figures:
+        path = _emit_parity_png(points, os.path.join(output_dir, name), title, note,
+                                label)
+        if path is not None:
+            written.append(path)
+    return written
+
+
+def _parity_report_lines(written: list, fe: bool = False) -> list:
+    """The parity-plot section of the detail report for the figures
+    ``written`` (:func:`generate_parity_plots`); empty without any.
+
+    ``fe=False`` is the "Parity plots" section of the empirical figures;
+    ``fe=True`` the subsection that closes the "FE path" section, so the
+    report without FE results stays a prefix of the report with them.
+    """
+    names = [os.path.basename(path) for path in written]
+    names = [n for n in names if (n == PARITY_PNG_FE) == fe]
+    if not names:
+        return []
+    captions = {
+        PARITY_PNG_EMPIRICAL: 'Empirical path, strength and modulus',
+        PARITY_PNG_TOUGHNESS: 'Empirical path, interlaminar toughness '
+                              '(uncalibrated placeholder law)',
+        PARITY_PNG_FE: 'FE path, strength and modulus',
+    }
+    lines = [
+        '',
+        '### Parity plot of the FE path' if fe else '## Parity plots',
+        '',
+        f'Predicted against measured, one panel per property and one point per '
+        f'scored data point, coloured by void content. The line is 1:1 (perfect '
+        f'agreement) and the band ±{PARITY_BAND_PCT:g} % of the measured value.',
+        '',
+    ]
+    for name in names:
+        lines.append(f'- {captions[name]}: `{name}`')
+        lines.extend(['', f'![{captions[name]}]({name})', ''])
+    return lines
 
 
 def _toughness_report_lines(results: Dict[str, Any]) -> list:
@@ -1029,7 +1347,8 @@ def _fe_report_lines(fe_results: Dict[str, Any], results: Dict[str, Any]) -> lis
 
 def generate_master_report(results: Dict[str, Any], output_dir: str = None,
                            emit_band_pngs: bool = False,
-                           fe_results: Dict[str, Any] | None = None):
+                           fe_results: Dict[str, Any] | None = None,
+                           emit_parity_pngs: bool = True):
     """Generate master validation report (PNG plot + Markdown table).
 
     Parameters
@@ -1050,6 +1369,12 @@ def generate_master_report(results: Dict[str, Any], output_dir: str = None,
         one: the FE MAE, overall and by category, and a row per entry
         beside the empirical MAE. The plot and the overall MAE do not
         change.
+    emit_parity_pngs:
+        When True (default), also write the parity figures of
+        :func:`generate_parity_plots` (predicted against measured, a panel
+        per property; the FE one with ``fe_results``) and list them in the
+        Markdown report: a "Parity plots" section, and the FE figure at the
+        end of the "FE path" section.
     """
     if output_dir is None:
         # Default to cwd, not the package directory: when running inside a
@@ -1145,8 +1470,12 @@ def generate_master_report(results: Dict[str, Any], output_dir: str = None,
                 md_lines.append(f"| {ds_name} | {prop} | {r['n_points']} | {r['mae']:.2f} |")
 
     md_lines.extend(_toughness_report_lines(results))
+    parity = (generate_parity_plots(results, output_dir, fe_results=fe_results)
+              if emit_parity_pngs else [])
+    md_lines.extend(_parity_report_lines(parity))
     if fe_results is not None:
         md_lines.extend(_fe_report_lines(fe_results, results))
+        md_lines.extend(_parity_report_lines(parity, fe=True))
 
     md_path = os.path.join(output_dir, 'validation_detail_report.md')
     with open(md_path, 'w', encoding='utf-8', newline='') as f:

@@ -12,6 +12,18 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Parity plots in the validation report.** `validate_porosity` now writes
+  predicted-against-measured figures with the 1:1 line of perfect agreement
+  and a ±10 % band, one panel per property and one dot per scored data point,
+  coloured by void content: `validation_parity_strength_modulus.png`,
+  `validation_parity_toughness.png` and, with `--fe`,
+  `validation_parity_fe.png`. Each panel gives its MAE by point and by
+  dataset, the share of points in the band and the dataset furthest off;
+  the detail report lists the figures and `--no-parity-plots` skips them.
+  `generate_parity_plots`, `parity_points` and `parity_statistics`
+  (`validation.validate_all`) do the same in Python, and every result entry
+  of `run_all_datasets` / `run_all_datasets_fe` gains a `baseline` mask of
+  its normalization anchors. No prediction or MAE changes.
 - **Hybrid laminates.** A `PlyStack` lists every ply's material and
   thickness, bottom to top, and stands in for the material of
   `PorosityField`, `CompositeMesh` and `FESolver` (the angles stay
@@ -1627,6 +1639,12 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **The cloud-session start hook left Python unable to import the package.**
+  `.claude/hooks/session-start.sh` installed CI's lint pin `numpy<2` into the
+  environment that runs the tests; SciPy now needs NumPy 2, so
+  `import porosity_fe` (and every test) failed there. The pin now goes into
+  its own environment, `~/.cache/porosity-fe-lint`, which only mypy uses;
+  the run-time environment is unpinned and repairs itself.
 - **FE orchestration review, November 2026.** Each defect was reproduced
   first; the tests are in `tests/test_review_fe_fixes.py` (and the
   zero-load ones in `test_fe_solver.py` and `test_fe_flexure.py`).

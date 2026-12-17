@@ -127,7 +127,9 @@ class TestRunOneDatasetFe:
         assert name == 'syn'
         ilss = results['ilss']
         assert set(ilss) == {'vp_pcts', 'experimental', 'predicted', 'mae',
-                             'n_points', 'n_baseline_points', 'loading', 'quantity'}
+                             'n_points', 'n_baseline_points', 'baseline', 'loading',
+                             'quantity'}
+        assert ilss['baseline'] == [True, False, False]
         assert ilss['loading'] == 'ilss' and ilss['quantity'] == 'first_ply_failure'
         assert ilss['predicted'] == predict_fe(ds, 'ilss', VP)
         assert ilss['n_points'] == 2 and ilss['n_baseline_points'] == 1

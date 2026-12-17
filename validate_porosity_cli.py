@@ -150,6 +150,13 @@ def _build_arg_parser() -> argparse.ArgumentParser:
              'reported apart from the overall MAE.',
     )
     parser.add_argument(
+        '--no-parity-plots', action='store_true',
+        help='Skip the parity figures (predicted against measured, a panel '
+             'per property with the 1:1 line): validation_parity_'
+             'strength_modulus.png, validation_parity_toughness.png and, '
+             'with --fe, validation_parity_fe.png.',
+    )
+    parser.add_argument(
         '--version', action='version',
         version=f'validate_porosity {_resolve_version()}',
     )
@@ -172,6 +179,9 @@ def main(argv=None) -> int:
     # Import after path setup
     try:
         from validation.validate_all import (
+            PARITY_PNG_EMPIRICAL,
+            PARITY_PNG_FE,
+            PARITY_PNG_TOUGHNESS,
             generate_master_report,
             run_all_datasets,
             run_all_datasets_fe,
@@ -212,9 +222,9 @@ def main(argv=None) -> int:
     Path(args.output_dir).mkdir(parents=True, exist_ok=True)
 
     # Generate report
-    plot_path, md_path = generate_master_report(results,
-                                                  output_dir=args.output_dir,
-                                                  fe_results=fe_results)
+    plot_path, md_path = generate_master_report(
+        results, output_dir=args.output_dir, fe_results=fe_results,
+        emit_parity_pngs=not args.no_parity_plots)
 
     # Print summary
     n_datasets_ok = 0
@@ -240,6 +250,14 @@ def main(argv=None) -> int:
     print()
     print(f"Report: {plot_path}")
     print(f"Detail: {md_path}")
+    if not args.no_parity_plots:
+        names = [PARITY_PNG_EMPIRICAL, PARITY_PNG_TOUGHNESS]
+        if args.fe:
+            names.append(PARITY_PNG_FE)
+        for name in names:
+            parity_path = Path(args.output_dir) / name
+            if parity_path.is_file():
+                print(f"Parity: {parity_path}")
     if debug_log_path is not None:
         print(f"Debug log: {debug_log_path}")
     print()

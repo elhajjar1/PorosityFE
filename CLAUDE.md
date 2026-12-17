@@ -20,9 +20,13 @@ pytest tests/test_fe_solver.py::TestName::test_x -v   # one test
 ruff check .
 mypy porosity_fe porosity_fe_analysis.py
 # The mypy job in CI pins `numpy<2` because the type stubs were validated
-# against numpy 1.x; numpy 2.x stubs surface unrelated errors. Runtime
-# stays unpinned. Install `pip install "numpy<2"` before running mypy
-# locally if you want to reproduce the CI signal.
+# against numpy 1.x; numpy 2.x stubs surface unrelated errors (and NumPy
+# 2.5's cannot be read at all with our `python_version = "3.11"`). Runtime
+# stays unpinned, and SciPy needs NumPy 2 there, so the pin must live in a
+# separate environment: never `pip install "numpy<2"` into the one that
+# runs the tests. In Claude Code on the web containers the SessionStart
+# hook builds that environment; type-check with
+~/.cache/porosity-fe-lint/bin/python -m mypy porosity_fe porosity_fe_analysis.py
 
 # Streamlit web app (requires the `web` extra)
 pip install -e ".[web]"
@@ -279,7 +283,11 @@ tracked in the repository (it is where they are backed up), and CI runs
 the validation tests against them. The PyInstaller spec bundles them into
 the CLI executable so end users get an offline-runnable validator. `validate_porosity_cli.py` calls
 `validation/validate_all.py` to run every dataset through the empirical
-pipeline and emit `validation_master_report.png` + `validation_detail_report.md`.
+pipeline and emit `validation_master_report.png` + `validation_detail_report.md`,
+and the parity figures `validation_parity_*.png` (`generate_parity_plots`:
+predicted against measured per property; each result entry's `baseline` mask
+marks the normalization anchors the MAE and the figures leave out; the README
+copy in `screenshots/` is rendered at `savefig.dpi` 110).
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
 against the strength and modulus datasets, one solve per data point, and
 reports its MAE apart from the headline: the FE moduli match the data, the

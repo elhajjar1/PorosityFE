@@ -32,7 +32,7 @@ polish, (5) architecture cleanups, and (6) CI/packaging/docs/hygiene. Items are
 tagged **[S]**mall (≤ half day), **[M]**edium (1–3 days), **[L]**arge (multi-day
 / design needed).
 
-## Status (2026-11-06)
+## Status (2026-12-17)
 
 The sections below are kept as written on 2026-07-16 (file:line references
 point at that tree). What has landed since, by pull request:
@@ -64,6 +64,35 @@ point at that tree). What has landed since, by pull request:
 | #239, #240 | Toughness datasets `asp_brandt_1997`, `russell_street_1982`, `vorobyev_2020`; the directional porosity option recorded on results and exposed in the app and CLI; the validation MAE without the baseline points; review fixes (validator input checks, CG on the DCB, the container memory limit) |
 | #241 | Cached factorizations give way to the memory budget |
 | #242 | Review fixes (layup notation, NCR PDF text and analysis mesh, the CLI's UQ seed, JSON provenance); delamination plan 4.3 (empirical toughness modes); datasets `olivier_2007_shear`, `carraro_2015_0deg` / `_45deg`; measured out-of-plane data compared with the directional option |
+| #243 | Third review round (FE orchestration fixes, docs checked against the code); allowable porosity (`allowable_porosity`, `--required-knockdown`); the FE path validated against the database (`validate_porosity --fe`); `fit_knockdown` for coupon data; the laminate and configuration options of `porosity-analyze`; in-plane porosity maps (`PorosityMap`) |
+| #245 | Material cards of the degraded ply for Abaqus and Nastran; a custom material, the plate size and saved scenarios in the app; fatigue and environment in the CLI and the app; 3.6 linear buckling (`FESolver.buckling`) |
+| #246 | Delamination plan phase 6, partly: growth by node release, quasi-static and Paris-law fatigue |
+| #247 | Random porosity fields (`PorosityField.random`), FE uncertainty (`fe_porosity_uncertainty`) and the sensitivity ranking |
+| #248 | 3.6 open-hole coupons (`CompositeMesh.for_open_hole`, `open_hole_analysis`) |
+| #249 | 3.6 hybrid laminates: per-ply material and thickness (`PlyStack`) |
+| #250 | Parity plots in the validation report (`generate_parity_plots`); the cloud-session start hook no longer breaks the run-time NumPy; hybrid stacks tested through the specimen load cases |
+
+Still open, each waiting on a decision rather than on work:
+
+- **The FE strength rule.** The FE ply strengths follow
+  `sqrt(stiffness retention)`, which loses too little: 21.7 % MAE on the
+  strength datasets against the empirical path's 6.0 % (`validate_porosity
+  --fe`, `validation_parity_fe.png`). A study on the database (December
+  2026, not in the code) gives 6.7 % when each ply strength follows the
+  calibrated Judd-Wright law of its mode at the element's own void content,
+  and 9.3 % when the matrix-dominated strengths and the fibre compressive
+  strength follow the cube of the matrix stiffness retention. Either changes
+  FE strength results, so it is the owner's call (an opt-in, or the
+  default).
+- **3.6 combined in-plane loading and failure envelopes**, and a
+  **fibre-kinking compression criterion with progressive failure**: both
+  read the FE strengths, so they follow that decision. The tension panel of
+  the study shows why progressive failure matters: first-ply failure of a
+  multidirectional laminate is the transverse plies', well below its
+  strength.
+- The toughness law's placeholder coefficients (#222), the power-law
+  exponents, the contact reformulation under a thermal prestress, and the
+  1.3.0 release (#217).
 
 ---
 
