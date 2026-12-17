@@ -1627,6 +1627,12 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **The cloud-session start hook left Python unable to import the package.**
+  `.claude/hooks/session-start.sh` installed CI's lint pin `numpy<2` into the
+  environment that runs the tests; SciPy now needs NumPy 2, so
+  `import porosity_fe` (and every test) failed there. The pin now goes into
+  its own environment, `~/.cache/porosity-fe-lint`, which only mypy uses;
+  the run-time environment is unpinned and repairs itself.
 - **FE orchestration review, November 2026.** Each defect was reproduced
   first; the tests are in `tests/test_review_fe_fixes.py` (and the
   zero-load ones in `test_fe_solver.py` and `test_fe_flexure.py`).
