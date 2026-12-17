@@ -89,11 +89,13 @@ from .fe import BoundaryHandler as BoundaryHandler  # noqa: F401, E402
 from .fe import BucklingResult as BucklingResult  # noqa: F401, E402
 from .fe import CrackFront as CrackFront  # noqa: F401, E402
 from .fe import DelaminationOnset as DelaminationOnset  # noqa: F401, E402
+from .fe import FailureEnvelope as FailureEnvelope  # noqa: F401, E402
 from .fe import FESolver as FESolver  # noqa: F401, E402
 from .fe import FieldResults as FieldResults  # noqa: F401, E402
 from .fe import GlobalAssembler as GlobalAssembler  # noqa: F401, E402
 from .fe import GrowthResult as GrowthResult  # noqa: F401, E402
 from .fe import Hex8Element as Hex8Element  # noqa: F401, E402
+from .fe import InPlaneResponse as InPlaneResponse  # noqa: F401, E402
 from .fe import InterfaceTractions as InterfaceTractions  # noqa: F401, E402
 from .fe import KnockdownDecomposition as KnockdownDecomposition  # noqa: F401, E402
 from .fe import ParisLaw as ParisLaw  # noqa: F401, E402
@@ -107,6 +109,7 @@ from .fe import delamination_onset as delamination_onset  # noqa: F401, E402
 from .fe import extrapolate_to_nodes as extrapolate_to_nodes  # noqa: F401, E402
 from .fe import fatigue_delamination_growth as fatigue_delamination_growth  # noqa: F401, E402
 from .fe import fracture_load_factors as fracture_load_factors  # noqa: F401, E402
+from .fe import in_plane_response as in_plane_response  # noqa: F401, E402
 from .fe import interface_tractions as interface_tractions  # noqa: F401, E402
 from .fe import knockdown_decomposition as knockdown_decomposition  # noqa: F401, E402
 from .fe import linear_buckling as linear_buckling  # noqa: F401, E402
@@ -283,6 +286,10 @@ __all__ = [
     # Linear (eigenvalue) buckling
     "BucklingResult",
     "linear_buckling",
+    # Combined in-plane loading and first-ply-failure envelopes
+    "InPlaneResponse",
+    "FailureEnvelope",
+    "in_plane_response",
     # Delamination fracture mechanics (VCCT)
     "CrackFront",
     "vcct_energy_release_rates",

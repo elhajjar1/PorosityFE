@@ -7,6 +7,7 @@ from .element import _NODE_COORDS_REF as _NODE_COORDS_REF  # noqa: F401
 from .element import Hex8Element
 from .export import write_pvd
 from .growth import GrowthResult, ParisLaw, delamination_growth, fatigue_delamination_growth
+from .in_plane import FailureEnvelope, InPlaneResponse, in_plane_response
 from .interlaminar import (
     DelaminationOnset,
     InterfaceTractions,
@@ -30,10 +31,12 @@ __all__ = [
     "CrackFront",
     "DelaminationOnset",
     "FESolver",
+    "FailureEnvelope",
     "FieldResults",
     "GlobalAssembler",
     "GrowthResult",
     "Hex8Element",
+    "InPlaneResponse",
     "InterfaceTractions",
     "KnockdownDecomposition",
     "ParisLaw",
@@ -47,6 +50,7 @@ __all__ = [
     "extrapolate_to_nodes",
     "fatigue_delamination_growth",
     "fracture_load_factors",
+    "in_plane_response",
     "interface_tractions",
     "knockdown_decomposition",
     "linear_buckling",

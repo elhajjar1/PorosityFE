@@ -31,6 +31,7 @@ import logging
 import os
 import time
 from collections import OrderedDict
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Literal, cast
 
 import numpy as np
@@ -57,6 +58,7 @@ from . import (
 )
 from . import buckling as _buckling
 from . import growth as _growth
+from . import in_plane as _in_plane
 from ._knockdown import _PRISTINE_MEASURE_CACHE as _PRISTINE_MEASURE_CACHE
 from ._knockdown import _stiffness_measure
 from ._load_cases import _FRACTURE_TESTS, apply_boundary_conditions, check_solve_arguments, interior_mask
@@ -83,6 +85,7 @@ if TYPE_CHECKING:
     from .buckling import BucklingResult
     from .decomposition import KnockdownDecomposition
     from .growth import GrowthResult, ParisLaw
+    from .in_plane import FailureEnvelope, InPlaneResponse
     from .interlaminar import DelaminationOnset
 
 logger = logging.getLogger("porosity_fe_analysis")
@@ -837,6 +840,45 @@ class FESolver:
             porosity_degradation=self.porosity_degradation,
             strength_degradation=strength_rule,
         )
+
+    def in_plane(self, *, solver: Literal['direct', 'cg', 'minres'] = 'direct',
+                 rtol: float = 1e-9) -> InPlaneResponse:
+        """Response of this model to combined in-plane loading.
+
+        Strains the laminate in its plane with all four edges gripped
+        (:meth:`BoundaryHandler.in_plane_bcs
+        <porosity_fe.fe.assembler.BoundaryHandler.in_plane_bcs>`) and
+        returns the :class:`~porosity_fe.InPlaneResponse` of the three unit
+        strains: the in-plane stiffness ``A``, porous and pristine, the
+        solution of any combination of strains or stress resultants
+        (:meth:`InPlaneResponse.results`), and first-ply-failure envelopes
+        (:meth:`InPlaneResponse.failure_envelope`). Three solves on one
+        factorization, which the ``'shear'`` load case shares; see
+        :func:`~porosity_fe.in_plane_response`.
+
+        Examples
+        --------
+        >>> import dataclasses
+        >>> from porosity_fe import MATERIALS, CompositeMesh, FESolver, PorosityField
+        >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
+        >>> pf = PorosityField(mat, 0.03)
+        >>> mesh = CompositeMesh(pf, mat, nx=6, ny=4, nz=8)
+        >>> response = FESolver(mesh, mat, pf).in_plane()          # doctest: +SKIP
+        >>> biaxial = response.results(resultants=(200.0, 100.0, 0.0))   # N/mm  # doctest: +SKIP
+        >>> envelope = response.failure_envelope(('Nx', 'Ny'))      # doctest: +SKIP
+        """
+        return _in_plane.in_plane_response(self, solver=solver, rtol=rtol)
+
+    def failure_envelope(self, plane: Sequence[str] | str = ('Nx', 'Ny'),
+                         n_directions: int = 72, *,
+                         solver: Literal['direct', 'cg', 'minres'] = 'direct',
+                         rtol: float = 1e-9, **envelope_kwargs) -> FailureEnvelope:
+        """First-ply-failure envelope of this model over a plane of stress
+        resultants, beside the pristine laminate's:
+        ``self.in_plane().failure_envelope(...)``. Keep the response of
+        :meth:`in_plane` to draw several planes from one set of solves."""
+        return self.in_plane(solver=solver, rtol=rtol).failure_envelope(
+            plane, n_directions, **envelope_kwargs)
 
     def buckling(self, loading: Literal['compression', 'shear'] = 'compression',
                  n_modes: int = 1, *, applied_strain: float | None = None,
