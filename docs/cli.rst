@@ -205,7 +205,18 @@ and modulus datasets. The interlaminar toughness datasets (``G_Ic``,
 coefficients) and are reported apart: their own summary lines, and their
 own section of ``validation_detail_report.md`` with the test stage and
 starter crack of each entry. They never enter the headline MAE or the PNG
-(see :doc:`theory/delamination`, "Porosity and toughness"). A standalone
+(see :doc:`theory/delamination`, "Porosity and toughness").
+
+The run also writes parity figures, predicted against measured with one
+panel per property: ``validation_parity_strength_modulus.png`` and
+``validation_parity_toughness.png`` (and ``validation_parity_fe.png`` with
+``--fe``). Every scored data point is a dot coloured by its void content;
+the line is 1:1, perfect agreement, and the band ±10 % of the measured
+value. Each panel gives its MAE by point and averaged by dataset, the share
+of points inside the band and the dataset that is furthest off. The detail
+report lists the figures; ``--no-parity-plots`` skips them. In Python,
+``validation.validate_all.generate_parity_plots`` writes them and
+``parity_points`` returns the plotted pairs. A standalone
 executable of this command is built from ``ValidatePorosity.spec`` with
 PyInstaller and attached to each GitHub release.
 

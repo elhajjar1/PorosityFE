@@ -953,6 +953,10 @@ The compression and shear rows include Cinquin et al. 2007 (ICCM-16; `cinquin_20
 
 Transverse compression strength (`sigma_2c`) has no empirical loading mode because no dataset measures it against porosity. The FE failure criteria still use it.
 
+![Predicted against measured for every validated property](screenshots/validation_parity_strength_modulus.png)
+
+Predicted against measured, every scored data point of the database: on the line the model is exact, and the band is ±10 % of the measured value. `validate_porosity` writes this figure (`validation_parity_strength_modulus.png`), one for the toughness datasets and, with `--fe`, one for the FE path. Each panel's "by dataset" MAE is the table's.
+
 Overall MAE:
 - Property-weighted: **6.44%** across 40 (paper, property) pairs (each entry weighted equally — what `validate_porosity` reports as the headline).
 - Point-weighted: **5.49%** across 232 individual (Vp, normalized) data points (each measurement weighted equally — the standard convention in regression-error reporting).
