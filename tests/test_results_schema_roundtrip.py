@@ -541,7 +541,8 @@ def test_fe_json_records_the_porosity_degradation(fe_tsai_wu, tmp_path):
     doc = _export_fe(r, tmp_path / "fe.json")
     jsonschema.validate(instance=doc, schema=_load_schema())
     assert doc["schema_version"] == JSON_SCHEMA_VERSION == "1.3"
-    assert doc["solver"] == {"formulation": "hex8i", "porosity_degradation": "isotropic"}
+    assert doc["solver"] == {"formulation": "hex8i", "porosity_degradation": "isotropic",
+                             "strength_degradation": "stiffness"}
     directional = dataclasses.replace(r, porosity_degradation="directional")
     doc = _export_fe(directional, tmp_path / "dir.json")
     jsonschema.validate(instance=doc, schema=_load_schema())
@@ -572,9 +573,13 @@ def test_legacy_fe_json_without_porosity_degradation_loads_with_the_default(
     path.write_text(json.dumps(legacy), encoding="utf-8")
     loaded = load_results_from_json(path)
     assert loaded["solver"]["porosity_degradation"] == "isotropic"
-    assert loaded["solver"] == ({"porosity_degradation": "isotropic"} if drop_solver
+    # Without a solver block the loader fills in both defaults (the rule
+    # of the ply strengths too, 'stiffness' before that option existed).
+    assert loaded["solver"] == ({"porosity_degradation": "isotropic",
+                                 "strength_degradation": "stiffness"} if drop_solver
                                 else {"formulation": "hex8i",
-                                      "porosity_degradation": "isotropic"})
+                                      "porosity_degradation": "isotropic",
+                                      "strength_degradation": "stiffness"})
     assert {k: v for k, v in loaded.items() if k != "solver"} == \
         {k: v for k, v in legacy.items() if k != "solver"}
 

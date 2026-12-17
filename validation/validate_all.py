@@ -2,6 +2,7 @@
 """Master validation runner: loads all datasets and runs model predictions."""
 
 import dataclasses
+import functools
 import glob
 import json
 import logging
@@ -434,7 +435,8 @@ _FE_VALIDATION_MESH = {
 
 
 def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
-              loading: str, strength: bool) -> float:
+              loading: str, strength: bool,
+              strength_degradation: str = 'stiffness') -> float:
     """One FE solve of a validation test: its stiffness, or its strength.
 
     The stiffness is the structural stiffness over the pristine one
@@ -463,7 +465,8 @@ def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
         # Thin plies on a coarse in-plane mesh: the aspect-ratio warning of
         # every solve says nothing about a ratio of two of them.
         warnings.simplefilter('ignore', UserWarning)
-        fe = FESolver(mesh, mat, pf, ply_angles=ply_angles).solve(loading)
+        fe = FESolver(mesh, mat, pf, ply_angles=ply_angles,
+                      strength_degradation=strength_degradation).solve(loading)
     if not strength:
         return float(fe.knockdown)
     factor = fe.interior_first_ply_failure_load_factor
@@ -474,7 +477,8 @@ def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
     return float(factor) * float(fe.effective_modulus)
 
 
-def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts) -> list:
+def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts,
+               strength_degradation: str = 'stiffness') -> list:
     """Predict a normalized property at each porosity level with the FE solver.
 
     Each level is one :class:`~porosity_fe.FESolver` solve of the test the
@@ -485,9 +489,13 @@ def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts) -> list:
     - A modulus is the FE structural stiffness (the Mori-Tanaka ply
       stiffness at the local porosity).
     - A strength is the FE first-ply-failure load (Tsai-Wu, interior
-      elements). The FE path degrades the ply strengths with the heuristic
-      ``sqrt(stiffness retention)``, which is not fitted to coupon data, so
-      this is a check of that heuristic, not a calibrated prediction.
+      elements). By default the FE path degrades the ply strengths with the
+      heuristic ``sqrt(stiffness retention)``, which is not fitted to
+      coupon data, so this is a check of that heuristic, not a calibrated
+      prediction. ``strength_degradation='empirical'`` runs the opt-in rule
+      instead (``FESolver(strength_degradation=...)``: each ply strength
+      follows the calibrated Judd-Wright law of its mode); the moduli do
+      not depend on it.
 
     Raises
     ------
@@ -503,8 +511,10 @@ def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts) -> list:
     strength = prop_key not in _MODULUS_PROPS
     baseline_vp = dataset.get('baseline_porosity_pct', 0.0) / 100.0
 
-    base = _fe_value(mat, ply_angles, baseline_vp, loading, strength)
-    return [float(_fe_value(mat, ply_angles, vp / 100.0, loading, strength) / base)
+    base = _fe_value(mat, ply_angles, baseline_vp, loading, strength,
+                     strength_degradation)
+    return [float(_fe_value(mat, ply_angles, vp / 100.0, loading, strength,
+                            strength_degradation) / base)
             for vp in vp_pcts]
 
 
@@ -690,16 +700,17 @@ def _run_one_dataset(path: str):
     return name, dataset_results
 
 
-def _run_one_dataset_fe(path: str):
+def _run_one_dataset_fe(path: str, strength_degradation: str = 'stiffness'):
     """The FE counterpart of :func:`_run_one_dataset`, for one dataset file.
 
     ``(name, dataset_results)`` with one entry per strength or modulus
     property: the keys of the empirical entry (``vp_pcts``,
     ``experimental``, ``predicted``, ``mae``, ``n_points``,
-    ``n_baseline_points``, ``baseline``) plus ``loading`` (the FE loading) and
-    ``quantity`` (``'stiffness'`` or ``'first_ply_failure'``). The
-    toughness properties are left out. Top-level, so it can be sent to a
-    worker process.
+    ``n_baseline_points``, ``baseline``) plus ``loading`` (the FE loading),
+    ``quantity`` (``'stiffness'`` or ``'first_ply_failure'``) and
+    ``strength_degradation`` (the rule of the FE ply strengths, as passed).
+    The toughness properties are left out. Top-level, so it can be sent to
+    a worker process.
     """
     name = os.path.basename(path).replace('.json', '')
     try:
@@ -720,7 +731,7 @@ def _run_one_dataset_fe(path: str):
             if len(vp) != len(exp):
                 raise ValueError(
                     f"{len(vp)} void contents for {len(exp)} values.")
-            pred = predict_fe(data, prop_key, vp)
+            pred = predict_fe(data, prop_key, vp, strength_degradation)
             anchors = _baseline_anchors(
                 vp, exp, float(data.get('baseline_porosity_pct', 0.0)))
             scored = [i for i, a in enumerate(anchors) if not a]
@@ -738,6 +749,7 @@ def _run_one_dataset_fe(path: str):
                 'loading': _FE_PROPERTY_LOADING[prop_key][0],
                 'quantity': ('stiffness' if prop_key in _MODULUS_PROPS
                              else 'first_ply_failure'),
+                'strength_degradation': strength_degradation,
             }
         except Exception as e:
             logger.exception("FE prediction failed for %s/%s", name, prop_key)
@@ -812,7 +824,8 @@ def _run_datasets(worker, datasets_dir: str | None, n_jobs: int) -> Dict[str, An
 
 
 def run_all_datasets_fe(datasets_dir: str = None,
-                        n_jobs: int = 1) -> Dict[str, Any]:
+                        n_jobs: int = 1,
+                        strength_degradation: str = 'stiffness') -> Dict[str, Any]:
     """Run the FE solver against the strength and modulus datasets.
 
     The counterpart of :func:`run_all_datasets` for the FE path
@@ -822,8 +835,17 @@ def run_all_datasets_fe(datasets_dir: str = None,
     :func:`run_all_datasets`, without the toughness properties (a dataset
     with nothing else maps to an empty dict), so :func:`summarize_mae`
     summarizes it. It is reported apart from the empirical headline.
+
+    ``strength_degradation`` is the rule of the FE ply strengths
+    (``FESolver(strength_degradation=...)``): ``'stiffness'`` (default),
+    the solver's default heuristic, or the opt-in ``'empirical'``. It is
+    recorded on every entry; the moduli do not depend on it.
     """
-    return _run_datasets(_run_one_dataset_fe, datasets_dir, n_jobs)
+    from porosity_fe.fe.failure import _check_strength_degradation
+    _check_strength_degradation(strength_degradation)
+    worker = _run_one_dataset_fe if strength_degradation == 'stiffness' else \
+        functools.partial(_run_one_dataset_fe, strength_degradation=strength_degradation)
+    return _run_datasets(worker, datasets_dir, n_jobs)
 
 
 
@@ -1144,7 +1166,10 @@ def generate_parity_plots(results: Dict[str, Any], output_dir: str | None = None
             (parity_points(fe_results, toughness=False), PARITY_PNG_FE,
              "FE model against experiment: strength and stiffness",
              "Moduli from the solve's stiffness; strengths are the first-ply failure "
-             "load of the uncalibrated sqrt(stiffness retention) heuristic.\n"
+             + ("load with each ply strength on the calibrated Judd-Wright law of its "
+                "mode (strength_degradation='empirical').\n"
+                if fe_strength_degradation(fe_results) == 'empirical' else
+                "load of the uncalibrated sqrt(stiffness retention) heuristic.\n")
              + normalized, 'FE predicted'))
     written = []
     for points, name, title, note, label in figures:
@@ -1247,6 +1272,32 @@ _FE_REPORT_NOTE = (
     "in the overall MAE above._"
 )
 
+_FE_REPORT_NOTE_EMPIRICAL = (
+    "_One FE solve per data point (uniform spherical porosity, one element "
+    "layer per ply), normalized at each dataset's baseline. A modulus is "
+    "the FE structural stiffness. A strength is the FE first-ply-failure "
+    "load (Tsai-Wu, interior elements) with the opt-in strength rule "
+    "`strength_degradation='empirical'`: each ply strength follows the "
+    "calibrated Judd-Wright law of its mode at the element's void content. "
+    "The coefficients were fitted to these laminate data, so the strength "
+    "rows show how well the FE path reproduces them, not an independent "
+    "check; a first-ply failure of a multidirectional laminate also falls "
+    "below its strength. Not in the overall MAE above._"
+)
+
+
+def fe_strength_degradation(fe_results: Dict[str, Any]) -> str:
+    """The rule of the FE ply strengths of an FE validation run
+    (:func:`run_all_datasets_fe`): the ``strength_degradation`` its entries
+    record, ``'stiffness'`` for results without it."""
+    for ds_results in fe_results.values():
+        if 'error' in ds_results:
+            continue
+        for entry in ds_results.values():
+            if 'strength_degradation' in entry:
+                return str(entry['strength_degradation'])
+    return 'stiffness'
+
 
 def _fe_category_mae(fe_results: Dict[str, Any], results: Dict[str, Any],
                      modulus: bool) -> Dict[str, Any]:
@@ -1324,7 +1375,8 @@ def _fe_report_lines(fe_results: Dict[str, Any], results: Dict[str, Any]) -> lis
                 f"{cat['reference_mae']:.2f}%)")
     lines.extend([
         '',
-        _FE_REPORT_NOTE,
+        (_FE_REPORT_NOTE_EMPIRICAL if fe_strength_degradation(fe_results) == 'empirical'
+         else _FE_REPORT_NOTE),
         '',
         '| Dataset | Property | FE loading | N points | FE MAE (%) | Empirical MAE (%) |',
         '|---|---|---|---|---|---|',

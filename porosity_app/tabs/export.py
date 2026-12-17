@@ -42,9 +42,10 @@ def _material_cards_download(result: dict, export_stem: str) -> None:
         st.caption(
             "The porosity-degraded ply properties as Abaqus keywords or "
             "Nastran bulk data: one material per distinct ply void content, "
-            "with the ply table. The stiffness is the one the FE solve "
-            "uses; the strengths carry its uncalibrated heuristic, so apply "
-            "your own knockdown for an allowable."
+            "with the ply table. The stiffness and the strengths are the "
+            "ones the FE solve uses: under the default strength rule the "
+            "strengths carry its uncalibrated heuristic, so apply your own "
+            "knockdown for an allowable."
         )
         c1, c2 = st.columns(2)
         with c1:
@@ -63,7 +64,9 @@ def _material_cards_download(result: dict, export_stem: str) -> None:
                 result["material"], result["porosity_field"], fmt,
                 ply_angles=cfg["angles"], element=element,
                 porosity_degradation=cfg.get(
-                    "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))
+                    "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
+                strength_degradation=cfg.get(
+                    "strength_degradation", _CFG_DEFAULTS["strength_degradation"]))
         except ValueError as exc:
             st.warning(f"No material cards for this laminate: {exc}")
             return

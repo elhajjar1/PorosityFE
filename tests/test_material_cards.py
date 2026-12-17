@@ -138,7 +138,9 @@ class TestDegradedPly:
         assert isinstance(ply, DegradedPly)
         with pytest.raises(dataclasses.FrozenInstanceError):
             ply.E11 = 1.0
-        assert 'stiffness' not in repr(ply)
+        # The 6 x 6 matrix and the retention table stay out of the repr.
+        assert 'stiffness=' not in repr(ply) and 'retention=' not in repr(ply)
+        assert "strength_degradation='stiffness'" in repr(ply)
 
     @pytest.mark.parametrize('Vp, match', [
         (2.0, 'percent'), (-0.1, r'\[0, 1\]'), (0.995, 'no ply'),

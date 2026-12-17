@@ -32,7 +32,7 @@ from porosity_fe import (
     propagate_uncertainty,
     short_beam_shear,
 )
-from porosity_fe.fe.failure import first_ply_failure_load_factor
+from porosity_fe.fe.failure import _check_strength_degradation, first_ply_failure_load_factor
 from porosity_fe.fracture_specimens import (
     _D6671_MODE_RATIO,
 )
@@ -213,6 +213,7 @@ def run_analysis(cfg: dict) -> dict:
     fracture_uq_covs = _fracture_uq_covs(cfg)
     porosity_degradation = _check_porosity_degradation(
         cfg.get("porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))
+    strength_rule = _strength_rule(cfg)
     material = dataclasses.replace(
         material, t_ply=cfg["t_ply"], n_plies=cfg["n_plies"],
         **_toughness_fields(cfg),
@@ -290,6 +291,7 @@ def run_analysis(cfg: dict) -> dict:
             failure_criterion=cfg.get("failure_criterion", "tsai_wu"),
             porosity_degradation=porosity_degradation,
             **({"toughness_knockdown": toughness_spec} if cracked else {}),
+            **strength_rule,
         )
     else:
         fe_field, fe_skipped_reason = None, specimen_error
@@ -362,7 +364,8 @@ def run_analysis(cfg: dict) -> dict:
                 mesh.porosity, mesh.elements, material,
                 porosity_field.void_shape_radii, fe_field.failure_criterion,
                 void_elements=mesh.void_elements,
-                porosity_degradation=fe_field.porosity_degradation)
+                porosity_degradation=fe_field.porosity_degradation,
+                strength_degradation=fe_field.strength_degradation)
 
     return {
         "config": cfg,
@@ -529,6 +532,15 @@ def _clt_flexure_reference(material, angles, vp: float, loading: str) -> dict:
     }
 
 
+def _strength_rule(cfg: dict) -> dict:
+    """The ``strength_degradation=`` keyword of a config's FE solves: empty
+    at the default, so a default run calls the solver exactly as before."""
+    rule = _check_strength_degradation(
+        cfg.get("strength_degradation", _CFG_DEFAULTS["strength_degradation"]))
+    return {} if rule == _CFG_DEFAULTS["strength_degradation"] \
+        else {"strength_degradation": rule}
+
+
 def _run_fe_solve(mesh, material, porosity_field, angles, loading_mode: str,
                   *, thermal_mode: str = "off", delta_T: float | None = None,
                   failure_criterion: str = "tsai_wu",
@@ -546,7 +558,8 @@ def _run_fe_solve(mesh, material, porosity_field, angles, loading_mode: str,
     ``loading='thermal'`` at ``delta_T`` instead of ``loading_mode``.
     ``failure_criterion`` and ``porosity_degradation`` are the
     ``FESolver``'s. ``fracture`` (``toughness_knockdown=``, for a
-    delaminated mesh) goes to the solve.
+    delaminated mesh; ``strength_degradation=``, the opt-in strength rule)
+    goes to the solve.
     The fracture modes ``'dcb'``, ``'enf'`` and ``'mmb'`` are loaded by
     :data:`_FE_FRACTURE_LOAD_N`.
     """
@@ -726,7 +739,8 @@ def run_growth(result: dict, max_steps: int = GROWTH_DEFAULT_STEPS,
                       ply_angles=cfg["angles"],
                       failure_criterion=cfg.get("failure_criterion", "tsai_wu"),
                       porosity_degradation=cfg.get(
-                          "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))
+                          "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
+                      **_strength_rule(cfg))
     kwargs: dict = {**_fe_load_kwargs(loading),
                     "toughness_knockdown": _toughness_knockdown_spec(cfg)}
     thermal = result.get("fe_thermal") or {}
@@ -796,6 +810,7 @@ def run_fe_uq(result: dict, n_samples: int, cov: float, correlation_length: floa
     if mesh.delaminations:
         kwargs["delaminations"] = list(mesh.delaminations)
         kwargs["toughness_knockdown"] = _toughness_knockdown_spec(cfg)
+    kwargs.update(_strength_rule(cfg))
     return fe_porosity_uncertainty(
         material, pf.Vp, result["fe_loading"], cov=cov,
         correlation_length=correlation_length, n_samples=n_samples, seed=seed,
@@ -854,7 +869,8 @@ def run_open_hole(result: dict, hole_diameter: float, width: float) -> dict:
     solver = FESolver(mesh, material, pf, ply_angles=cfg["angles"],
                       failure_criterion=cfg.get("failure_criterion", "tsai_wu"),
                       porosity_degradation=cfg.get(
-                          "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))
+                          "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
+                      **_strength_rule(cfg))
     fe = solver.solve(result["fe_loading"], **kwargs)
     return {"analysis": open_hole_analysis(fe, mesh), "fe": fe}
 
@@ -938,7 +954,8 @@ def run_hybrid(result: dict, spec: str) -> dict:
     solver = FESolver(mesh, stack, pf, ply_angles=angles,
                       failure_criterion=cfg.get("failure_criterion", "tsai_wu"),
                       porosity_degradation=cfg.get(
-                          "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))
+                          "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
+                      **_strength_rule(cfg))
     fe = solver.solve(result["fe_loading"], **kwargs)
     clt = (compute_degraded_clt_moduli(stack, angles, Vp)["Ex"]
            if result["fe_loading"] in ("compression", "tension") else None)

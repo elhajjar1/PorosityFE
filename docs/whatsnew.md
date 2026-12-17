@@ -115,6 +115,12 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   (`porosity_degradation='directional'`) for flat voids, recorded on the
   results and in the JSON export, and offered in the app and in
   `porosity-analyze --porosity-degradation`. It is uncalibrated.
+- **An opt-in calibrated strength rule**
+  (`strength_degradation='empirical'`): each ply strength follows the
+  Judd-Wright law of its mode at the element's void content, where the
+  default scales it by the square root of a stiffness retention. Recorded
+  on the results and in the JSON export, and offered in the app and in
+  `porosity-analyze --strength-degradation`.
 
 ## The app, the CLI and reporting
 
@@ -155,6 +161,12 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   error); the FE first-ply-failure strengths, which rest on an
   uncalibrated heuristic, do not (21.7 %, against 6.0 % for the empirical
   laws).
+- **Calibrated FE strengths (opt-in)**:
+  `FESolver(strength_degradation='empirical')` puts each ply strength on
+  the calibrated Judd-Wright law of its mode at the element's void
+  content, which brings that 21.7 % to 6.7 % on the same data (the data
+  the coefficients were fitted to). The default is unchanged; see
+  {doc}`theory/failure`, "Calibrated strengths", for the limits.
 - **`fit_knockdown`** fits the coefficient of a knockdown law to coupon
   strengths against void content, with a confidence interval, ready to
   pass to `EmpiricalSolver` as an override.

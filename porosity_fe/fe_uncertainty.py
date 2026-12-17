@@ -27,10 +27,12 @@ from typing import Any
 import numpy as np
 
 from ._sampling import _UQ_METHODS, _draw_unit_samples, _unit_to_draw
+from ._types import _DEFAULT_STRENGTH_DEGRADATION
 from ._vp import check_fraction
 from .delamination import Delamination
 from .empirical import Calibration
 from .fe import FESolver
+from .fe._postprocess import collect_strength_extrapolation, log_strength_extrapolation
 from .io import _UNITS_FE_UQ, FORMAT_FE_UQ, _wrap_envelope, _write_json
 from .materials import MATERIALS, MaterialProperties
 from .mesh import CompositeMesh
@@ -108,6 +110,10 @@ class FEUncertainty:
     open_hole : dict or None
         The open-hole coupon of every solve (``hole_diameter_mm``,
         ``width_mm``, ``length_mm``), ``None`` for the plain coupon.
+    strength_degradation : str
+        The rule of the ply strengths behind every failure index and load
+        factor (:data:`~porosity_fe.StrengthDegradation`): ``'stiffness'``
+        unless the study was run with ``strength_degradation='empirical'``.
     """
 
     loading: str
@@ -125,6 +131,7 @@ class FEUncertainty:
     inputs: dict[str, np.ndarray]
     mesh: tuple[int, int, int] = (0, 0, 0)
     open_hole: dict[str, float] | None = None
+    strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
 
     @property
     def outputs(self) -> tuple[str, ...]:
@@ -206,6 +213,7 @@ class FEUncertainty:
             'spec': {k: list(v) for k, v in self.spec.items()},
             'mesh': list(self.mesh),
             'open_hole': None if self.open_hole is None else dict(self.open_hole),
+            'strength_degradation': self.strength_degradation,
             'percentiles': list(self.percentiles),
             'nominal': {k: finite_or_none(v) for k, v in self.nominal.items()},
             'statistics': {k: self.statistics(k) for k in self.samples},
@@ -312,7 +320,7 @@ def fe_porosity_uncertainty(
     **solve_kwargs
         Other arguments of :meth:`FESolver.solve <porosity_fe.FESolver.solve>`
         (``applied_strain``, ``failure_criterion``, ``toughness_knockdown``,
-        ...), the same for every draw.
+        ``strength_degradation``, ...), the same for every draw.
 
     Returns
     -------
@@ -425,8 +433,14 @@ def fe_porosity_uncertainty(
                                  length=length, width=width, **defects)
         solver = FESolver(mesh, material_obj, pf, ply_angles=ply_angles,
                           porosity_degradation=porosity_degradation)
-        return _outputs(solver.solve(loading, **solve_kwargs), mesh)
+        with collect_strength_extrapolation() as seen:
+            out = _outputs(solver.solve(loading, **solve_kwargs), mesh)
+        extrapolated.extend(seen)
+        return out
 
+    # An 'empirical' strength read beyond its calibration is reported once
+    # for the study, not once per draw.
+    extrapolated: list[tuple[int, int, float]] = []
     # Every solve warns alike (a distorted mesh, say): the study collects
     # the warnings and raises each once at the end.
     messages: dict[str, warnings.WarningMessage] = {}
@@ -481,12 +495,16 @@ def fe_porosity_uncertainty(
                     ", ".join(f"{k} {samples[k][s]:.4g}" for k in recorded))
     for w in messages.values():
         warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
+    log_strength_extrapolation(extrapolated, int(n_samples) + 1,
+                               "solves of the study (the nominal field and the draws)")
     return FEUncertainty(
         loading=loading, material=label, Vp=nominal_vp, n_samples=int(n_samples),
         seed=seed, method=method, field=field_settings, vp_cov=vp_cov,
         spec={k: list(v) for k, v in resolved.items()}, percentiles=pcts,
         nominal={k: nominal[k] for k in recorded}, samples=samples, inputs=inputs,
-        mesh=(int(nx), int(ny), int(nz)), open_hole=hole_record if hole is not None else None)
+        mesh=(int(nx), int(ny), int(nz)), open_hole=hole_record if hole is not None else None,
+        strength_degradation=str(solve_kwargs.get(
+            'strength_degradation', _DEFAULT_STRENGTH_DEGRADATION)))
 
 
 def save_fe_uncertainty_to_json(study: FEUncertainty, filename: str | os.PathLike, *,

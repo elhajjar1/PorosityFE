@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 
 from porosity_fe import MATERIALS, CompositeMesh, MaterialProperties
+from porosity_fe._types import _DEFAULT_STRENGTH_DEGRADATION
 from porosity_fe.empirical import _VP_CALIBRATION_MAX
 from porosity_fe.fracture_specimens import (
     _D5528_CRACK_LENGTH,
@@ -58,7 +59,9 @@ _CFG_KEYS = (
 #: CoVs of the λ_c uncertainty band (``fracture_uq``, one per
 #: :data:`_FRACTURE_UQ_FIELDS` entry; ``None`` for no band); then the FE
 #: porosity degradation mapping (``FESolver(porosity_degradation=)``,
-#: ``"isotropic"`` or the opt-in ``"directional"``; delamination plan 1.4).
+#: ``"isotropic"`` or the opt-in ``"directional"``; delamination plan 1.4),
+#: and the rule of the FE ply strengths (``FESolver(strength_degradation=)``,
+#: ``"stiffness"`` or the opt-in ``"empirical"``).
 #: Unlike :data:`_CFG_KEYS`, each enters the cache key only when it differs
 #: from its default, so a config without them keeps the key (and the cached
 #: result) it had before they existed.
@@ -66,7 +69,7 @@ _CFG_OPTIONAL_KEYS = (
     "delamination", "knockdown_split", "G_Ic", "G_IIc", "G_IIIc", "bk_eta",
     "toughness_law", "toughness_b", "onset", "onset_x_avg",
     "crack_length", "mmb_mode_ratio", "fracture_uq", "porosity_degradation",
-    "material", "length", "width",
+    "material", "length", "width", "strength_degradation",
 )
 
 
@@ -94,7 +97,8 @@ _CFG_DEFAULTS = {"thermal_mode": "off", "delta_T": None,
                  "crack_length": None, "mmb_mode_ratio": None,
                  "fracture_uq": None,
                  "porosity_degradation": _DEFAULT_POROSITY_DEGRADATION,
-                 "material": None, "length": None, "width": None}
+                 "material": None, "length": None, "width": None,
+                 "strength_degradation": _DEFAULT_STRENGTH_DEGRADATION}
 
 
 #: In-plane size of the coupon (mm) when ``cfg["length"]`` / ``["width"]``
@@ -127,6 +131,14 @@ _CRITERION_LABELS = {
 _POROSITY_DEGRADATION_LABELS = {
     "isotropic": "Isotropic (default)",
     "directional": "Directional: flat voids weaken out of plane (uncalibrated)",
+}
+
+#: Rules of the FE ply strengths offered in the sidebar
+#: (``FESolver(strength_degradation=)``, every value of
+#: :data:`porosity_fe.fe.failure.STRENGTH_DEGRADATIONS`): key -> label.
+_STRENGTH_DEGRADATION_LABELS = {
+    "stiffness": "Stiffness heuristic (default, uncalibrated)",
+    "empirical": "Calibrated empirical law per ply strength",
 }
 
 

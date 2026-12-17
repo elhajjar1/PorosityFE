@@ -12,8 +12,13 @@ from typing import cast
 
 import numpy as np
 
-from .._types import PorosityDegradation
-from ..empirical import Calibration
+from .._types import (
+    _DEFAULT_STRENGTH_DEGRADATION,
+    STRENGTH_DEGRADATIONS,
+    PorosityDegradation,
+    StrengthDegradation,
+)
+from ..empirical import _VP_CALIBRATION_MAX, Calibration, _kd_judd_wright
 from ..homogenization import (
     _DEFAULT_POROSITY_DEGRADATION,
     _check_porosity_degradation,
@@ -26,6 +31,74 @@ from .element import VOID_VP_THRESHOLD
 #: Failure criteria accepted by :func:`evaluate_failure` and
 #: :meth:`FESolver.solve <porosity_fe.fe.solver.FESolver.solve>`.
 SUPPORTED_FAILURE_CRITERIA: tuple[str, ...] = ('tsai_wu', 'hashin', 'max_stress')
+
+# STRENGTH_DEGRADATIONS (imported above): the rules that degrade the ply
+# strengths with porosity, ``FESolver(..., strength_degradation=...)``; see
+# :data:`porosity_fe.StrengthDegradation` and :func:`degraded_strengths`.
+
+#: Under ``strength_degradation='empirical'``, the empirical loading mode
+#: whose calibrated Judd-Wright coefficient
+#: (:attr:`Calibration.JUDD_WRIGHT_ALPHA_QI`) degrades each ply strength,
+#: by the :class:`~porosity_fe.MaterialProperties` field of the strength.
+#: An interlaminar strength the material leaves unset is filled by a
+#: stand-in and still takes the coefficient of its own entry here
+#: (``sigma_3t``, ``tau_13``), not the stand-in's.
+#: ``sigma_2c`` has no dataset and takes the in-plane shear coefficient,
+#: transverse compression being a matrix shear failure; another choice
+#: moves the validation error of the FE strengths by 0.03 percentage
+#: points at most (theory page on failure).
+EMPIRICAL_STRENGTH_MODES: dict[str, str] = {
+    'sigma_1t': 'tension',
+    'sigma_1c': 'compression',
+    'sigma_2t': 'transverse_tension',
+    'sigma_2c': 'shear',
+    'tau_12': 'shear',
+    'tau_ilss': 'ilss',
+    'sigma_3t': 'transverse_tension',
+    'tau_13': 'ilss',
+}
+
+#: Void content up to which the empirical coefficients are calibrated
+#: (``Vp <= 0.05``); beyond it ``'empirical'`` strengths are extrapolated.
+EMPIRICAL_STRENGTH_VP_MAX: float = _VP_CALIBRATION_MAX
+
+
+def _check_strength_degradation(strength_degradation: str) -> str:
+    """Return ``strength_degradation`` if it is supported, else raise ``ValueError``."""
+    if strength_degradation not in STRENGTH_DEGRADATIONS:
+        raise ValueError(
+            f"Unknown strength_degradation {strength_degradation!r}. "
+            f"Use one of {list(STRENGTH_DEGRADATIONS)}."
+        )
+    return strength_degradation
+
+
+def empirical_strength_factor(strength: str, elem_Vp: float) -> float:
+    """Retention of one ply strength under ``strength_degradation='empirical'``.
+
+    ``exp(-alpha Vp)``, the Judd-Wright law with the calibrated coefficient
+    of the strength's mode (:data:`EMPIRICAL_STRENGTH_MODES`), at the void
+    content ``elem_Vp`` (a fraction). ``strength`` is the
+    :class:`~porosity_fe.MaterialProperties` field of the strength
+    (``'sigma_1t'``, ``'sigma_1c'``, ``'sigma_2t'``, ``'sigma_2c'``,
+    ``'tau_12'``, ``'tau_ilss'``, ``'sigma_3t'``, ``'tau_13'``). The
+    coefficients are the laminate ones; no layup scale applies, since the
+    FE model resolves the layup. Calibrated to
+    :data:`EMPIRICAL_STRENGTH_VP_MAX`.
+
+    Examples
+    --------
+    >>> round(empirical_strength_factor('tau_ilss', 0.03), 4)    # alpha = 10
+    0.7408
+    >>> empirical_strength_factor('sigma_1c', 0.0)
+    1.0
+    """
+    if strength not in EMPIRICAL_STRENGTH_MODES:
+        raise ValueError(
+            f"Unknown strength {strength!r}. Use one of {list(EMPIRICAL_STRENGTH_MODES)}.")
+    alpha = Calibration.JUDD_WRIGHT_ALPHA_QI[EMPIRICAL_STRENGTH_MODES[strength]]
+    return float(_kd_judd_wright(float(elem_Vp), alpha))
+
 
 #: Empty per-mode failure-index dict used when an element is skipped
 #: (void) or for criteria that do not populate a particular mode.
@@ -192,7 +265,9 @@ def _interlaminar_strength_ratios(
 def degraded_interlaminar_strengths(
         material: MaterialProperties, void_shape_radii: tuple, elem_Vp: float, *,
         porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
-        criterion: str | None = None) -> tuple[float | None, float | None]:
+        criterion: str | None = None,
+        strength_degradation: StrengthDegradation = _DEFAULT_STRENGTH_DEGRADATION,
+        ) -> tuple[float | None, float | None]:
     """Porosity-degraded optional interlaminar strengths ``(Z_t, S_13)``.
 
     With the default ``porosity_degradation='isotropic'``:
@@ -215,6 +290,15 @@ def degraded_interlaminar_strengths(
     voids both ratios equal ``r_m`` and the criteria give what they give
     without the override.
 
+    With ``strength_degradation='empirical'`` both slots are always set
+    too, with the same stand-ins, and each takes the calibrated factor of
+    its own mode (:func:`empirical_strength_factor`) whatever strength
+    fills it: ``Z_t`` the transverse-tension law, ``S_13`` the
+    interlaminar-shear law. So the ``13`` shear follows the law fitted to
+    short-beam tests whether or not the material sets ``tau_13``, and
+    under every criterion; ``porosity_degradation`` changes no strength
+    then.
+
     Parameters
     ----------
     material : MaterialProperties
@@ -229,6 +313,8 @@ def degraded_interlaminar_strengths(
         Keyword-only. The criterion the strengths are for, needed with
         ``'directional'`` when ``tau_13`` is ``None`` to pick the
         ``S_13`` stand-in.
+    strength_degradation : {'stiffness', 'empirical'}
+        Keyword-only; see :func:`degraded_strengths`.
 
     Returns
     -------
@@ -239,31 +325,40 @@ def degraded_interlaminar_strengths(
     Raises
     ------
     ValueError
-        On an unknown ``porosity_degradation``, or with ``'directional'``
-        when ``tau_13`` is ``None`` and ``criterion`` is not one of
-        :data:`_S13_STAND_IN`.
+        On an unknown ``porosity_degradation`` or ``strength_degradation``,
+        or with ``'directional'`` or ``'empirical'`` when ``tau_13`` is
+        ``None`` and ``criterion`` is not one of :data:`_S13_STAND_IN`.
     """
     _check_porosity_degradation(porosity_degradation)
+    _check_strength_degradation(strength_degradation)
     directional = porosity_degradation == 'directional'
-    if not directional and material.sigma_3t is None and material.tau_13 is None:
+    empirical = strength_degradation == 'empirical'
+    if not (directional or empirical) and not _has_interlaminar(material):
         return None, None
-    r_Zt, r_S13, _ = _interlaminar_strength_ratios(
-        material, void_shape_radii, elem_Vp,
-        porosity_degradation=porosity_degradation)
     floor = Calibration.STRENGTH_FLOOR_MPA
     Zt0 = material.sigma_3t
     S13_0 = material.tau_13
-    if directional:
+    if directional or empirical:
         if Zt0 is None:
             Zt0 = material.sigma_2t
         if S13_0 is None:
             if criterion not in _S13_STAND_IN:
+                option = ("strength_degradation='empirical'" if empirical
+                          else "porosity_degradation='directional'")
                 raise ValueError(
-                    f"porosity_degradation='directional' needs the criterion "
+                    f"{option} needs the criterion "
                     f"to pick the S_13 stand-in when material.tau_13 is None; "
                     f"got criterion={criterion!r}, expected one of "
                     f"{list(_S13_STAND_IN)}.")
             S13_0 = getattr(material, _S13_STAND_IN[criterion])
+    if empirical:
+        # The factor of the slot, not of the strength standing in for it.
+        r_Zt = empirical_strength_factor('sigma_3t', elem_Vp)
+        r_S13 = empirical_strength_factor('tau_13', elem_Vp)
+    else:
+        r_Zt, r_S13, _ = _interlaminar_strength_ratios(
+            material, void_shape_radii, elem_Vp,
+            porosity_degradation=porosity_degradation)
     Zt = None if Zt0 is None else max(float(Zt0) * r_Zt, floor)
     S13 = None if S13_0 is None else max(float(S13_0) * r_S13, floor)
     return Zt, S13
@@ -278,6 +373,8 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
                        elem_Vp: float, *,
                        porosity_degradation: PorosityDegradation =
                        _DEFAULT_POROSITY_DEGRADATION,
+                       strength_degradation: StrengthDegradation =
+                       _DEFAULT_STRENGTH_DEGRADATION,
                        ) -> tuple[float, float, float, float, float, float]:
     """Return per-element porosity-degraded ply strengths.
 
@@ -319,8 +416,24 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     directly derived from a published model and not validated against
     experimental degraded-strength data within PorosityFE. Alternative
     scalings exist in the literature -- e.g. linear (``r``), quadratic
-    (``r**2``), and Davila-style critical-element forms -- and a future
-    kwarg may surface them; today only the sqrt rule is implemented.
+    (``r**2``), and Davila-style critical-element forms.
+
+    Calibrated alternative
+    ----------------------
+    ``strength_degradation='empirical'`` (keyword-only; default
+    ``'stiffness'``, the rule above) replaces every ratio by the calibrated
+    Judd-Wright law of the strength's mode at the element's void content,
+    ``exp(-alpha Vp)`` (:func:`empirical_strength_factor`,
+    :data:`EMPIRICAL_STRENGTH_MODES`): ``Xt`` the tension coefficient,
+    ``Xc`` compression, ``Yt`` transverse tension, ``S12`` and ``Yc``
+    in-plane shear, ``S23`` interlaminar shear. The void shape and
+    ``porosity_degradation`` do not enter. On the validation database it
+    brings the FE first-ply-failure strengths from a 21.7 % mean absolute
+    error to 6.7 %, against 6.0 % for the empirical solver itself
+    (``validate_porosity --fe --fe-strength empirical``). The coefficients
+    are fitted to laminate coupons up to 5 % voids and applied here to a
+    ply at the local void content, an assumption; and a first-ply failure
+    is not a laminate's strength.
 
     FE vs. empirical divergence
     ---------------------------
@@ -337,6 +450,8 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
         Element-average void volume fraction in [0, 1].
     porosity_degradation : {'isotropic', 'directional'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
+    strength_degradation : {'stiffness', 'empirical'}
+        Keyword-only; see :data:`porosity_fe.StrengthDegradation`.
 
     Returns
     -------
@@ -347,19 +462,26 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
         ``r_Zt`` and ``r_S13`` with ``'directional'``).
     """
     _check_porosity_degradation(porosity_degradation)
+    _check_strength_degradation(strength_degradation)
     mat = material
-    r_matrix, r_fiber = _strength_ratios(material, void_shape_radii, elem_Vp)
-    r_S23 = r_matrix if porosity_degradation != 'directional' else \
-        _interlaminar_strength_ratios(
-            material, void_shape_radii, elem_Vp,
-            porosity_degradation=porosity_degradation)[2]
+    if strength_degradation == 'empirical':
+        Xt, Xc, Yt, Yc, S12, S23 = (
+            getattr(mat, name) * empirical_strength_factor(name, elem_Vp)
+            for name in ('sigma_1t', 'sigma_1c', 'sigma_2t', 'sigma_2c', 'tau_12',
+                         'tau_ilss'))
+    else:
+        r_matrix, r_fiber = _strength_ratios(material, void_shape_radii, elem_Vp)
+        r_S23 = r_matrix if porosity_degradation != 'directional' else \
+            _interlaminar_strength_ratios(
+                material, void_shape_radii, elem_Vp,
+                porosity_degradation=porosity_degradation)[2]
 
-    Xt = mat.sigma_1t * r_fiber
-    Xc = mat.sigma_1c * r_fiber
-    Yt = mat.sigma_2t * r_matrix
-    Yc = mat.sigma_2c * r_matrix
-    S12 = mat.tau_12 * r_matrix
-    S23 = mat.tau_ilss * r_S23
+        Xt = mat.sigma_1t * r_fiber
+        Xc = mat.sigma_1c * r_fiber
+        Yt = mat.sigma_2t * r_matrix
+        Yc = mat.sigma_2c * r_matrix
+        S12 = mat.tau_12 * r_matrix
+        S23 = mat.tau_ilss * r_S23
 
     # Strengths approaching zero make the 1/X reciprocals overflow to
     # inf; clamp to a numerical floor so a heavily-degraded element
@@ -381,6 +503,8 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
                      porosity_degradation: PorosityDegradation =
                      _DEFAULT_POROSITY_DEGRADATION,
                      element_material_ids: np.ndarray | None = None,
+                     strength_degradation: StrengthDegradation =
+                     _DEFAULT_STRENGTH_DEGRADATION,
                      ) -> tuple[float, np.ndarray, dict[str, float]]:
     """Evaluate the chosen failure criterion at every Gauss point.
 
@@ -427,6 +551,10 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         Keyword-only ``(n_elem,)`` index of each element's material in
         ``material.materials`` (``CompositeMesh.elem_material_ids``);
         required with a :class:`~porosity_fe.PlyStack`, ignored otherwise.
+    strength_degradation : {'stiffness', 'empirical'}
+        Keyword-only rule of the degraded strengths
+        (:func:`degraded_strengths`); default ``'stiffness'``. Pass the
+        value the solve used.
 
     Returns
     -------
@@ -448,6 +576,7 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
             f"Use one of {list(SUPPORTED_FAILURE_CRITERIA)}."
         )
     _check_porosity_degradation(porosity_degradation)
+    _check_strength_degradation(strength_degradation)
 
     n_elem, _, _ = stress_local.shape
     groups = _material_groups(material, n_elem, element_material_ids, void_elements)
@@ -457,7 +586,7 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         else:
             return _evaluate_failure_by_material(
                 stress_local, porosity, elements, groups, void_shape_radii,
-                criterion, mode_fields, porosity_degradation)
+                criterion, mode_fields, porosity_degradation, strength_degradation)
     assert isinstance(material, MaterialProperties)
     per_elem_fi = np.zeros(n_elem, dtype=float)
     # Defense in depth: non-finite porosity silently corrupts elem_Vp.
@@ -494,9 +623,11 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         }
 
     # The optional interlaminar strengths reach the criteria only when the
-    # material sets one, or when the directional degradation supplies them
-    # with their own ratios, so the default calls are unchanged.
-    opted_in = _has_interlaminar(material) or porosity_degradation == 'directional'
+    # material sets one, or when the directional degradation or the
+    # empirical strength rule supplies them with their own ratios, so the
+    # default calls are unchanged.
+    opted_in = (_has_interlaminar(material) or porosity_degradation == 'directional'
+                or strength_degradation == 'empirical')
     # The strengths depend on the element only through its porosity, so they
     # are computed once per distinct level (a structured mesh has few).
     strengths_by_vp: dict[float, tuple] = {}
@@ -511,10 +642,12 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         if level is None:
             level = strengths_by_vp[elem_Vp] = (
                 degraded_strengths(material, void_shape_radii, elem_Vp,
-                                   porosity_degradation=porosity_degradation),
+                                   porosity_degradation=porosity_degradation,
+                                   strength_degradation=strength_degradation),
                 ({'interlaminar': degraded_interlaminar_strengths(
                     material, void_shape_radii, elem_Vp,
-                    porosity_degradation=porosity_degradation, criterion=criterion)}
+                    porosity_degradation=porosity_degradation, criterion=criterion,
+                    strength_degradation=strength_degradation)}
                  if opted_in else {}))
         strengths, kw = level
         s_all = stress_local[e]  # (n_gp, 6)
@@ -566,6 +699,7 @@ def _evaluate_failure_by_material(
         groups: list[tuple[MaterialProperties, object]], void_shape_radii: tuple,
         criterion: str, mode_fields: dict[str, np.ndarray] | None,
         porosity_degradation: PorosityDegradation,
+        strength_degradation: StrengthDegradation = _DEFAULT_STRENGTH_DEGRADATION,
 ) -> tuple[float, np.ndarray, dict[str, float]]:
     """:func:`evaluate_failure` of a hybrid stack: each material's elements
     with its own strengths, merged. The mode breakdown is the one of the
@@ -576,7 +710,8 @@ def _evaluate_failure_by_material(
         fields: dict[str, np.ndarray] | None = {} if mode_fields is not None else None
         max_fi, fi, modes = evaluate_failure(
             stress_local, porosity, elements, mat, void_shape_radii, criterion,
-            voids, fields, porosity_degradation=porosity_degradation)
+            voids, fields, porosity_degradation=porosity_degradation,
+            strength_degradation=strength_degradation)
         per_elem_fi += fi
         if best is None or max_fi > best[0]:
             best = (max_fi, modes)
@@ -1106,6 +1241,8 @@ def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
                           porosity_degradation: PorosityDegradation =
                           _DEFAULT_POROSITY_DEGRADATION,
                           element_material_ids: np.ndarray | None = None,
+                          strength_degradation: StrengthDegradation =
+                          _DEFAULT_STRENGTH_DEGRADATION,
                           ) -> np.ndarray:
     """Per-element first-failure load factor ``(n_elem,)``, ``inf`` where skipped.
 
@@ -1117,6 +1254,7 @@ def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
             f"Use one of {list(SUPPORTED_FAILURE_CRITERIA)}."
         )
     _check_porosity_degradation(porosity_degradation)
+    _check_strength_degradation(strength_degradation)
     groups = _material_groups(material, stress_local.shape[0], element_material_ids,
                               void_elements)
     if groups is not None:
@@ -1125,7 +1263,8 @@ def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
                 _element_load_factors(
                     stress_local, porosity, elements, mat, void_shape_radii,
                     criterion, voids, prestress_local=prestress_local,
-                    porosity_degradation=porosity_degradation)
+                    porosity_degradation=porosity_degradation,
+                    strength_degradation=strength_degradation)
                 for mat, voids in groups])
         material = groups[0][0]
     assert isinstance(material, MaterialProperties)
@@ -1138,16 +1277,19 @@ def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
         st = strengths_by_vp.get(vp)
         if st is None:
             st = degraded_strengths(material, void_shape_radii, vp,
-                                    porosity_degradation=porosity_degradation)
+                                    porosity_degradation=porosity_degradation,
+                                    strength_degradation=strength_degradation)
             strengths_by_vp[vp] = st
         return st
 
-    opted_in = _has_interlaminar(material) or porosity_degradation == 'directional'
+    opted_in = (_has_interlaminar(material) or porosity_degradation == 'directional'
+                or strength_degradation == 'empirical')
 
     def interlaminar_of(vp: float) -> tuple[float | None, float | None]:
         return degraded_interlaminar_strengths(
             material, void_shape_radii, vp,
-            porosity_degradation=porosity_degradation, criterion=criterion)
+            porosity_degradation=porosity_degradation, criterion=criterion,
+            strength_degradation=strength_degradation)
 
     if prestress_local is None:
         for e in active:
@@ -1206,6 +1348,8 @@ def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray
                                   porosity_degradation: PorosityDegradation =
                                   _DEFAULT_POROSITY_DEGRADATION,
                                   element_material_ids: np.ndarray | None = None,
+                                  strength_degradation: StrengthDegradation =
+                                  _DEFAULT_STRENGTH_DEGRADATION,
                                   ) -> float:
     """Load multiplier at which ``criterion`` first reaches 1 anywhere.
 
@@ -1239,10 +1383,14 @@ def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray
     element_material_ids : np.ndarray, optional
         Keyword-only, as for :func:`evaluate_failure` (required with a
         :class:`~porosity_fe.PlyStack`).
+    strength_degradation : {'stiffness', 'empirical'}
+        Keyword-only, as for :func:`evaluate_failure`; pass the value the
+        solve used.
     """
     lam_e = _element_load_factors(
         stress_local, porosity, elements, material, void_shape_radii,
         criterion, void_elements, prestress_local=prestress_local,
         porosity_degradation=porosity_degradation,
-        element_material_ids=element_material_ids)
+        element_material_ids=element_material_ids,
+        strength_degradation=strength_degradation)
     return float(lam_e.min()) if lam_e.size else float('inf')

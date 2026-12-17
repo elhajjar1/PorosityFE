@@ -12,6 +12,50 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Calibrated FE strengths (opt-in).** `FESolver(...,
+  strength_degradation='empirical')`, also a keyword of `solve()`, scales
+  each ply strength by the calibrated Judd-Wright law of its mode at the
+  element's own void content, `exp(-alpha Vp)` with the coefficients the
+  empirical solver already uses (tension 3.9, compression 6.9, in-plane
+  shear 8.0, interlaminar shear and transverse tension 10.0; transverse
+  compression takes the shear one). The default `'stiffness'` is the
+  `sqrt(stiffness retention)` heuristic of before.
+  - **Why.** The heuristic is not fitted to anything and loses too little:
+    21.71 % mean absolute error of the FE first-ply-failure strengths over
+    the 27 strength entries of the validation database. With the rule it is
+    6.67 % (compression 9.9 %, tension 4.3 %, in-plane shear 10.4 %,
+    interlaminar shear 4.9 %, transverse tension 8.3 %), against 6.04 % for
+    the empirical solver. The coefficients were fitted to these laminate
+    data, so this shows that the FE path reproduces them; it is not an
+    independent check.
+  - **What depends on it.** The failure indices, the first-ply-failure
+    load factors and the interface onset. The stiffness, the stresses, the
+    knockdown and the fracture results do not, and a solver reuses its
+    factorization when only the rule changes. `Z_t` and `S_13` take the
+    coefficient of their own mode whether the material sets them or a
+    stand-in fills them, so the 1-3 shear follows the short-beam law under
+    every criterion.
+  - **Limits.** The coefficients were fitted against the specimen-average
+    void content up to 5 %, and each element reads them at its own: a
+    solve logs a warning when an element is beyond 5 % (a random-field or
+    refinement study once for all its solves), and for a given average the
+    result depends on where the voids are, which no dataset tests. A first-ply failure is not a multidirectional laminate's
+    ultimate strength.
+  - **Where.** `delamination_onset`, `material_cards` / `degraded_ply`,
+    `refinement_study` and `fe_porosity_uncertainty` take the keyword;
+    `failure.empirical_strength_factor` and `EMPIRICAL_STRENGTH_MODES` give
+    the factors. `porosity-analyze --strength-degradation empirical`
+    (with `--fe`, `--fe-uq`, `--delamination` or `--material-cards`),
+    `validate_porosity --fe --fe-strength empirical`, and the app's sidebar
+    "FE strength rule" (saved in scenarios).
+  - **Recorded.** `FieldResults.strength_degradation`,
+    `summary().details`, the `solver` block of the FE JSON (a file without
+    the key loads as `'stiffness'`), `fe_uq.strength_degradation`, and
+    `RefinementStudy`, `FEUncertainty` and `DegradedPly`.
+  - **Not changed:** every default result. The FE regression baseline
+    gained the key that records the rule (`'stiffness'`) on each of its 30
+    cases, without regenerating; no stored number moved and the check
+    passes with a deviation of 0.
 - **Parity plots in the validation report.** `validate_porosity` now writes
   predicted-against-measured figures with the 1:1 line of perfect agreement
   and a ±10 % band, one panel per property and one dot per scored data point,

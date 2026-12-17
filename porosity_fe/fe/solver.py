@@ -31,14 +31,14 @@ import logging
 import os
 import time
 from collections import OrderedDict
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, cast
 
 import numpy as np
 import scipy.sparse
 import scipy.sparse.linalg
 
 from .._ply_angles import _resolve_ply_angles
-from .._types import FEFormulation, FELoadingMode, PorosityDegradation
+from .._types import FEFormulation, FELoadingMode, PorosityDegradation, StrengthDegradation
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION
 from ..materials import MaterialProperties
 from ..mesh import CompositeMesh, check_mesh_quality
@@ -225,6 +225,26 @@ class FESolver:
         the coupons and the ILSS specimen and 1.2-1.7 times on the flexure
         and fracture specimens. ``solver='cg'`` factorizes nothing. See the
         theory page, "Linear solvers and memory".
+    strength_degradation : {'stiffness', 'empirical'}, optional
+        Keyword-only. The rule that degrades the ply strengths with the
+        local porosity (see :data:`StrengthDegradation` and
+        :func:`porosity_fe.fe.failure.degraded_strengths`). ``'stiffness'``
+        (default) scales each strength by the square root of its stiffness
+        retention, an uncalibrated heuristic that loses too little: every
+        existing result uses it. ``'empirical'`` scales each ply strength by
+        the calibrated Judd-Wright law of its mode at the element's own void
+        content, ``exp(-alpha Vp)`` (fibre tension, fibre compression,
+        transverse tension, in-plane shear, interlaminar shear; transverse
+        compression takes the shear coefficient). On the validation
+        database it brings the FE first-ply-failure strengths from a 21.7 %
+        mean absolute error to 6.7 %. The coefficients are fitted to
+        laminate coupons up to 5 % voids; a solve logs a warning when an
+        element is beyond that. The stiffness, the stresses and the
+        knockdown do not depend on it, so no cache does; :meth:`solve`
+        takes the same keyword for one call. Recorded on
+        :attr:`FieldResults.strength_degradation`, in ``summary().details``
+        and in the JSON export (``solver`` block). Unknown values raise
+        :class:`ValueError`.
 
     Notes
     -----
@@ -272,6 +292,8 @@ class FESolver:
                  porosity_degradation: PorosityDegradation =
                  _DEFAULT_POROSITY_DEGRADATION,
                  max_memory_gb: float | None = None,
+                 strength_degradation: StrengthDegradation =
+                 failure._DEFAULT_STRENGTH_DEGRADATION,
                  ) -> None:
         mesh._require_current()
         self.max_memory_gb = _memory.check_max_memory_gb(max_memory_gb)
@@ -303,6 +325,12 @@ class FESolver:
                 f"Use one of {list(self.SUPPORTED_FAILURE_CRITERIA)}."
             )
         self.failure_criterion = failure_criterion
+        #: Rule of the degraded ply strengths, ``'stiffness'`` or
+        #: ``'empirical'``; :meth:`solve` can override it per call. It does
+        #: not enter the stiffness, so no cache depends on it.
+        self.strength_degradation: StrengthDegradation = cast(
+            StrengthDegradation,
+            failure._check_strength_degradation(strength_degradation))
         # Free-DOF stiffness blocks and their sparse LU factorizations
         # (built lazily by direct solves) of the last _LU_CACHE_SIZE
         # constrained-DOF sets, least recently used first, all for the
@@ -356,6 +384,7 @@ class FESolver:
               interior_margin: float | None = None,
               crack_contact: bool = True,
               toughness_knockdown: ToughnessKnockdownSpec = 'exponential',
+              strength_degradation: StrengthDegradation | None = None,
               ) -> FieldResults:
         """Solve the static FE problem.
 
@@ -549,6 +578,12 @@ class FESolver:
             toughness is the pristine one whatever the law. No effect
             without a delaminated pair or without toughness data; an
             invalid value raises before anything is assembled.
+        strength_degradation : {'stiffness', 'empirical'}, optional
+            Keyword-only. The rule of the degraded ply strengths for this
+            call; ``None`` (default) uses the solver's
+            :attr:`strength_degradation`. Only the failure indices and the
+            first-ply-failure load factors depend on it, so two calls that
+            differ in it share every factorization.
 
         Returns
         -------
@@ -580,6 +615,9 @@ class FESolver:
         t0 = time.perf_counter()
         criterion = failure_criterion if failure_criterion is not None \
             else self.failure_criterion
+        strength_rule = cast(StrengthDegradation, failure._check_strength_degradation(
+            self.strength_degradation if strength_degradation is None
+            else strength_degradation))
         check_solve_arguments(loading, criterion, solver,
                               supported_criteria=self.SUPPORTED_FAILURE_CRITERIA,
                               penalty_factor=penalty_factor, diag_scale=diag_scale)
@@ -726,7 +764,8 @@ class FESolver:
             criterion, stress_local=stress_local, load_stress_local=load_stress,
             prestress_local=prestress_local, residual_local=residual_local,
             interior=interior, thermal_only=thermal_only, delta_T=dT,
-            porosity_degradation=self.porosity_degradation)
+            porosity_degradation=self.porosity_degradation,
+            strength_degradation=strength_rule)
 
         # Delamination: interface forces, virtual crack closure along the
         # front and the critical load factor, from the unfolded residuals.
@@ -796,6 +835,7 @@ class FESolver:
             interior_fracture_governing_node=(None if fracture is None
                                               else fracture.interior_governing_node),
             porosity_degradation=self.porosity_degradation,
+            strength_degradation=strength_rule,
         )
 
     def buckling(self, loading: Literal['compression', 'shear'] = 'compression',
@@ -1146,7 +1186,8 @@ class FESolver:
         self._single_material("FESolver._degraded_strengths")
         return failure.degraded_strengths(
             self.material, self.porosity_field.void_shape_radii, elem_Vp,
-            porosity_degradation=self.porosity_degradation)
+            porosity_degradation=self.porosity_degradation,
+            strength_degradation=self.strength_degradation)
 
     def _evaluate_failure(self, stress_local: np.ndarray,
                           criterion: str = 'tsai_wu'
@@ -1157,7 +1198,8 @@ class FESolver:
             self._laminate, self.porosity_field.void_shape_radii, criterion,
             void_elements=self.mesh.void_elements,
             porosity_degradation=self.porosity_degradation,
-            element_material_ids=self.mesh.elem_material_ids)
+            element_material_ids=self.mesh.elem_material_ids,
+            strength_degradation=self.strength_degradation)
 
     def _evaluate_tsai_wu(self, s_all: np.ndarray,
                           strengths: tuple[float, float, float, float, float, float],

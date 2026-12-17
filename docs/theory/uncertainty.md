@@ -241,9 +241,17 @@ spreads by less than 0.2 % about the nominal. The first-ply failure load,
 which the weakest point sets, spreads more. On an 8-ply QI coupon in
 compression (CoV 0.5, 5 mm, 30 draws) its interior value falls below the
 uniform field's in every draw, by 0.6 % on average, while the knockdown
-spreads by 0.02 %. The FE strengths rest on the
+spreads by 0.02 %. By default the FE strengths rest on the
 uncalibrated $\sqrt{\text{stiffness retention}}$ heuristic
-({doc}`failure`), so read the spread and the ranking, not the level. Each
+({doc}`failure`), so read the spread and the ranking, not the level. With
+the opt-in `strength_degradation='empirical'` the weakest point costs far
+more: on the same coupon (seed 0) the 30 draws average 20 % below the
+uniform field's value, with a CoV of 10 % where the default rule gives
+0.4 %. The local void content of those draws reaches 13 %, beyond the 5 %
+the law is fitted to, and the law was fitted against specimen averages of
+coupons whose voids were not uniform either, so read that drop as an
+extrapolation that counts some of the scatter twice
+({doc}`failure`, "Calibrated strengths"). Each
 draw reassembles and solves the model: about a second on the production mesh
 of an 8-ply laminate.
 

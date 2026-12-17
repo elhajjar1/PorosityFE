@@ -26,7 +26,13 @@ from typing import Any, Literal, get_args
 import numpy as np
 from scipy.optimize import brentq
 
-from .._types import FEFormulation, FELoadingMode, PorosityDegradation
+from .._types import (
+    _DEFAULT_STRENGTH_DEGRADATION,
+    FEFormulation,
+    FELoadingMode,
+    PorosityDegradation,
+    StrengthDegradation,
+)
 from ..fracture_specimens import _aligned_multiple
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION, _check_porosity_degradation
 from ..materials import MaterialProperties
@@ -39,9 +45,10 @@ from ..mesh import (
 from ..pipeline import _default_mesh_resolution
 from ..ply_stack import PlyStack
 from ..porosity_field import PorosityField
-from . import _memory
+from . import _memory, _postprocess
 from ._load_cases import _FLEXURE_PROCEDURE, _check_delta_T, _minres_deprecation
 from .element import _DEFAULT_FORMULATION, ELEMENT_FORMULATIONS
+from .failure import _check_strength_degradation
 from .flexure import default_interior_margin
 from .solver import FESolver
 
@@ -339,6 +346,9 @@ class RefinementStudy:
     porosity_degradation : str
         Porosity degradation mapping of every level (``'isotropic'`` or
         ``'directional'``, :data:`porosity_fe.PorosityDegradation`).
+    strength_degradation : str
+        Rule of the degraded ply strengths of every level (``'stiffness'``
+        or ``'empirical'``, :data:`porosity_fe.StrengthDegradation`).
     """
 
     loading: str
@@ -355,6 +365,7 @@ class RefinementStudy:
     levels: tuple[RefinementLevel, ...]
     convergence: dict[str, QuantityConvergence]
     porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION
+    strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
 
     @property
     def resolutions(self) -> tuple[tuple[int, int, int], ...]:
@@ -406,6 +417,8 @@ class RefinementStudy:
             f"formulation={self.formulation!r}, criterion={self.failure_criterion!r}, "
             + (f"porosity_degradation={self.porosity_degradation!r}, "
                if self.porosity_degradation != _DEFAULT_POROSITY_DEGRADATION else "")
+            + (f"strength_degradation={self.strength_degradation!r}, "
+               if self.strength_degradation != _DEFAULT_STRENGTH_DEGRADATION else "")
             + f"{refine.get(self.refine, self.refine)} (refined axes: "
             f"{', '.join(self.refined_axes)}), Vp={self.void_volume_fraction:g}"
             + (f", delta_T={self.delta_T:g} K" if self.delta_T is not None else ""),
@@ -496,6 +509,7 @@ class RefinementStudy:
             'refined_axes': list(self.refined_axes),
             'formulation': self.formulation,
             'porosity_degradation': self.porosity_degradation,
+            'strength_degradation': self.strength_degradation,
             'failure_criterion': self.failure_criterion,
             'tol': _finite_or_none(self.tol),
             'interior_margin_mm': _finite_or_none(self.interior_margin),
@@ -815,6 +829,7 @@ def refinement_study(
     allow_unresolved_layup: bool = False,
     specimen: Mapping[str, Any] | None = None,
     verbose: bool = False,
+    strength_degradation: StrengthDegradation = _DEFAULT_STRENGTH_DEGRADATION,
 ) -> RefinementStudy:
     """Solve one FE load case on refined meshes and assess mesh convergence.
 
@@ -895,6 +910,11 @@ def refinement_study(
         Porosity degradation mapping of every level, as
         :class:`~porosity_fe.FESolver`; default ``'isotropic'``. Recorded
         on the study and in :meth:`RefinementStudy.to_dict`.
+    strength_degradation : {'stiffness', 'empirical'}
+        Keyword-only. Rule of the degraded ply strengths of every level, as
+        :class:`~porosity_fe.FESolver`; default ``'stiffness'``. Recorded
+        like ``porosity_degradation``; only the failure quantities depend
+        on it.
     failure_criterion : {'tsai_wu', 'hashin', 'max_stress'}
         Criterion of the failure quantities.
     applied_strain, applied_load, delta_T : float, optional
@@ -1003,6 +1023,7 @@ def refinement_study(
         raise ValueError(f"Unknown formulation {formulation!r}; use one of "
                          f"{list(ELEMENT_FORMULATIONS)}.")
     _check_porosity_degradation(porosity_degradation)
+    _check_strength_degradation(strength_degradation)
     if failure_criterion not in FESolver.SUPPORTED_FAILURE_CRITERIA:
         raise ValueError(f"Unknown failure_criterion {failure_criterion!r}; use one "
                          f"of {list(FESolver.SUPPORTED_FAILURE_CRITERIA)}.")
@@ -1159,6 +1180,9 @@ def refinement_study(
     # --- solve the levels, coarse to fine ---------------------------------
     margin = interior_margin
     levels: list[RefinementLevel] = []
+    # The levels share one porosity field: an 'empirical' strength read
+    # beyond its calibration is reported once, not once per level.
+    extrapolated: list[tuple[int, int, float]] = []
     for i, (res, est_bytes) in enumerate(zip(plan, est, strict=True)):
         t0 = time.perf_counter()
         if loading == 'ilss':
@@ -1183,10 +1207,11 @@ def refinement_study(
         fe = FESolver(mesh, material, field, ply_angles=ply_angles,
                       failure_criterion=failure_criterion, formulation=formulation,
                       porosity_degradation=porosity_degradation,
-                      max_memory_gb=max_memory_gb)
+                      max_memory_gb=max_memory_gb,
+                      strength_degradation=strength_degradation)
         quiet = warnings.catch_warnings() if solver == 'minres' \
             else contextlib.nullcontext()
-        with quiet:
+        with quiet, _postprocess.collect_strength_extrapolation() as seen:
             if solver == 'minres':
                 # Reported once above, at the caller, not once per level.
                 warnings.filterwarnings('ignore', message=r".*solver='minres'",
@@ -1196,6 +1221,7 @@ def refinement_study(
                            rtol=solver_rtol, delta_T=delta_T,
                            allow_unresolved_layup=allow_unresolved_layup,
                            interior_margin=margin)
+        extrapolated.extend(seen)
         level = RefinementLevel(
             resolution=res, n_elements=mesh.n_elements, n_dof=mesh.n_dof,
             element_size=size, solve_time_s=time.perf_counter() - t0,
@@ -1219,6 +1245,7 @@ def refinement_study(
             _fmt(level.knockdown), _fmt(level.max_failure_index),
             _fmt(level.interior_max_failure_index))
 
+    _postprocess.log_strength_extrapolation(extrapolated, len(levels), "levels")
     sizes = [lv.element_size for lv in levels]
     names = list(QUANTITY_KINDS) + (list(FRACTURE_QUANTITY_KINDS) if fracture else [])
     convergence = {name: _assess(name, [lv.value(name) for lv in levels], sizes, tol)
@@ -1232,4 +1259,5 @@ def refinement_study(
         applied_load=float(applied_load),
         delta_T=None if delta_T is None else float(delta_T),
         levels=tuple(levels), convergence=convergence,
-        porosity_degradation=porosity_degradation)
+        porosity_degradation=porosity_degradation,
+        strength_degradation=strength_degradation)

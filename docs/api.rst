@@ -473,6 +473,17 @@ type checkers use them; at run time each function validates its own input.
    (opt-in, uncalibrated; see the theory pages on micromechanics and
    failure). The two agree for spherical voids.
 
+.. py:data:: StrengthDegradation
+
+   ``'stiffness' | 'empirical'``, how :class:`FESolver`
+   (``strength_degradation=``, also a keyword of ``solve``) turns the local
+   porosity into degraded ply strengths: the default ``'stiffness'`` scales
+   each strength by the square root of its stiffness retention, an
+   uncalibrated heuristic; ``'empirical'`` scales each by the calibrated
+   Judd-Wright law of its mode at the element's own void content (opt-in;
+   see the theory page on failure, "Degraded strengths"). The stiffness
+   does not depend on it.
+
 .. py:data:: KnockdownModel
 
    ``'judd_wright' | 'power_law' | 'linear'``, the built-in empirical

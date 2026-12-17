@@ -71,25 +71,25 @@ point at that tree). What has landed since, by pull request:
 | #248 | 3.6 open-hole coupons (`CompositeMesh.for_open_hole`, `open_hole_analysis`) |
 | #249 | 3.6 hybrid laminates: per-ply material and thickness (`PlyStack`) |
 | #250 | Parity plots in the validation report (`generate_parity_plots`); the cloud-session start hook no longer breaks the run-time NumPy; hybrid stacks tested through the specimen load cases |
+| #251 | The opt-in calibrated FE strength rule (`FESolver(strength_degradation='empirical')`): each ply strength on the Judd-Wright law of its mode at the element's void content; the default unchanged |
 
-Still open, each waiting on a decision rather than on work:
+Still open:
 
-- **The FE strength rule.** The FE ply strengths follow
-  `sqrt(stiffness retention)`, which loses too little: 21.7 % MAE on the
-  strength datasets against the empirical path's 6.0 % (`validate_porosity
-  --fe`, `validation_parity_fe.png`). A study on the database (December
-  2026, not in the code) gives 6.7 % when each ply strength follows the
-  calibrated Judd-Wright law of its mode at the element's own void content,
-  and 9.3 % when the matrix-dominated strengths and the fibre compressive
-  strength follow the cube of the matrix stiffness retention. Either changes
-  FE strength results, so it is the owner's call (an opt-in, or the
-  default).
+- **The default FE strength rule** (a decision). By default the FE ply
+  strengths follow `sqrt(stiffness retention)`, which loses too little:
+  21.7 % MAE on the strength datasets against the empirical path's 6.0 %
+  (`validate_porosity --fe`, `validation_parity_fe.png`). The opt-in rule of
+  #251 gives 6.7 % on the same data (a study of December 2026 also tried the
+  cube of the matrix stiffness retention with the fibre compressive strength
+  following the matrix: 9.3 %). Making it the default would change every FE
+  strength result, so it stays the owner's call.
 - **3.6 combined in-plane loading and failure envelopes**, and a
-  **fibre-kinking compression criterion with progressive failure**: both
-  read the FE strengths, so they follow that decision. The tension panel of
-  the study shows why progressive failure matters: first-ply failure of a
-  multidirectional laminate is the transverse plies', well below its
-  strength.
+  **fibre-kinking compression criterion with progressive failure** (work).
+  Both read the FE strengths, which now have a calibrated rule to read. The
+  tension numbers show why progressive failure matters: first-ply failure of
+  a multidirectional laminate is the transverse plies', well below its
+  strength (4.3 % MAE with the opt-in rule against the empirical path's
+  2.3 %).
 - The toughness law's placeholder coefficients (#222), the power-law
   exponents, the contact reformulation under a thermal prestress, and the
   1.3.0 release (#217).

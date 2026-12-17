@@ -415,7 +415,9 @@ write_material_cards('plate.bdf', material, pf, section=10)   # Nastran MAT8 + P
   `sqrt(stiffness retention)`, like the FE failure criteria. That heuristic
   is not calibrated and loses less strength than coupon tests show (see
   [Validation](#validation)); apply your own knockdown for an allowable, or
-  write `'pristine'` strengths or `'none'`.
+  write `'pristine'` strengths or `'none'`. `strength_degradation='empirical'`
+  writes the strengths of the opt-in calibrated rule instead (below); the
+  card header says which rule a deck carries.
 - **Units** are MPa and mm. `density=` (of the void-free ply, in the
   model's unit) is scaled by `1 - Vp`. The thermal expansion coefficients
   are written at their pristine values.
@@ -581,6 +583,35 @@ ply strengths (`strength ~ sqrt(stiffness_retention)`; see
 mathematical forms, so the two paths will give numerically different
 knockdowns for the same `(layup, Vp)` -- this divergence is by design,
 not a bug.
+
+**Calibrated FE strengths (opt-in).** `FESolver(...,
+strength_degradation='empirical')`, also a keyword of `solve()`, replaces
+the heuristic by the calibrated Judd-Wright law of each ply strength's
+mode, read at the element's own void content (`exp(-alpha Vp)` with the
+empirical solver's coefficients: tension 3.9, compression 6.9, in-plane
+shear 8.0, interlaminar shear and transverse tension 10.0). The stiffness,
+the stresses and the knockdown do not change; the failure indices, the
+first-ply-failure load factors and the interface onset do.
+
+```python
+solver = FESolver(mesh, material, field, strength_degradation='empirical')
+result = solver.solve('compression')
+result.first_ply_failure_load_factor       # with the calibrated strengths
+solver.solve('compression', strength_degradation='stiffness')   # one call with the default
+```
+
+For a uniform field the FE first-ply-failure load then follows the
+coupon law (an 8-ply quasi-isotropic T800/epoxy coupon in compression at
+3 % voids keeps 0.808 of it, the empirical solver gives 0.813), and for
+the same average it depends on where the voids are (0.975 with the voids
+clustered at the midplane, away from the 0° plies). The default is
+unchanged because it would move every FE strength result. The limits are
+in the [failure theory page](docs/theory/failure.md): the coefficients
+were fitted to laminate coupons up to 5 % voids, first-ply failure is not
+a laminate's ultimate strength, and the dependence on the void
+distribution is a model prediction no dataset tests. CLI:
+`porosity-analyze --fe compression --strength-degradation empirical`; app:
+the sidebar's "FE strength rule".
 
 Guidance on which to use:
 
@@ -974,6 +1005,8 @@ The two aggregations differ because datasets carry very different numbers of poi
 | All | 40 | 17.0% (19.1% point-weighted over 232 points) | 6.4% (5.5%) |
 
 The FE stiffness follows the data as well as laminate theory does, since both use the same Mori-Tanaka ply. The FE strength does not: its ply strengths are scaled by the heuristic `sqrt(stiffness retention)`, which is not fitted to coupon data and loses too little. At 10 % voids it leaves a unidirectional laminate 99.9 % of its tensile strength and a short beam 91 % of its interlaminar strength, where Olivier et al. 1995 measured 67 % and 46 %. Read the FE failure indices for where and in which mode a laminate fails first; take the size of the strength knockdown from the empirical solver.
+
+With the opt-in strength rule (`validate_porosity --fe --fe-strength empirical`; `FESolver(strength_degradation='empirical')`), each ply strength follows the calibrated Judd-Wright law of its mode and the FE strength error falls to 6.7 % (compression 9.9 %, tension 4.3 %, in-plane shear 10.4 %, interlaminar shear 4.9 %, transverse tension 8.3 %, averaged by dataset); the moduli stay at 7.2 %. Those coefficients were fitted to these same datasets, so this shows that the FE path reproduces the calibration, not that the rule holds on new data. Tension stays above the empirical solver's 2.3 % because the FE reports first-ply failure, which a multidirectional laminate survives.
 
 **Interlaminar toughness (exploratory, not in the headline).** Eight more datasets measure the interlaminar toughness against void content: Hakim et al. 2017 (T700/EPON 828 DCB, static G_Ic 0.52 / 0.44 / 0.45 N/mm at 1.49 / 1.77 / 3.43 % voids, Table 1), Agius & Fox 2015 (G_IIc 21 % higher below 0.3 % voids than at 1.5 %, from the abstract), Olivier et al. 2007 (T700GC/M21 DCB, propagation G_Ic 0.348 / 0.266 N/mm at 0.1 / 5.09 % voids, the means of the Fig. 8 R-curves read from the PDF's vector graphics), Asp & Brandt 1997 (HTA/6376C DCB and ENF, void-free / 0.9 %: mode I initiation unchanged, propagation +74 %, mode II −8 %), Russell & Street 1982 (AS1/3501-6, 2.1 %: mode I initiation +5 %, mode II +12 %) Vorobyev et al. 2020 (infused UD carbon/epoxy DCB, G_Ic 0.25 / 0.13 / 0.11 N/mm at 0.41 / 1.12 / 5.23 %) and Carraro et al. 2015 (STS40 NCF/EC157 DCB, two files for the 0° and −45° interfaces, void-free against 1.9 % and 1.23 %: initiation 0.88 and 1.35 times the void-free value, propagation 1.32 and 1.61 times, read from the R-curves of Figs. 15 and 18). They run through the porosity-toughness law of the FE fracture outputs (`ToughnessKnockdown`, default `G_c = G_c0 exp(-b Vp)` with the uncalibrated placeholders `b_I = 6.2`, `b_II = 14`) and are reported in a section and summary line of their own: 22.50 % property-weighted, 25.40 % point-weighted over 10 entries and 16 points (baseline points left out). The studies contradict each other (toughness falls, holds or rises with voids; a least-squares b per mode and stage runs from −2.9 to 15.9, per study from −62 to 18.6), so the placeholders stay uncalibrated; see the delamination theory page. The headline above is unchanged by them. Each toughness block is tagged with its test stage (initiation / propagation) and starter crack (insert / precracked), `unspecified` where the source does not say. Abdelal 2013 (a dissertation, glass/epoxy) was examined and held back: its panels read 0.4–1.0 % voids by burn-off and 1.5–5.8 % by X-ray CT.
 
