@@ -716,3 +716,84 @@ class TestOtherPaths:
         with pytest.raises(ValueError, match="scatters the porosity only"):
             fe_porosity_uncertainty(stack, 0.03, cov=0.5, correlation_length=5.0,
                                     covs={'E11': 0.05})
+
+
+# ----------------------------------------------------------------------
+# A hybrid through the specimen load cases and the analysis tools
+# ----------------------------------------------------------------------
+
+_SPECIMEN_STACK = PlyStack([GLASS, TOUGH, TOUGH, TOUGH, TOUGH, GLASS],
+                           thicknesses=[0.25, 0.15, 0.15, 0.15, 0.15, 0.25])
+
+
+class TestSpecimensAndTools:
+    @pytest.mark.parametrize("layup, tolerance", [
+        ([0, 90, 0, 0, 90, 0], 5e-3),          # no bend-twist coupling
+        ([0, 0, 0, 0, 0, 0], 8e-3),
+    ])
+    def test_flexural_modulus_matches_lamination_theory(self, layup, tolerance):
+        """The flexure specimen reads its shear correction from each
+        layer's own stiffness and thickness, so a hybrid beam's flexural
+        modulus is the lamination-theory one."""
+        stack = _SPECIMEN_STACK
+        pf = PorosityField(stack, 0.02)
+        mesh = CompositeMesh.for_flexure(pf, stack, ply_angles=layup)
+        res = FESolver(mesh, stack, pf).solve('flexure_3pt')
+        clt = compute_degraded_clt_flexural_modulus(stack, layup, 0.02)['Ef_x']
+        assert res.effective_modulus == pytest.approx(clt, rel=tolerance)
+        assert 0.98 < res.knockdown < 1.0
+
+    def test_short_beam(self):
+        from porosity_fe import short_beam_shear
+        stack = _SPECIMEN_STACK
+        pf = PorosityField(stack, 0.02)
+        mesh = CompositeMesh.for_ilss(pf, stack, ply_angles='UD')
+        res = FESolver(mesh, stack, pf).solve('ilss')
+        sbs = short_beam_shear(res, mesh)
+        assert sbs.thickness == pytest.approx(stack.total_thickness)
+        # Beam theory's 0.75 P / (b h); the stiff core carries more shear.
+        assert sbs.apparent_shear == pytest.approx(
+            0.75 * 10.0 / (sbs.width * sbs.thickness), rel=1e-9)
+        assert 0.5 * sbs.apparent_shear < sbs.midplane_shear < 1.5 * sbs.apparent_shear
+        assert 0.9 < res.knockdown < 1.0
+
+    @pytest.mark.parametrize("test, kwargs", [
+        ('enf', {}), ('mmb', {'lever_length': 40.0})])
+    def test_fracture_specimens(self, test, kwargs):
+        stack = PlyStack([TOUGH] * 3 + [TOUGHER] * 3, thicknesses=0.5)
+        pf = PorosityField(stack, 0.0)
+        mesh = getattr(CompositeMesh, f'for_{test}')(pf, stack, ny=2, **kwargs)
+        res = FESolver(mesh, stack, pf).solve(test)
+        plain = dataclasses.replace(TOUGH, n_plies=6, t_ply=0.5)
+        pf0 = PorosityField(plain, 0.0)
+        mesh0 = getattr(CompositeMesh, f'for_{test}')(pf0, plain, ny=2, **kwargs)
+        ref = FESolver(mesh0, plain, pf0).solve(test)
+        # Same stiffness on both sides: the weaker toughness governs.
+        assert res.fracture_load_factor == pytest.approx(ref.fracture_load_factor,
+                                                         rel=1e-7)
+        assert res.load_point_compliance == pytest.approx(ref.load_point_compliance,
+                                                          rel=1e-9)
+
+    def test_buckling_and_decomposition(self):
+        from porosity_fe import Delamination, knockdown_decomposition
+        stack = _SPECIMEN_STACK
+        strip = Delamination.strip(interface=0, x_start=15.0, x_end=35.0)
+        pf = PorosityField(stack, 0.02)
+        mesh = CompositeMesh(pf, stack, nx=10, ny=4, nz=6, ply_angles=[0, 90, 0, 0, 90, 0],
+                             delaminations=[strip])
+        solver = FESolver(mesh, stack, pf)
+        buckled = solver.buckling('compression', n_modes=1)
+        assert 0.0 < buckled.load_factor < 1.0        # the thin glass ply buckles
+        parts = knockdown_decomposition(mesh, stack, pf, 'compression').summary()
+        assert parts['knockdown_porosity_only'] < 1.0
+        assert parts['knockdown_total'] <= parts['knockdown_porosity_only'] + 1e-12
+
+    def test_refinement_study(self):
+        from porosity_fe import refinement_study
+        study = refinement_study(_SPECIMEN_STACK, 0.02, 'tension',
+                                 ply_angles=[0, 90, 0, 0, 90, 0],
+                                 resolutions=[(4, 2, 6), (8, 4, 6)])
+        assert [level.resolution for level in study.levels] == [(4, 2, 6), (8, 4, 6)]
+        with pytest.raises(ValueError, match="different materials"):
+            refinement_study(_SPECIMEN_STACK, 0.02, 'tension',
+                             resolutions=[(4, 2, 3), (8, 4, 3)])
