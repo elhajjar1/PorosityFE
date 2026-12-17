@@ -45,7 +45,7 @@ from ..mesh import (
 from ..pipeline import _default_mesh_resolution
 from ..ply_stack import PlyStack
 from ..porosity_field import PorosityField
-from . import _memory
+from . import _memory, _postprocess
 from ._load_cases import _FLEXURE_PROCEDURE, _check_delta_T, _minres_deprecation
 from .element import _DEFAULT_FORMULATION, ELEMENT_FORMULATIONS
 from .failure import _check_strength_degradation
@@ -1180,6 +1180,9 @@ def refinement_study(
     # --- solve the levels, coarse to fine ---------------------------------
     margin = interior_margin
     levels: list[RefinementLevel] = []
+    # The levels share one porosity field: an 'empirical' strength read
+    # beyond its calibration is reported once, not once per level.
+    extrapolated: list[tuple[int, int, float]] = []
     for i, (res, est_bytes) in enumerate(zip(plan, est, strict=True)):
         t0 = time.perf_counter()
         if loading == 'ilss':
@@ -1208,7 +1211,7 @@ def refinement_study(
                       strength_degradation=strength_degradation)
         quiet = warnings.catch_warnings() if solver == 'minres' \
             else contextlib.nullcontext()
-        with quiet:
+        with quiet, _postprocess.collect_strength_extrapolation() as seen:
             if solver == 'minres':
                 # Reported once above, at the caller, not once per level.
                 warnings.filterwarnings('ignore', message=r".*solver='minres'",
@@ -1218,6 +1221,7 @@ def refinement_study(
                            rtol=solver_rtol, delta_T=delta_T,
                            allow_unresolved_layup=allow_unresolved_layup,
                            interior_margin=margin)
+        extrapolated.extend(seen)
         level = RefinementLevel(
             resolution=res, n_elements=mesh.n_elements, n_dof=mesh.n_dof,
             element_size=size, solve_time_s=time.perf_counter() - t0,
@@ -1241,6 +1245,7 @@ def refinement_study(
             _fmt(level.knockdown), _fmt(level.max_failure_index),
             _fmt(level.interior_max_failure_index))
 
+    _postprocess.log_strength_extrapolation(extrapolated, len(levels), "levels")
     sizes = [lv.element_size for lv in levels]
     names = list(QUANTITY_KINDS) + (list(FRACTURE_QUANTITY_KINDS) if fracture else [])
     convergence = {name: _assess(name, [lv.value(name) for lv in levels], sizes, tol)

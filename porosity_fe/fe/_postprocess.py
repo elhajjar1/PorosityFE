@@ -11,7 +11,10 @@ first-ply-failure load factors, residual and interior values). Split out of
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import logging
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -148,22 +151,62 @@ class FailureMetrics:
     per_element_mode_fi: dict[str, np.ndarray] | None = None
 
 
+#: Where the solves of a study put their extrapolation notes
+#: (:func:`collect_strength_extrapolation`); ``None``: each solve logs its own.
+_EXTRAPOLATION_SINK: contextvars.ContextVar[list[tuple[int, int, float]] | None] = \
+    contextvars.ContextVar('_EXTRAPOLATION_SINK', default=None)
+
+
+@contextlib.contextmanager
+def collect_strength_extrapolation() -> Iterator[list[tuple[int, int, float]]]:
+    """Collect the extrapolation notes of the ``'empirical'`` solves in the
+    block instead of logging one per solve, so that a study of many solves
+    reports them once (:func:`log_strength_extrapolation`). Yields the list
+    of ``(n_beyond, n_elements, vp_max)``, one entry per solve that read
+    the empirical law beyond its calibration."""
+    seen: list[tuple[int, int, float]] = []
+    token = _EXTRAPOLATION_SINK.set(seen)
+    try:
+        yield seen
+    finally:
+        _EXTRAPOLATION_SINK.reset(token)
+
+
+def log_strength_extrapolation(seen: list[tuple[int, int, float]], n_solves: int,
+                               what: str = "solves") -> None:
+    """Log once what :func:`collect_strength_extrapolation` collected over
+    the ``n_solves`` solves of a study (nothing when no solve extrapolated)."""
+    if seen:
+        logger.warning(
+            "strength_degradation='empirical': %d of %d %s have elements with a "
+            "void content above the calibration bound of the empirical law "
+            "(Vp <= %g), up to %.4g. Their strengths are extrapolated.",
+            len(seen), n_solves, what, failure.EMPIRICAL_STRENGTH_VP_MAX,
+            max(vp_max for _, _, vp_max in seen))
+
+
 def _warn_if_extrapolated(mesh: CompositeMesh) -> None:
     """Log a warning when ``strength_degradation='empirical'`` reads the
     empirical law beyond its calibration: an element (voids excluded)
     whose void content is above
-    :data:`~porosity_fe.fe.failure.EMPIRICAL_STRENGTH_VP_MAX`."""
+    :data:`~porosity_fe.fe.failure.EMPIRICAL_STRENGTH_VP_MAX`. Inside
+    :func:`collect_strength_extrapolation` the note is collected instead."""
     elem_Vp, skip = failure._element_porosity_and_skip(
         mesh.porosity, mesh.elements, mesh.void_elements)
     vp = elem_Vp[~skip]
     bound = failure.EMPIRICAL_STRENGTH_VP_MAX
     beyond = vp > bound * (1.0 + 1e-12)
-    if beyond.any():
-        logger.warning(
-            "strength_degradation='empirical': %d of %d elements have a void "
-            "content above the calibration bound of the empirical law "
-            "(Vp <= %g), up to %.4g. Their strengths are extrapolated.",
-            int(beyond.sum()), int(vp.size), bound, float(vp.max()))
+    if not beyond.any():
+        return
+    sink = _EXTRAPOLATION_SINK.get()
+    if sink is not None:
+        sink.append((int(beyond.sum()), int(vp.size), float(vp.max())))
+        return
+    logger.warning(
+        "strength_degradation='empirical': %d of %d elements have a void "
+        "content above the calibration bound of the empirical law "
+        "(Vp <= %g), up to %.4g. Their strengths are extrapolated.",
+        int(beyond.sum()), int(vp.size), bound, float(vp.max()))
 
 
 def failure_metrics(

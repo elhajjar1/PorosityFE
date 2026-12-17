@@ -533,6 +533,57 @@ class TestFEThreading:
                      strength_degradation='empirical').solve('compression')
         assert 'calibration bound' not in caplog.text
 
+    def test_a_study_reports_the_extrapolation_once(self, caplog):
+        """A random-field study and a refinement study solve many times:
+        each says once how many of its solves read the law beyond its
+        calibration, with the largest local void content, instead of one
+        note per solve. Outside a study a solve still logs its own."""
+        from porosity_fe import fe_porosity_uncertainty, refinement_study
+        from porosity_fe.fe import _postprocess
+
+        def notes():
+            return [r.getMessage() for r in caplog.records
+                    if 'calibration bound' in r.getMessage()]
+
+        with caplog.at_level(logging.WARNING, logger='porosity_fe'):
+            study = fe_porosity_uncertainty(
+                MAT4, 0.04, 'compression', n_samples=4, seed=2, cov=0.6,
+                correlation_length=8.0, ply_angles=LAYUP, mesh_res=(6, 3, 4),
+                strength_degradation='empirical')
+        assert study.inputs['Vp_peak'].max() > 0.05
+        (note,) = notes()
+        assert "of 5 solves of the study (the nominal field and the draws)" in note
+        assert "Vp <= 0.05" in note and "extrapolated" in note
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger='porosity_fe'):
+            # Clustered at 4 %: the midplane elements hold 6.4 %.
+            refinement_study(MAT4, 0.04, 'compression', strength_degradation='empirical',
+                             resolutions=[(4, 2, 4), (6, 3, 4), (8, 4, 4)],
+                             ply_angles=LAYUP, porosity_config={'distribution': 'clustered'})
+        (note,) = notes()
+        assert "3 of 3 levels have elements" in note
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger='porosity_fe'):
+            fe_porosity_uncertainty(
+                MAT4, 0.01, 'compression', n_samples=2, seed=2, cov=0.1,
+                correlation_length=8.0, ply_angles=LAYUP, mesh_res=(6, 3, 4),
+                strength_degradation='empirical')
+        assert notes() == []                       # nothing beyond the bound
+        # The collector nests and restores: after it, a solve logs again.
+        pf, mesh = _coupon(Vp=0.04)
+        fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, strength_degradation='empirical')
+        with caplog.at_level(logging.WARNING, logger='porosity_fe'):
+            with _postprocess.collect_strength_extrapolation() as outer:
+                with _postprocess.collect_strength_extrapolation() as inner:
+                    fe.solve('compression')
+                fe.solve('compression')
+            assert notes() == []
+            assert len(inner) == len(outer) == 1 and inner[0][2] > 0.05
+            _postprocess.log_strength_extrapolation([], 3)
+            assert notes() == []
+            fe.solve('compression')
+        assert len(notes()) == 1
+
     def test_delamination_onset(self):
         """The onset check takes the rule of the solve by default and an
         explicit one when given: ``Z_t`` follows the transverse-tension

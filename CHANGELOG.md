@@ -37,9 +37,9 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     every criterion.
   - **Limits.** The coefficients were fitted against the specimen-average
     void content up to 5 %, and each element reads them at its own: a
-    solve logs a warning when an element is beyond 5 %, and for a given
-    average the result depends on where the voids are, which no dataset
-    tests. A first-ply failure is not a multidirectional laminate's
+    solve logs a warning when an element is beyond 5 % (a random-field or
+    refinement study once for all its solves), and for a given average the
+    result depends on where the voids are, which no dataset tests. A first-ply failure is not a multidirectional laminate's
     ultimate strength.
   - **Where.** `delamination_onset`, `material_cards` / `degraded_ply`,
     `refinement_study` and `fe_porosity_uncertainty` take the keyword;

@@ -150,7 +150,9 @@ Read these numbers with three limits in mind:
 
 The coefficients are fitted up to 5 % voids. A solve logs a warning when an
 element is beyond that, which a clustered field reaches at a lower
-average. The rule is recorded as {attr}`FieldResults.strength_degradation
+average; a study of many solves (`fe_porosity_uncertainty`,
+`refinement_study`) logs it once, with the number of solves concerned and
+the largest local void content. The rule is recorded as {attr}`FieldResults.strength_degradation
 <porosity_fe.FieldResults.strength_degradation>`, in `summary().details`
 and in the `solver` block of the JSON export, and the interface onset
 follows the recorded value by default. `material_cards`,

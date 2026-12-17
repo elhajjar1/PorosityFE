@@ -32,6 +32,7 @@ from ._vp import check_fraction
 from .delamination import Delamination
 from .empirical import Calibration
 from .fe import FESolver
+from .fe._postprocess import collect_strength_extrapolation, log_strength_extrapolation
 from .io import _UNITS_FE_UQ, FORMAT_FE_UQ, _wrap_envelope, _write_json
 from .materials import MATERIALS, MaterialProperties
 from .mesh import CompositeMesh
@@ -432,8 +433,14 @@ def fe_porosity_uncertainty(
                                  length=length, width=width, **defects)
         solver = FESolver(mesh, material_obj, pf, ply_angles=ply_angles,
                           porosity_degradation=porosity_degradation)
-        return _outputs(solver.solve(loading, **solve_kwargs), mesh)
+        with collect_strength_extrapolation() as seen:
+            out = _outputs(solver.solve(loading, **solve_kwargs), mesh)
+        extrapolated.extend(seen)
+        return out
 
+    # An 'empirical' strength read beyond its calibration is reported once
+    # for the study, not once per draw.
+    extrapolated: list[tuple[int, int, float]] = []
     # Every solve warns alike (a distorted mesh, say): the study collects
     # the warnings and raises each once at the end.
     messages: dict[str, warnings.WarningMessage] = {}
@@ -488,6 +495,8 @@ def fe_porosity_uncertainty(
                     ", ".join(f"{k} {samples[k][s]:.4g}" for k in recorded))
     for w in messages.values():
         warnings.warn_explicit(w.message, w.category, w.filename, w.lineno)
+    log_strength_extrapolation(extrapolated, int(n_samples) + 1,
+                               "solves of the study (the nominal field and the draws)")
     return FEUncertainty(
         loading=loading, material=label, Vp=nominal_vp, n_samples=int(n_samples),
         seed=seed, method=method, field=field_settings, vp_cov=vp_cov,
