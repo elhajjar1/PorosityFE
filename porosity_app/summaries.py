@@ -40,6 +40,13 @@ def _interior_region_text(fe_loading: str | None) -> str:
             "not reach")
 
 
+def _strength_rule_text(fe) -> str:
+    """The rule behind an FE solve's ply strengths, for a metric's help."""
+    if getattr(fe, "strength_degradation", "stiffness") == "empirical":
+        return "ply strengths by the opt-in calibrated empirical law"
+    return "the uncalibrated FE strength heuristic"
+
+
 def _fmt_value(value, fmt: str = "{:.3f}") -> str:
     """``fmt`` for a finite number; ``n/a`` for ``None`` / ``nan``, ``∞`` for ``inf``."""
     if value is None or math.isnan(float(value)):
@@ -1003,9 +1010,14 @@ def fe_uq_summary(study) -> tuple[list, str]:
         f"correlation length {field['correlation_length_mm']} mm "
         f"({field['kernel'].replace('_', ' ')} kernel), the specimen average kept at "
         f"{100.0 * study.Vp:.3g} %. The through-thickness distribution, layup, mesh "
-        f"and load are the analysis'. The FE strength rests on the uncalibrated "
-        f"sqrt(stiffness retention) heuristic, so read the spread, not the level. "
-        f"Seeded: the same inputs give the same draws.")
+        f"and load are the analysis'. "
+        + ("The FE ply strengths follow the opt-in calibrated empirical law at "
+           "each element's local void content: a first-ply-failure level, not "
+           "an allowable. "
+           if getattr(study, "strength_degradation", "stiffness") == "empirical" else
+           "The FE strength rests on the uncalibrated "
+           "sqrt(stiffness retention) heuristic, so read the spread, not the level. ")
+        + "Seeded: the same inputs give the same draws.")
     return rows, caption
 
 
@@ -1031,9 +1043,8 @@ def open_hole_summary(out: dict, plain_fe=None, *, d0: float | None = None,
     if fpf is not None and math.isfinite(fpf):
         plain = getattr(plain_fe, "first_ply_failure_load_factor", None)
         rows.append(("First-ply failure load factor", f"{fpf:.4g}",
-                     "Of the coupon with the hole (the uncalibrated FE strength "
-                     "heuristic)" + ("" if plain is None else
-                                     f"; {plain:.4g} without the hole.")))
+                     f"Of the coupon with the hole ({_strength_rule_text(fe)})"
+                     + ("" if plain is None else f"; {plain:.4g} without the hole.")))
     if d0 is not None:
         factor = a.point_stress_factor(d0)
         rows.append((f"Point-stress factor at {d0:g} mm", f"{factor:.4f}",
@@ -1097,8 +1108,8 @@ def hybrid_summary(out: dict, plain_fe=None) -> tuple[list, str]:
     if fpf is not None and math.isfinite(fpf):
         plain = getattr(plain_fe, "first_ply_failure_load_factor", None)
         rows.append(("First-ply failure load factor", f"{fpf:.4g}",
-                     "Each element against its own material's strengths (the "
-                     "uncalibrated FE strength heuristic)" + (
+                     "Each element against its own material's strengths "
+                     f"({_strength_rule_text(fe)})" + (
                          "" if plain is None else f"; {plain:.4g} for the analysis' "
                          "single-material laminate.")))
     _, layer_fi, layer_ids = hybrid_layer_failure(out)

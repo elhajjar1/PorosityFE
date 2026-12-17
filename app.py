@@ -119,6 +119,7 @@ from porosity_app.config import (  # noqa: E402, F401
     _NZ_SLIDER_MAX,
     _PLATE_DEFAULT,
     _POROSITY_DEGRADATION_LABELS,
+    _STRENGTH_DEGRADATION_LABELS,
     _README_URL,
     _resolving_nz,
     _SUGGESTED_DELTA_T_177C_EPOXY,

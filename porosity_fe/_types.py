@@ -69,6 +69,22 @@ FEFormulation = Literal['hex8', 'hex8i']
 #: ``porosity_fe.homogenization.POROSITY_DEGRADATIONS``.
 PorosityDegradation = Literal['isotropic', 'directional']
 
+#: How the FE path turns the local porosity into degraded ply strengths
+#: (:class:`~porosity_fe.fe.solver.FESolver`, ``strength_degradation=``):
+#: ``'stiffness'`` (the default), the uncalibrated heuristic that scales
+#: each strength by the square root of its stiffness retention; or
+#: ``'empirical'``, which scales each ply strength by the calibrated
+#: Judd-Wright law of its mode at the element's own void content
+#: (:func:`porosity_fe.fe.failure.degraded_strengths`). The stiffness does
+#: not change with it.
+StrengthDegradation = Literal['stiffness', 'empirical']
+
+#: The values of :data:`StrengthDegradation`, and its default. Kept in
+#: this import-free module because both ``porosity_fe.io`` and the FE
+#: package read them (``fe.failure`` re-exports them).
+STRENGTH_DEGRADATIONS: tuple[str, ...] = ('stiffness', 'empirical')
+_DEFAULT_STRENGTH_DEGRADATION: StrengthDegradation = 'stiffness'
+
 #: Built-in empirical knockdown model names. Source of truth:
 #: ``porosity_fe.empirical._KNOCKDOWN_LAWS``.
 KnockdownModel = Literal['judd_wright', 'power_law', 'linear']

@@ -21,7 +21,12 @@ from typing import Any, Literal
 import numpy as np
 
 from ._ply_angles import _resolve_ply_angles
-from ._types import PorosityDegradation
+from ._types import (
+    _DEFAULT_STRENGTH_DEGRADATION,
+    STRENGTH_DEGRADATIONS,
+    PorosityDegradation,
+    StrengthDegradation,
+)
 from ._vp import check_fraction
 from .homogenization import _degraded_composite_stiffness
 from .materials import MaterialProperties
@@ -58,6 +63,12 @@ _STRENGTH_NOTES = {
     'pristine': "Strengths: pristine (not degraded by the porosity).",
     'none': "Strengths: not written.",
 }
+#: The 'degraded' note under ``strength_degradation='empirical'``.
+_STRENGTH_NOTE_EMPIRICAL = (
+    "Strengths: each scaled by the calibrated Judd-Wright law of its mode, "
+    "exp(-alpha Vp), the opt-in 'empirical' rule of the PorosityFE "
+    "finite-element path. The coefficients are fitted to laminate coupons up "
+    "to 5 % voids; they are no allowables.")
 
 
 def _void_radii(void_shape: Any) -> tuple[float, float, float]:
@@ -97,15 +108,20 @@ class DegradedPly:
         Through-thickness tensile and interlaminar ``13`` shear strength in
         MPa, when the material sets ``sigma_3t`` / ``tau_13``.
     strengths : {'degraded', 'pristine'}
-        Whether the strengths carry the porosity (the
-        ``sqrt(stiffness retention)`` heuristic of the FE path) or are the
-        material's own.
+        Whether the strengths carry the porosity (by the rule
+        :attr:`strength_degradation` of the FE path) or are the material's
+        own.
     retention : dict
         Ratio of each degraded constant to its pristine value, keyed like
         the attributes (``'E11'`` ... ``'nu23'``).
     stiffness : numpy.ndarray
         The 6 x 6 stiffness in MPa the constants are read from, in the Voigt
         order ``[11, 22, 33, 23, 13, 12]`` with engineering shear strains.
+    strength_degradation : {'stiffness', 'empirical'}
+        The rule behind ``'degraded'`` strengths: ``'stiffness'``, the
+        ``sqrt(stiffness retention)`` heuristic (default), or
+        ``'empirical'``, the calibrated Judd-Wright law of each strength's
+        mode (:data:`~porosity_fe.StrengthDegradation`).
     """
 
     Vp: float
@@ -129,13 +145,14 @@ class DegradedPly:
     strengths: str
     retention: dict = field(repr=False)
     stiffness: np.ndarray = field(repr=False)
+    strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
 
     def to_dict(self) -> dict:
         """JSON-ready record (the stiffness as nested lists)."""
         out: dict = {name: getattr(self, name) for name in (
             'Vp', 'E11', 'E22', 'E33', 'G12', 'G13', 'G23', 'nu12', 'nu13',
             'nu23', 'Xt', 'Xc', 'Yt', 'Yc', 'S12', 'S23', 'Zt', 'S13',
-            'strengths')}
+            'strengths', 'strength_degradation')}
         out['retention'] = dict(self.retention)
         out['stiffness'] = self.stiffness.tolist()
         return out
@@ -148,6 +165,8 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
                  void_shape: str | Sequence[float] = 'spherical',
                  porosity_degradation: PorosityDegradation = 'isotropic',
                  strengths: Literal['degraded', 'pristine'] = 'degraded',
+                 strength_degradation: StrengthDegradation =
+                 _DEFAULT_STRENGTH_DEGRADATION,
                  ) -> DegradedPly:
     """The ply constants and strengths at the void content ``Vp``.
 
@@ -173,6 +192,11 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
         heuristic is not calibrated: over the validation datasets the FE
         strengths lose less than the coupons. ``'pristine'`` keeps the
         material's strengths.
+    strength_degradation : {'stiffness', 'empirical'}
+        The rule of the ``'degraded'`` strengths, as in the FE path
+        (:data:`~porosity_fe.StrengthDegradation`): ``'stiffness'``
+        (default), the heuristic above, or ``'empirical'``, the calibrated
+        Judd-Wright law of each strength's mode.
 
     Raises
     ------
@@ -215,10 +239,11 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
         # Imported here: the failure module imports the solver stack.
         from .fe.failure import degraded_interlaminar_strengths, degraded_strengths
         Xt, Xc, Yt, Yc, S12, S23 = degraded_strengths(
-            material, radii, vp, porosity_degradation=porosity_degradation)
+            material, radii, vp, porosity_degradation=porosity_degradation,
+            strength_degradation=strength_degradation)
         Zt, S13 = degraded_interlaminar_strengths(
             material, radii, vp, porosity_degradation=porosity_degradation,
-            criterion='tsai_wu')
+            criterion='tsai_wu', strength_degradation=strength_degradation)
         # Only the strengths the material sets: no stand-in on a card.
         Zt = None if material.sigma_3t is None else Zt
         S13 = None if material.tau_13 is None else S13
@@ -233,7 +258,8 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
         S12=float(S12), S23=float(S23),
         Zt=None if Zt is None else float(Zt),
         S13=None if S13 is None else float(S13),
-        strengths=strengths, retention=retention, stiffness=C)
+        strengths=strengths, retention=retention, stiffness=C,
+        strength_degradation=strength_degradation)
 
 
 def ply_porosities(porosity_field: PorosityField, *,
@@ -292,11 +318,13 @@ class _Laminate:
     ply_material: np.ndarray        # (n_plies,) index into ``plies``
     plies: tuple[DegradedPly, ...]  # one per distinct void content
     description: str                # of the porosity, for the header
+    strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
 
 
 def _laminate(material: MaterialProperties, porosity: Any, ply_angles: Any,
               void_shape: Any, porosity_degradation: str, strengths: str,
-              at: Any) -> _Laminate:
+              at: Any, strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION,
+              ) -> _Laminate:
     from .mesh import _expand_layup
 
     resolved = _resolve_ply_angles(ply_angles, caller='ply_angles')
@@ -353,11 +381,13 @@ def _laminate(material: MaterialProperties, porosity: Any, ply_angles: Any,
     plies = tuple(
         degraded_ply(material, key, void_shape=radii,
                      porosity_degradation=porosity_degradation,  # type: ignore[arg-type]
-                     strengths=ply_strengths)                    # type: ignore[arg-type]
+                     strengths=ply_strengths,                    # type: ignore[arg-type]
+                     strength_degradation=strength_degradation)  # type: ignore[arg-type]
         for key in distinct)
     return _Laminate(angles=angles, t_ply=float(material.t_ply),
                      ply_material=np.array([index[key] for key in keys.tolist()]),
-                     plies=plies, description=description)
+                     plies=plies, description=description,
+                     strength_degradation=strength_degradation)
 
 
 def _header(material: MaterialProperties, lam: _Laminate, strengths: str,
@@ -373,7 +403,9 @@ def _header(material: MaterialProperties, lam: _Laminate, strengths: str,
         "Stiffness: Mori-Tanaka voids in the matrix, ply constants by "
         "rule-of-mixtures and Halpin-Tsai ratios",
     ]
-    lines.append(_STRENGTH_NOTES[strengths])
+    lines.append(_STRENGTH_NOTE_EMPIRICAL
+                 if strengths == 'degraded' and lam.strength_degradation == 'empirical'
+                 else _STRENGTH_NOTES[strengths])
     return [row for text in lines for row in _wrap(text)]
 
 
@@ -606,6 +638,8 @@ def material_cards(material: MaterialProperties,
                    element: CardElement = 'shell',
                    strengths: CardStrengths = 'degraded',
                    porosity_degradation: PorosityDegradation = 'isotropic',
+                   strength_degradation: StrengthDegradation =
+                   _DEFAULT_STRENGTH_DEGRADATION,
                    void_shape: str | Sequence[float] | None = None,
                    name: str = 'POROUS_PLY',
                    first_id: int = 1,
@@ -645,6 +679,11 @@ def material_cards(material: MaterialProperties,
         material's own. ``'none'``: not written.
     porosity_degradation : {'isotropic', 'directional'}
         See :data:`~porosity_fe.PorosityDegradation`.
+    strength_degradation : {'stiffness', 'empirical'}
+        The rule of the ``'degraded'`` strengths
+        (:data:`~porosity_fe.StrengthDegradation`): ``'stiffness'``
+        (default), the heuristic above, or ``'empirical'``, the calibrated
+        Judd-Wright law of each strength's mode; the header says which.
     void_shape : str or three floats, optional
         The void shape. ``None`` (default) takes the field's, or
         ``'spherical'`` for a void fraction.
@@ -699,6 +738,10 @@ def material_cards(material: MaterialProperties,
     if strengths not in _STRENGTHS:
         raise ValueError(
             f"strengths must be one of {list(_STRENGTHS)}; got {strengths!r}.")
+    if strength_degradation not in STRENGTH_DEGRADATIONS:
+        raise ValueError(
+            f"strength_degradation must be one of {list(STRENGTH_DEGRADATIONS)}; "
+            f"got {strength_degradation!r}.")
     if density is not None and not (np.isfinite(density) and density > 0.0):
         raise ValueError(f"density must be a positive number; got {density!r}.")
     if not isinstance(name, str) or not name or not name[0].isalpha() \
@@ -707,7 +750,7 @@ def material_cards(material: MaterialProperties,
             f"name must start with a letter and hold letters, digits, '_' "
             f"or '-'; got {name!r}.")
     lam = _laminate(material, porosity, ply_angles, void_shape,
-                    porosity_degradation, strengths, at)
+                    porosity_degradation, strengths, at, strength_degradation)
     if fmt == 'abaqus':
         lines = _abaqus(material, lam, element=element, strengths=strengths,
                         name=name, section=section, density=density)

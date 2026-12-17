@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from . import __version__
+from ._types import _DEFAULT_STRENGTH_DEGRADATION, STRENGTH_DEGRADATIONS
 from .delamination import Delamination
 from .homogenization import _DEFAULT_POROSITY_DEGRADATION, POROSITY_DEGRADATIONS
 from .io import save_results_to_json
@@ -350,6 +351,18 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             "material), and the FE JSON gains a ply_stack block."
         ),
     )
+    fe.add_argument(
+        "--strength-degradation", choices=STRENGTH_DEGRADATIONS, default=None,
+        help=(
+            "With --fe, --fe-uq, --delamination or --material-cards: the rule "
+            "that degrades the FE ply strengths (FESolver(strength_degradation=...)). "
+            f"'{_DEFAULT_STRENGTH_DEGRADATION}' (default) is the uncalibrated "
+            "sqrt(stiffness retention) heuristic; 'empirical' (opt-in) puts "
+            "each ply strength on the calibrated Judd-Wright law of its mode "
+            "at the element's void content. Stiffness results do not change. "
+            "Recorded in the JSON."
+        ),
+    )
     hole = parser.add_argument_group(
         "open-hole coupon (FE)",
         "Opt-in: run --fe compression / tension (and --fe-uq) on the open-hole "
@@ -575,6 +588,18 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _strength_option(args) -> str | None:
+    """``--strength-degradation``, or ``None`` when not given; ``ValueError``
+    without one of the options it applies to."""
+    if args.strength_degradation is None:
+        return None
+    if (args.fe is None and args.fe_uq is None and args.material_cards is None
+            and args.delamination is None):
+        raise ValueError("--strength-degradation needs --fe, --fe-uq, "
+                         "--delamination or --material-cards.")
+    return str(args.strength_degradation)
+
+
 def _open_hole_options(args) -> dict:
     """The ``--open-hole`` options (empty without it); ``ValueError`` when one
     is given without it or does not apply."""
@@ -639,7 +664,8 @@ def _fe_uq_options(args) -> dict:
 def _run_fe_uq(options: dict, material, ply_angles, name: str, config: dict,
                Vp: float, out_path: Path, *, porosity_degradation: str,
                seed: int | None, quiet_solver: bool = True,
-               open_hole: dict | None = None) -> str:
+               open_hole: dict | None = None,
+               strength_degradation: str | None = None) -> str:
     """The FE uncertainty study of a configuration (``--fe-uq``), written to
     ``out_path``; returns a one-line summary."""
     from .fe_uncertainty import fe_porosity_uncertainty, save_fe_uncertainty_to_json
@@ -654,7 +680,9 @@ def _run_fe_uq(options: dict, material, ply_angles, name: str, config: dict,
             n_samples=options['n_samples'], seed=seed, ply_angles=ply_angles,
             config=config, porosity_degradation=porosity_degradation,
             **({'open_hole': {'hole_diameter': open_hole['hole_diameter']},
-                'width': open_hole['width']} if open_hole else {}))
+                'width': open_hole['width']} if open_hole else {}),
+            **({} if strength_degradation is None
+               else {'strength_degradation': strength_degradation}))
         save_fe_uncertainty_to_json(study, out_path)
     finally:
         logger.setLevel(level)
@@ -724,6 +752,7 @@ def _delamination_options(args) -> dict:
         'toughness': toughness,
         'toughness_knockdown': knockdown,
         'porosity_degradation': args.porosity_degradation or _DELAM_DEFAULT_DEGRADATION,
+        'strength_degradation': args.strength_degradation,
     }
 
 
@@ -823,7 +852,8 @@ def _ply_stack_option(args: argparse.Namespace, materials: dict, custom_material
 
 def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
             Vp: float, out_path: Path, *, porosity_degradation: str,
-            quiet_solver: bool = True, open_hole: dict | None = None) -> str:
+            quiet_solver: bool = True, open_hole: dict | None = None,
+            strength_degradation: str | None = None) -> str:
     """One FE solve of a configuration (``--fe``), written to ``out_path``.
 
     The coupon modes solve the production mesh; ``'ilss'`` and the flexure
@@ -854,8 +884,11 @@ def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
                 pf, material,
                 *_default_mesh_resolution(material.n_plies, ply_angles),
                 ply_angles=ply_angles)
-        result = FESolver(mesh, material, pf, ply_angles=ply_angles,
-                          porosity_degradation=porosity_degradation).solve(loading)
+        result = FESolver(
+            mesh, material, pf, ply_angles=ply_angles,
+            porosity_degradation=porosity_degradation,
+            **({} if strength_degradation is None
+               else {'strength_degradation': strength_degradation})).solve(loading)
         notch = None
         if open_hole:
             from .open_hole import open_hole_analysis
@@ -883,6 +916,8 @@ def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
               f"{result.first_ply_failure_load_factor:.4g}"
             + ("" if porosity_degradation == _DELAM_DEFAULT_DEGRADATION
                else f"; porosity degradation {porosity_degradation} (uncalibrated)")
+            + ("" if result.strength_degradation == _DEFAULT_STRENGTH_DEGRADATION
+               else f"; strength rule {result.strength_degradation}")
             + hole_text
             + f"\n  Saved: {out_path}")
 
@@ -930,7 +965,8 @@ def _run_buckling(loading: str, material, ply_angles, name: str, config: dict,
 
 def _run_material_cards(fmt: str, material, ply_angles, name: str, config: dict,
                         Vp: float, out_path: Path, *, element: str,
-                        porosity_degradation: str) -> str:
+                        porosity_degradation: str,
+                        strength_degradation: str | None = None) -> str:
     """The material cards of one configuration (``--material-cards``),
     written to ``out_path``. Returns a one-line summary."""
     from .material_cards import ply_porosities, write_material_cards
@@ -939,7 +975,9 @@ def _run_material_cards(fmt: str, material, ply_angles, name: str, config: dict,
     pf = PorosityField(material, Vp, **config)
     write_material_cards(out_path, material, pf, fmt, ply_angles=ply_angles,
                          element=element,
-                         porosity_degradation=porosity_degradation)
+                         porosity_degradation=porosity_degradation,
+                         **({} if strength_degradation is None
+                            else {'strength_degradation': strength_degradation}))
     plies = ply_porosities(pf)
     n_materials = len(set(np.round(plies, 9).tolist()))
     return (f"  {name}: {n_materials} material{'s' if n_materials != 1 else ''}, "
@@ -1128,7 +1166,10 @@ def _delamination_screening(options: dict, material, porosity_configs: dict,
         delaminations=[options['delamination']], **layup)
     loading = options['loading']
     degradation = options.get('porosity_degradation', _DELAM_DEFAULT_DEGRADATION)
-    solver = FESolver(mesh, material, pf, porosity_degradation=degradation, **layup)
+    strength_rule = options.get('strength_degradation')
+    solver = FESolver(mesh, material, pf, porosity_degradation=degradation, **layup,
+                      **({} if strength_rule is None
+                         else {'strength_degradation': strength_rule}))
     result = solver.solve(loading, toughness_knockdown=options['toughness_knockdown'])
     parts = knockdown_decomposition(mesh, material, pf, loading, total=result,
                                     porosity_degradation=degradation)
@@ -1404,6 +1445,7 @@ def main(argv: list[str] | None = None) -> int:
         durability = _durability_options(args, material)
         fe_uq = _fe_uq_options(args)
         open_hole = _open_hole_options(args)
+        strength_rule = _strength_option(args)
         stack = _ply_stack_option(args, materials, custom_material,
                                   explicit_material=explicit_material,
                                   delamination=bool(delamination),
@@ -1601,6 +1643,7 @@ def main(argv: list[str] | None = None) -> int:
                         name, config, Vp, out_path,
                         porosity_degradation=degradation,
                         quiet_solver=not args.verbose,
+                        **({'strength_degradation': strength_rule} if strength_rule else {}),
                         **({'open_hole': open_hole} if open_hole else {})))
                 except (ValueError, OSError) as exc:
                     print(f"ERROR: FE solve for Vp={Vp}, {name}: {exc}",
@@ -1626,6 +1669,7 @@ def main(argv: list[str] | None = None) -> int:
                         name, config, Vp, out_path,
                         porosity_degradation=degradation, seed=args.seed,
                         quiet_solver=not args.verbose,
+                        **({'strength_degradation': strength_rule} if strength_rule else {}),
                         **({'open_hole': open_hole} if open_hole else {})))
                 except (ValueError, OSError) as exc:
                     print(f"ERROR: FE uncertainty for Vp={Vp}, {name}: {exc}",
@@ -1672,7 +1716,9 @@ def main(argv: list[str] | None = None) -> int:
                     logger.info("%s", _run_material_cards(
                         args.material_cards, material, ply_angles, name, config,
                         Vp, out_path, element=element,
-                        porosity_degradation=degradation))
+                        porosity_degradation=degradation,
+                        **({'strength_degradation': strength_rule}
+                           if strength_rule else {})))
                 except (ValueError, OSError) as exc:
                     print(f"ERROR: material cards for Vp={Vp}, {name}: {exc}",
                           file=sys.stderr)

@@ -163,6 +163,8 @@ def run_convergence_check(cfg: dict, resolutions) -> RefinementStudy:
         failure_criterion=cfg.get("failure_criterion", "tsai_wu"),
         porosity_degradation=cfg.get("porosity_degradation",
                                      _CFG_DEFAULTS["porosity_degradation"]),
+        strength_degradation=cfg.get("strength_degradation",
+                                     _CFG_DEFAULTS["strength_degradation"]),
         delta_T=None if thermal_mode == "off" else cfg["delta_T"],
         allow_unresolved_layup=thermal_mode == "off",
         **kwargs,

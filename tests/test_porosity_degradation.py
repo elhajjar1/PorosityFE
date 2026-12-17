@@ -649,7 +649,8 @@ class TestRecordedOnResults:
             path = tmp_path / f'{mapping}.json'
             FESolver.export_results(r, path)
             doc = json.loads(path.read_text(encoding='utf-8'))
-            assert doc['solver'] == {'formulation': 'hex8i', 'porosity_degradation': mapping}
+            assert doc['solver'] == {'formulation': 'hex8i', 'porosity_degradation': mapping,
+                                     'strength_degradation': 'stiffness'}
             jsonschema.validate(doc, schema)
             assert load_results_from_json(path) == doc
         assert dataclasses.replace(r, knockdown=0.5).porosity_degradation == 'directional'

@@ -315,6 +315,36 @@ def test_hashin_criterion_shows_the_failure_modes():
     assert "Delamination onset" in list(table["Mode"])
 
 
+def test_strength_rule_reaches_the_fe_solve():
+    """The sidebar's FE strength rule (default: the stiffness heuristic)
+    reaches the solve; the opt-in empirical rule says what it was fitted
+    to and is named with the element formulation."""
+    def captions(at):
+        return " ".join(c.value for c in at.caption)
+
+    at = _fresh_app()
+    assert at.selectbox(key="strength_degradation").value == "stiffness"
+    assert "fitted to laminate coupons" not in captions(at)
+    at = _run_small_analysis(at)
+    assert not at.exception
+    base = at.session_state["result"]
+    assert "strength_degradation" not in base["config"]
+    assert base["fe_field"].strength_degradation == "stiffness"
+    assert "ply strengths" not in captions(at)
+
+    at.selectbox(key="strength_degradation").set_value("empirical").run()
+    assert "fitted to laminate coupons up to 5 % average void content" in captions(at)
+    _button(at, "Run analysis").click().run()
+    assert not at.exception
+    result = at.session_state["result"]
+    assert result["config"]["strength_degradation"] == "empirical"
+    assert result["fe_field"].strength_degradation == "empirical"
+    assert result["fe_field"].knockdown == base["fe_field"].knockdown
+    assert result["fe_field"].max_failure_index > base["fe_field"].max_failure_index
+    assert ("FE element formulation: hex8i; porosity degradation: isotropic; "
+            "ply strengths: calibrated empirical law.") in captions(at)
+
+
 def test_porosity_degradation_reaches_the_fe_solve():
     """The sidebar's FE porosity degradation (default isotropic) reaches the
     solve and is shown with the element formulation; the directional choice

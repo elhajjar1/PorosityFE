@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from .._types import PorosityDegradation
+from .._types import _DEFAULT_STRENGTH_DEGRADATION, PorosityDegradation, StrengthDegradation
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION
 from ..materials import MaterialProperties
 from ..mesh import CompositeMesh
@@ -128,6 +128,19 @@ class FieldResults:
         opt-in ``'directional'``. The stiffness, the failure indices and
         the load factors of the solve follow it, and so does
         :meth:`delamination_onset` unless given another mapping.
+    strength_degradation : {'stiffness', 'empirical'}
+        Rule of the degraded ply strengths of the solve
+        (``FESolver(..., strength_degradation=...)`` or the keyword of
+        :meth:`FESolver.solve <porosity_fe.fe.solver.FESolver.solve>`; see
+        :data:`porosity_fe.StrengthDegradation`): ``'stiffness'`` (default,
+        also for callers that construct ``FieldResults`` directly), the
+        square root of the stiffness retention, or the opt-in
+        ``'empirical'``, the calibrated Judd-Wright law of each strength's
+        mode at the element's void content. The failure indices and the
+        first-ply-failure load factors follow it, and so does
+        :meth:`delamination_onset` unless given another rule; the
+        stiffness, the stresses and the fracture quantities do not depend
+        on it.
     delta_T : float or None
         Temperature change from the stress-free state (K) of a thermal
         (``loading='thermal'``) or combined (mechanical with ``delta_T=``)
@@ -320,6 +333,7 @@ class FieldResults:
     interior_fracture_load_factor: float | None = None
     interior_fracture_governing_node: int | None = None
     porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION
+    strength_degradation: StrengthDegradation = _DEFAULT_STRENGTH_DEGRADATION
 
     def __repr__(self) -> str:
         n_nodes = self.displacement.shape[0] if self.displacement is not None else 0
@@ -358,7 +372,8 @@ class FieldResults:
             ``failure_stress``, FE-criterion-tagged ``model`` and a
             ``details`` dict carrying ``max_failure_index``,
             ``failure_criterion``, ``failure_mode_indices``,
-            ``formulation`` and ``porosity_degradation`` for
+            ``formulation``, ``porosity_degradation`` and
+            ``strength_degradation`` for
             downstream consumers that need the richer field-result data,
             and the delamination keys (``fracture_load_factor``,
             ``fracture_governing_node``, ``fracture_governing_psi``,
@@ -393,6 +408,7 @@ class FieldResults:
                 'effective_modulus': self.effective_modulus,
                 'formulation': self.formulation,
                 'porosity_degradation': self.porosity_degradation,
+                'strength_degradation': self.strength_degradation,
                 'load_factor_basis': self.load_factor_basis,
                 'interior_max_failure_index': self.interior_max_failure_index,
                 'interior_first_ply_failure_load_factor':
@@ -575,6 +591,7 @@ class FieldResults:
                            interior_margin: float | None = None,
                            void_shape_radii: tuple | None = None,
                            porosity_degradation: PorosityDegradation | None = None,
+                           strength_degradation: StrengthDegradation | None = None,
                            ) -> DelaminationOnset:
         """Stress-based delamination onset at the ply interfaces.
 
@@ -583,8 +600,9 @@ class FieldResults:
         averaged over ``x_avg`` (default one ply thickness), with
         porosity-degraded strengths, and the onset load factor. The
         arguments are those of :func:`~porosity_fe.delamination_onset`.
-        ``porosity_degradation`` defaults to the solve's,
-        :attr:`porosity_degradation`.
+        ``porosity_degradation`` and ``strength_degradation`` default to
+        the solve's, :attr:`porosity_degradation` and
+        :attr:`strength_degradation`.
 
         Returns
         -------
@@ -596,7 +614,8 @@ class FieldResults:
             self, mesh, material, criterion=criterion, x_avg=x_avg, Zc=Zc,
             interfaces=interfaces, interior_margin=interior_margin,
             void_shape_radii=void_shape_radii,
-            porosity_degradation=porosity_degradation)
+            porosity_degradation=porosity_degradation,
+            strength_degradation=strength_degradation)
 
     def to_vtk(self, mesh: CompositeMesh,
                filename: str | os.PathLike) -> None:

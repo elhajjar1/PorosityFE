@@ -150,6 +150,16 @@ def _build_arg_parser() -> argparse.ArgumentParser:
              'reported apart from the overall MAE.',
     )
     parser.add_argument(
+        '--fe-strength', choices=('stiffness', 'empirical'), default=None,
+        metavar='RULE',
+        help='With --fe: the rule of the FE ply strengths. "stiffness" '
+             '(default) is the solver\'s default, the uncalibrated '
+             'sqrt(stiffness retention) heuristic; "empirical" runs the '
+             'opt-in FESolver(strength_degradation="empirical"), each ply '
+             'strength on the calibrated Judd-Wright law of its mode. The '
+             'FE moduli do not depend on it.',
+    )
+    parser.add_argument(
         '--no-parity-plots', action='store_true',
         help='Skip the parity figures (predicted against measured, a panel '
              'per property with the 1:1 line): validation_parity_'
@@ -164,7 +174,10 @@ def _build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
-    args = _build_arg_parser().parse_args(argv)
+    parser = _build_arg_parser()
+    args = parser.parse_args(argv)
+    if args.fe_strength is not None and not args.fe:
+        parser.error("--fe-strength sets the strength rule of the FE run: give --fe.")
     # Resolved here, not as the argparse default, so the help text (and the
     # docs built from it) does not embed whatever directory built them.
     if args.output_dir is None:
@@ -212,8 +225,10 @@ def main(argv=None) -> int:
     if args.fe:
         if not args.quiet:
             print("Running the FE solver against the datasets...")
-        fe_results = run_all_datasets_fe(datasets_dir=datasets_dir,
-                                         n_jobs=args.jobs)
+        fe_results = run_all_datasets_fe(
+            datasets_dir=datasets_dir, n_jobs=args.jobs,
+            **({} if args.fe_strength is None
+               else {'strength_degradation': args.fe_strength}))
 
     if not args.quiet:
         print(f"Loaded {len(results)} datasets. Generating report...")
@@ -305,7 +320,9 @@ def main(argv=None) -> int:
         if fe['overall']['n_entries']:
             print()
             print("FE path (stiffness and first-ply failure; not in the "
-                  "overall MAE):")
+                  "overall MAE" + (
+                      "; ply strengths by the opt-in empirical rule"
+                      if args.fe_strength == 'empirical' else "") + "):")
             print(
                 f"  FE MAE (property-weighted): "
                 f"{fe['overall']['property_weighted_mae']:.2f}%  "

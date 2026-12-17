@@ -39,7 +39,7 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from .._types import PorosityDegradation
+from .._types import PorosityDegradation, StrengthDegradation
 from ..empirical import Calibration
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION, _check_porosity_degradation
 from ..materials import MaterialProperties
@@ -809,32 +809,41 @@ def _stack_onset(stack: PlyStack, interface: np.ndarray, e: np.ndarray,
 def _degraded_rows(material: MaterialProperties, radii: tuple, vp: np.ndarray,
                    Zc: float | None, *, criterion: str,
                    porosity_degradation: PorosityDegradation =
-                   _DEFAULT_POROSITY_DEGRADATION) -> tuple[np.ndarray, ...]:
+                   _DEFAULT_POROSITY_DEGRADATION,
+                   strength_degradation: StrengthDegradation =
+                   failure._DEFAULT_STRENGTH_DEGRADATION) -> tuple[np.ndarray, ...]:
     """``(Z_t, S_13, S_23, Z_c)`` per row, degraded at each row's porosity.
 
     One evaluation per distinct porosity level; ``Z_c`` is ``NaN`` without
     a compression strength. With ``porosity_degradation='directional'``
     the strengths take the through-thickness ratios of
     :func:`porosity_fe.fe.failure._interlaminar_strength_ratios` (``Z_c``
-    that of ``Z_t``), with the ``S_13`` stand-in of ``criterion``.
+    that of ``Z_t``), with the ``S_13`` stand-in of ``criterion``. With
+    ``strength_degradation='empirical'`` every strength takes its
+    calibrated factor instead (``Z_c`` that of ``Z_t``).
     """
     Zt, S13, S23, Zc_s = (np.full(vp.size, np.nan) for _ in range(4))
     levels, inverse = np.unique(np.clip(vp, 0.0, 1.0), return_inverse=True)
     inverse = inverse.reshape(-1)
     for i, level in enumerate(levels):
         st = failure.degraded_strengths(material, radii, float(level),
-                                        porosity_degradation=porosity_degradation)
+                                        porosity_degradation=porosity_degradation,
+                                        strength_degradation=strength_degradation)
         zt_o, s13_o = failure.degraded_interlaminar_strengths(
             material, radii, float(level),
-            porosity_degradation=porosity_degradation, criterion=criterion)
+            porosity_degradation=porosity_degradation, criterion=criterion,
+            strength_degradation=strength_degradation)
         sel = inverse == i
         Zt[sel] = st[2] if zt_o is None else zt_o
         S13[sel] = st[5] if s13_o is None else s13_o
         S23[sel] = st[5]
         if Zc is not None:
-            r_Zt, _, _ = failure._interlaminar_strength_ratios(
-                material, radii, float(level),
-                porosity_degradation=porosity_degradation)
+            if strength_degradation == 'empirical':
+                r_Zt = failure.empirical_strength_factor('sigma_3t', float(level))
+            else:
+                r_Zt, _, _ = failure._interlaminar_strength_ratios(
+                    material, radii, float(level),
+                    porosity_degradation=porosity_degradation)
             Zc_s[sel] = max(Zc * r_Zt, Calibration.STRENGTH_FLOOR_MPA)
     return Zt, S13, S23, Zc_s
 
@@ -848,6 +857,7 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
                        interior_margin: float | None = None,
                        void_shape_radii: tuple | None = None,
                        porosity_degradation: PorosityDegradation | None = None,
+                       strength_degradation: StrengthDegradation | None = None,
                        ) -> DelaminationOnset:
     """Stress-based delamination onset at the ply interfaces.
 
@@ -920,6 +930,14 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
         :func:`porosity_fe.fe.failure._interlaminar_strength_ratios`
         instead of ``r_m``, so flat voids weaken the interface more; for
         spherical voids nothing changes.
+    strength_degradation : {'stiffness', 'empirical'}, optional
+        Rule of the degraded strengths (see
+        :data:`porosity_fe.StrengthDegradation`). ``None`` (default) takes
+        the one the solve used, ``results.strength_degradation``
+        (``'stiffness'`` for results without it). With ``'empirical'``
+        ``Z_t`` (and ``Zc``) follow the calibrated transverse-tension law
+        and the interlaminar shears the interlaminar-shear one, each at the
+        interface's void content.
 
     Returns
     -------
@@ -966,6 +984,10 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
         porosity_degradation = getattr(results, 'porosity_degradation',
                                        _DEFAULT_POROSITY_DEGRADATION)
     _check_porosity_degradation(porosity_degradation)
+    if strength_degradation is None:
+        strength_degradation = getattr(results, 'strength_degradation',
+                                       failure._DEFAULT_STRENGTH_DEGRADATION)
+    failure._check_strength_degradation(strength_degradation)
     if Zc is not None:
         if criterion == 'ye':
             raise ValueError(
@@ -1042,7 +1064,8 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
 
     def rows_of(mat: MaterialProperties) -> tuple[np.ndarray, ...]:
         return _degraded_rows(mat, radii, vp, Zc, criterion=criterion,
-                              porosity_degradation=porosity_degradation)
+                              porosity_degradation=porosity_degradation,
+                              strength_degradation=strength_degradation)
 
     index = np.full(vp.size, np.nan)
     lam = np.full(vp.size, np.nan)

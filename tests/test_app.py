@@ -1694,6 +1694,171 @@ class TestPorosityDegradation:
         assert [kw["porosity_degradation"] for kw in calls] == ["isotropic", "directional"]
 
 
+# ----------------------------------------------------------------------
+# FE strength rule (the opt-in calibrated empirical law)
+# ----------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def strength_rule_results():
+    """The delaminated tension coupon of ``_delam_cfg`` under each rule."""
+    return {rule: app.run_analysis(_delam_cfg(strength_degradation=rule))
+            for rule in ("stiffness", "empirical")}
+
+
+class TestStrengthDegradation:
+    def test_labels_cover_the_library_values(self):
+        from porosity_fe._types import STRENGTH_DEGRADATIONS
+        assert tuple(app._STRENGTH_DEGRADATION_LABELS) == STRENGTH_DEGRADATIONS
+        assert app._CFG_DEFAULTS["strength_degradation"] == "stiffness"
+        assert "uncalibrated" in app._STRENGTH_DEGRADATION_LABELS["stiffness"]
+
+    def test_cache_key(self, monkeypatch):
+        """The default keeps the key of before; 'empirical' enters it and
+        the cached runner restores it."""
+        default = app._config_to_key(_base_cfg())
+        assert app._config_to_key(_base_cfg(strength_degradation="stiffness")) == default
+        key = app._config_to_key(_base_cfg(strength_degradation="empirical"))
+        assert key[:-1] == default and key[-1] == ("strength_degradation", "empirical")
+        seen = {}
+        monkeypatch.setattr(app_runners, "run_analysis", lambda cfg: seen.update(cfg) or {})
+        app.run_analysis_cached.__wrapped__(key)
+        assert seen["strength_degradation"] == "empirical"
+
+    def test_only_the_strength_results_move(self, strength_rule_results):
+        """The solve and the interface onset follow the config; the
+        stiffness, the knockdown split, the fracture results and the
+        empirical results do not depend on it."""
+        base, rule = strength_rule_results["stiffness"], strength_rule_results["empirical"]
+        fe, fe0 = rule["fe_field"], base["fe_field"]
+        assert (fe0.strength_degradation, fe.strength_degradation) == ("stiffness", "empirical")
+        assert fe.knockdown == fe0.knockdown
+        np.testing.assert_array_equal(fe.stress_local, fe0.stress_local)
+        assert rule["empirical"] == base["empirical"]
+        assert rule["fe_decomposition"] == base["fe_decomposition"]
+        assert fe.fracture_load_factor == fe0.fracture_load_factor
+        assert fe.max_failure_index > fe0.max_failure_index
+        assert fe.first_ply_failure_load_factor < fe0.first_ply_failure_load_factor
+        mesh, material = rule["mesh"], rule["material"]
+        onset = fe.delamination_onset(mesh, material, strength_degradation="empirical")
+        np.testing.assert_array_equal(rule["fe_onset"].index, onset.index)
+        assert rule["fe_onset"].max_index > base["fe_onset"].max_index
+
+    def test_a_default_config_calls_the_solver_as_before(self, monkeypatch):
+        """Without the option no solver call carries the keyword; with it,
+        the solve does."""
+        calls = []
+        real = app_runners.FESolver
+
+        class Spy(real):
+            def __init__(self, *args, **kwargs):
+                calls.append(("init", dict(kwargs)))
+                super().__init__(*args, **kwargs)
+
+            def solve(self, *args, **kwargs):
+                calls.append(("solve", dict(kwargs)))
+                return super().solve(*args, **kwargs)
+
+        monkeypatch.setattr(app_runners, "FESolver", Spy)
+        app.run_analysis(_base_cfg())
+        assert not any("strength_degradation" in kw for _, kw in calls)
+        calls.clear()
+        r = app.run_analysis(_base_cfg(strength_degradation="empirical"))
+        assert [kw["strength_degradation"] for name, kw in calls
+                if name == "solve"] == ["empirical"]
+        assert r["fe_field"].strength_degradation == "empirical"
+
+    def test_mechanical_load_factor_of_a_combined_solve(self):
+        """The load factor without the residual stress takes the solve's
+        strength rule."""
+        r = app.run_analysis(_thermal_cfg(thermal_mode="combined",
+                                          loading_mode="compression",
+                                          strength_degradation="empirical"))
+        fe, mesh = r["fe_field"], r["mesh"]
+        assert fe.strength_degradation == "empirical"
+        args = (fe.stress_local - fe.residual_stress_local, mesh.porosity, mesh.elements,
+                r["material"], r["porosity_field"].void_shape_radii, fe.failure_criterion)
+        lam = app.first_ply_failure_load_factor(
+            *args, void_elements=mesh.void_elements, strength_degradation="empirical")
+        assert r["fe_mechanical_fpf"] == lam
+        assert lam < app.first_ply_failure_load_factor(
+            *args, void_elements=mesh.void_elements)
+
+    def test_unknown_value_raises(self):
+        with pytest.raises(ValueError, match="Unknown strength_degradation 'sqrt'"):
+            app.run_analysis(_base_cfg(strength_degradation="sqrt"))
+
+    def test_convergence_check_uses_it(self, monkeypatch):
+        calls = []
+        monkeypatch.setattr(app_convergence, "refinement_study",
+                            lambda m, p, ld, **kw: calls.append(kw) or "study")
+        for cfg in (_base_cfg(), _base_cfg(strength_degradation="empirical")):
+            app.run_convergence_check(cfg, [(4, 2, 4), (6, 3, 4)])
+        assert [kw["strength_degradation"] for kw in calls] == ["stiffness", "empirical"]
+
+    def test_the_other_fe_tools_use_it(self):
+        """The random-field study, the open-hole coupon and the hybrid
+        stack solve with the rule of the analysis."""
+        results = {rule: app.run_analysis(_base_cfg(
+            loading_mode="tension", nz=4, strength_degradation=rule))
+            for rule in ("stiffness", "empirical")}
+        studies = {rule: app_runners.run_fe_uq(r, 2, 0.5, 8.0)
+                   for rule, r in results.items()}
+        assert {k: s.strength_degradation for k, s in studies.items()} == {
+            "stiffness": "stiffness", "empirical": "empirical"}
+        np.testing.assert_array_equal(studies["empirical"].samples["knockdown"],
+                                      studies["stiffness"].samples["knockdown"])
+        assert np.all(studies["empirical"].samples["first_ply_failure_load_factor"]
+                      < studies["stiffness"].samples["first_ply_failure_load_factor"])
+        holes = {rule: app_runners.run_open_hole(r, 6.0, 36.0) for rule, r in results.items()}
+        assert holes["empirical"]["fe"].strength_degradation == "empirical"
+        assert holes["empirical"]["analysis"].stress_concentration == \
+            holes["stiffness"]["analysis"].stress_concentration
+        assert holes["empirical"]["fe"].max_failure_index > \
+            holes["stiffness"]["fe"].max_failure_index
+        spec = "glass_epoxy@0.2, T700_epoxy*2@0.2, glass_epoxy@0.2"
+        hybrids = {rule: app_runners.run_hybrid(r, spec) for rule, r in results.items()}
+        assert hybrids["empirical"]["fe"].strength_degradation == "empirical"
+        assert hybrids["empirical"]["fe"].knockdown == hybrids["stiffness"]["fe"].knockdown
+        assert hybrids["empirical"]["fe"].max_failure_index > \
+            hybrids["stiffness"]["fe"].max_failure_index
+
+    def test_the_captions_name_the_rule(self):
+        """The random-field, open-hole and hybrid panels say which strength
+        rule their first-ply-failure numbers rest on."""
+        heuristic, law = "uncalibrated", "calibrated empirical law"
+        for rule, present, absent in (("stiffness", heuristic, law),
+                                      ("empirical", law, heuristic)):
+            r = app.run_analysis(_base_cfg(loading_mode="tension", nz=4,
+                                           strength_degradation=rule))
+            _, caption = app.fe_uq_summary(app_runners.run_fe_uq(r, 2, 0.5, 8.0))
+            assert present in caption and absent not in caption
+            rows, _ = app.open_hole_summary(app_runners.run_open_hole(r, 6.0, 36.0),
+                                            r["fe_field"])
+            text = dict((label, note) for label, _, note in rows)[
+                "First-ply failure load factor"]
+            assert present in text and absent not in text
+            rows, _ = app.hybrid_summary(app_runners.run_hybrid(
+                r, "glass_epoxy@0.2, T700_epoxy*2@0.2, glass_epoxy@0.2"), r["fe_field"])
+            text = dict((label, note) for label, _, note in rows)[
+                "First-ply failure load factor"]
+            assert present in text and absent not in text
+
+    def test_growth_runs_with_it(self, strength_rule_results):
+        """Delamination growth is fracture-driven: the rule changes none of
+        its steps."""
+        base = app_runners.run_growth(strength_rule_results["stiffness"], max_steps=2)
+        rule = app_runners.run_growth(strength_rule_results["empirical"], max_steps=2)
+        assert rule.n_steps == base.n_steps >= 1
+        np.testing.assert_array_equal(rule.load_factors, base.load_factors)
+        np.testing.assert_array_equal(rule.released_area, base.released_area)
+
+    def test_scenario_input(self):
+        from porosity_app import scenario
+        spec = scenario.SCENARIO_INPUTS["strength_degradation"]
+        assert spec.problem("empirical") is None and spec.problem("stiffness") is None
+        assert spec.problem("sqrt") is not None
+
+
 class TestAppReviewFixes:
     """Regression tests for the app review of November 2026."""
 

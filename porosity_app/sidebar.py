@@ -42,6 +42,7 @@ from .config import (
     _NZ_SLIDER_MAX,
     _PLATE_DEFAULT,
     _POROSITY_DEGRADATION_LABELS,
+    _STRENGTH_DEGRADATION_LABELS,
     _THERMAL_OPTIONS,
     _TOUGHNESS_LAW_LABELS,
     _VOID_SHAPES,
@@ -316,6 +317,34 @@ def _build_fracture_specimen_inputs(loading_mode: str, material_name: str,
         except ValueError as exc:
             st.caption(f"No lever for this mode ratio: {exc}")
     return float(crack_length), (None if mode_ratio is None else float(mode_ratio))
+
+
+def _build_strength_degradation_input() -> str:
+    """Rule of the FE ply strengths (``FESolver(strength_degradation=)``);
+    return its key, ``"stiffness"`` (the default) or ``"empirical"``."""
+    choice = st.selectbox(
+        "FE strength rule",
+        options=list(_STRENGTH_DEGRADATION_LABELS),
+        format_func=_STRENGTH_DEGRADATION_LABELS.__getitem__,
+        index=0, key="strength_degradation",
+        help=("How the local porosity degrades the ply strengths in the FE "
+              "solve. Stiffness heuristic (default): each strength follows "
+              "the square root of its stiffness retention, which is not "
+              "fitted to tests and loses far less strength than the "
+              "validation data. Calibrated empirical law: each ply strength "
+              "follows the Judd-Wright law of its mode at the element's own "
+              "void content. Only the FE failure indices, load factors and "
+              "onset check change; the stiffness, the knockdown and the "
+              "empirical results do not (theory page: Failure)."),
+    )
+    if choice != "stiffness":
+        st.caption(
+            "The empirical coefficients were fitted to laminate coupons up to "
+            "5 % average void content; here each ply strength takes its "
+            "mode's coefficient at the element's local void content. "
+            "First-ply failure of a multidirectional laminate in tension "
+            "stays below its ultimate strength under either rule.")
+    return str(choice)
 
 
 def _build_porosity_degradation_input(void_shape: str) -> str:
@@ -907,6 +936,7 @@ def _build_sidebar_inputs() -> dict | None:
             ),
         )
         porosity_degradation = _build_porosity_degradation_input(void_shape)
+        strength_degradation = _build_strength_degradation_input()
         onset, onset_x_avg = _build_onset_inputs()
 
         thermal_mode, delta_T = _build_thermal_inputs(material_name)
@@ -1109,6 +1139,7 @@ def _build_sidebar_inputs() -> dict | None:
         # its default when not used, so the cache key of a run without them
         # is unchanged).
         "porosity_degradation": porosity_degradation,
+        "strength_degradation": strength_degradation,
         "delamination": delamination,
         "knockdown_split": knockdown_split,
         **toughness,

@@ -1451,6 +1451,112 @@ class TestFESolveOption:
         assert not list(tmp_path.glob('porosity_fe_*'))
 
 
+class TestStrengthDegradationOption:
+    """``--strength-degradation``: the opt-in rule of the FE ply strengths."""
+
+    def _fe(self, small_material, out_dir, *extra):
+        assert porosity_fe_analysis.main([
+            '--material', small_material, '--vp', '0.03',
+            '--output-dir', str(out_dir), '--fe', 'compression', *extra]) == 0
+        return _strict_json(out_dir / 'porosity_fe_compression_uniform_spherical_3pct.json')
+
+    def test_reaches_the_fe_solve_and_the_json(self, small_material, tmp_path, capsys):
+        import jsonschema
+        default = self._fe(small_material, tmp_path / 'default')
+        line_default = capsys.readouterr().out
+        named = self._fe(small_material, tmp_path / 'named',
+                         '--strength-degradation', 'stiffness')
+        capsys.readouterr()
+        rule = self._fe(small_material, tmp_path / 'rule',
+                        '--strength-degradation', 'empirical')
+        line_rule = capsys.readouterr().out
+        jsonschema.validate(instance=rule, schema=_results_schema())
+        assert default['solver']['strength_degradation'] == 'stiffness'
+        assert rule['solver']['strength_degradation'] == 'empirical'
+        assert named['solver'] == default['solver'] and named['failure'] == default['failure']
+        assert 'strength rule' not in line_default
+        assert '; strength rule empirical' in line_rule
+        # Only the strength results move.
+        assert rule['failure']['knockdown_factor'] == default['failure']['knockdown_factor']
+        assert rule['stress_global'] == default['stress_global']
+        assert rule['failure']['max_failure_index'] > default['failure']['max_failure_index']
+        assert rule['failure']['first_ply_failure_load_factor'] < \
+            default['failure']['first_ply_failure_load_factor']
+
+    def test_reaches_the_delamination_screening(self, small_material, tmp_path):
+        docs = {}
+        for rule in (None, 'empirical'):
+            out_dir = tmp_path / str(rule)
+            assert porosity_fe_analysis.main(
+                ['--material', small_material, '--vp', '0.03', '--output-dir', str(out_dir),
+                 '--quiet', *_SPEC]
+                + ([] if rule is None else ['--strength-degradation', rule])) == 0
+            docs[rule] = _strict_json(out_dir / 'porosity_delamination_3pct.json')
+        assert docs[None]['solver']['strength_degradation'] == 'stiffness'
+        assert docs['empirical']['solver']['strength_degradation'] == 'empirical'
+        assert docs['empirical']['knockdown_decomposition'] == \
+            docs[None]['knockdown_decomposition']
+        assert docs['empirical']['fracture'] == docs[None]['fracture']
+        assert docs['empirical']['failure']['max_failure_index'] > \
+            docs[None]['failure']['max_failure_index']
+
+    def test_reaches_the_fe_uncertainty_study(self, small_material, tmp_path):
+        import jsonschema
+        blocks = {}
+        for rule in (None, 'empirical'):
+            out_dir = tmp_path / str(rule)
+            assert porosity_fe_analysis.main(
+                ['--material', small_material, '--vp', '0.03', '--output-dir', str(out_dir),
+                 '--quiet', '--fe-uq', 'tension', '--fe-uq-samples', '2',
+                 '--porosity-cov', '0.6', '--correlation-length', '5', '--seed', '4']
+                + ([] if rule is None else ['--strength-degradation', rule])) == 0
+            doc = _strict_json(out_dir / 'porosity_fe_uq_tension_uniform_spherical_3pct.json')
+            jsonschema.validate(instance=doc, schema=_results_schema())
+            blocks[rule] = doc['fe_uq']
+        assert blocks[None]['strength_degradation'] == 'stiffness'
+        assert blocks['empirical']['strength_degradation'] == 'empirical'
+        assert blocks['empirical']['statistics']['knockdown'] == \
+            blocks[None]['statistics']['knockdown']
+        assert blocks['empirical']['nominal']['first_ply_failure_load_factor'] < \
+            blocks[None]['nominal']['first_ply_failure_load_factor']
+
+    def test_reaches_the_material_cards(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', _TINY_CONFIGS)
+        texts = {}
+        for rule in (None, 'empirical'):
+            out_dir = tmp_path / str(rule)
+            assert porosity_fe_analysis.main(
+                ['--vp', '0.04', '--output-dir', str(out_dir), '--quiet',
+                 '--material-cards', 'abaqus']
+                + ([] if rule is None else ['--strength-degradation', rule])) == 0
+            texts[rule] = (out_dir / 'porosity_cards_uniform_spherical_4pct.inp').read_text(
+                encoding='utf-8')
+        from porosity_fe import MATERIALS, material_cards
+        assert 'not calibrated' in ' '.join(texts[None].split())
+        assert 'calibrated Judd-Wright law' in ' '.join(texts['empirical'].split())
+        expected = material_cards(MATERIALS['T800_epoxy'], 0.04, 'abaqus',
+                                  strength_degradation='empirical')
+        fail = [ln for ln in expected.splitlines() if not ln.startswith('**')]
+        assert fail == [ln for ln in texts['empirical'].splitlines()
+                        if not ln.startswith('**')]
+
+    def test_usage_errors(self, small_material, tmp_path, capsys):
+        for argv, message in (
+                (['--strength-degradation', 'empirical'],
+                 '--strength-degradation needs --fe, --fe-uq, --delamination or '
+                 '--material-cards.'),
+                (['--strength-degradation', 'empirical', '--buckling', 'compression'],
+                 '--strength-degradation needs --fe, --fe-uq, --delamination or '
+                 '--material-cards.'),
+                (['--fe', 'tension', '--strength-degradation', 'sqrt'],
+                 "invalid choice: 'sqrt'")):
+            with pytest.raises(SystemExit) as exc:
+                porosity_fe_analysis.main(['--material', small_material, '--vp', '0.03',
+                                           '--output-dir', str(tmp_path), *argv])
+            assert exc.value.code == 2
+            assert message in capsys.readouterr().err
+
+
 class TestAllowableOption:
     def _main(self, tmp_path, monkeypatch, *argv):
         monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', _TINY_CONFIGS)

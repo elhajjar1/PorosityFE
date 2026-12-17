@@ -55,6 +55,8 @@ def _build_stress_tab(result: dict | None):
             text += f"; porosity degradation: {degradation}"
             if degradation == "directional":
                 text += " (uncalibrated)"
+        if getattr(result["fe_field"], "strength_degradation", "stiffness") != "stiffness":
+            text += "; ply strengths: calibrated empirical law"
         st.caption(text + ".")
     thermal = result.get("fe_thermal")
     if thermal:
