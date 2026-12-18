@@ -27,6 +27,15 @@ logger = logging.getLogger("porosity_fe_analysis")
 # SECTION 7: VISUALIZATION
 # ============================================================
 
+#: Colours of :meth:`FEVisualizer.plot_failure_envelope`: the model's
+#: outline, the pristine reference (a neutral, dashed), the zero axes,
+#: the grid and the note.
+_ENVELOPE_SERIES = '#257de0'
+_ENVELOPE_REFERENCE = '#666666'
+_ENVELOPE_AXIS = '#9c9c9c'
+_ENVELOPE_GRID = '#e8e8e8'
+_ENVELOPE_NOTE = '#666666'
+
 def _contour_levels(values) -> int | np.ndarray:
     """Contour levels of a field: 20 over its range, or, for a field that is
     constant to round-off, three levels around its value (a 20-level scale
@@ -351,5 +360,72 @@ class FEVisualizer:
         axes[1].grid(True, axis='y')
 
         plt.suptitle('Model Comparison')
+        plt.tight_layout()
+        return _finish(fig, save_path)
+
+    @staticmethod
+    def plot_failure_envelope(envelope, save_path: str | os.PathLike | None = None, *,
+                              stress: bool = False):
+        """A :class:`~porosity_fe.FailureEnvelope`: the first-ply-failure
+        outline of the model over the pristine laminate's, with the four
+        uniaxial points marked.
+
+        The axes are the two stress resultants of the envelope's plane in
+        N/mm, or with ``stress`` the laminate-average stresses in MPa
+        (resultant over thickness). Tension is positive.
+        """
+        scale = 1.0 / envelope.thickness if stress else 1.0
+        unit = "MPa" if stress else "N/mm"
+        symbol = {'Nx': 'x', 'Ny': 'y', 'Nxy': 'xy'}
+        fig, ax = plt.subplots(1, 1, figsize=(6.4, 5.6))
+        ax.axhline(0.0, color=_ENVELOPE_AXIS, linewidth=0.8, zorder=1)
+        ax.axvline(0.0, color=_ENVELOPE_AXIS, linewidth=0.8, zorder=1)
+
+        def outline(points: np.ndarray, **style) -> None:
+            closed = np.vstack([points, points[:1]]) * scale
+            ax.plot(closed[:, 0], closed[:, 1], **style)
+
+        same = bool(np.array_equal(envelope.points, envelope.pristine_points,
+                                   equal_nan=True))
+        if not same:
+            outline(envelope.pristine_points, color=_ENVELOPE_REFERENCE, linewidth=1.5,
+                    linestyle=(0, (5, 3)), label="Pristine laminate", zorder=2)
+        outline(envelope.points, color=_ENVELOPE_SERIES, linewidth=2.0,
+                label="Pristine laminate" if same else "With porosity", zorder=3)
+        columns = [list(envelope.plane).index(name) for name in envelope.plane]
+        for name, point in envelope.axes.items():
+            load = point['load']
+            if not np.isfinite(load):
+                continue
+            xy = [0.0, 0.0]
+            xy[columns[envelope.plane.index(name[1:])]] = \
+                (load if name[0] == '+' else -load) * scale
+            # A ring of the surface colour keeps the marker off the line.
+            ax.plot(*xy, marker='o', markersize=7, color=_ENVELOPE_SERIES,
+                    markeredgecolor='white', markeredgewidth=1.5, linestyle='none',
+                    zorder=4)
+        letter = '\u03c3' if stress else 'N'
+        a, b = (symbol[name] for name in envelope.plane)
+        ax.set_xlabel(f"${letter}_{{{a}}}$ ({unit})")
+        ax.set_ylabel(f"${letter}_{{{b}}}$ ({unit})")
+        ax.grid(True, color=_ENVELOPE_GRID, linewidth=0.6)
+        ax.set_axisbelow(True)
+        for side in ('top', 'right'):
+            ax.spines[side].set_visible(False)
+        ax.margins(0.08)
+        # Below the plot, clear of an outline that fills the axes.
+        ax.legend(loc='upper left', bbox_to_anchor=(0.0, -0.16), frameon=False,
+                  handlelength=2.6, borderaxespad=0.0, ncol=2, columnspacing=2.0)
+        ax.set_title("First-ply-failure envelope", loc='left', pad=20)
+        criterion = {'tsai_wu': 'Tsai-Wu', 'hashin': 'Hashin',
+                     'max_stress': 'maximum stress'}[envelope.criterion]
+        note = f"{criterion}, {envelope.region} elements"
+        if envelope.strength_degradation != 'stiffness':
+            note += f", {envelope.strength_degradation} strength rule"
+        if envelope.fixed != 0.0:
+            fixed = symbol[envelope.fixed_resultant]
+            note += f"; ${letter}_{{{fixed}}}$ = {envelope.fixed * scale:.3g} {unit}"
+        ax.text(0.0, 1.015, note, transform=ax.transAxes, ha='left', va='bottom',
+                fontsize=9, color=_ENVELOPE_NOTE)
         plt.tight_layout()
         return _finish(fig, save_path)

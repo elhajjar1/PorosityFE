@@ -711,6 +711,72 @@ class BoundaryHandler:
         F = np.zeros(n_dof, dtype=np.float64)
         return constrained, F
 
+    def in_plane_bcs(self, strain: Sequence[float]
+                     ) -> tuple[dict[int, float], np.ndarray]:
+        """Affine boundary displacement of an in-plane laminate strain.
+
+        The nodes of all four lateral faces follow the displacement of the
+        uniform laminate strain ``strain = (eps_x, eps_y, gamma_xy)``
+        (``gamma_xy`` the engineering shear strain)::
+
+            u(x, y) = eps_x * x + (gamma_xy / 2) * y
+            v(x, y) = (gamma_xy / 2) * x + eps_y * y
+
+        through the thickness; ``w`` is free (pinned at one corner against
+        the rigid translation), and so are the top and bottom faces. Pure
+        shear, ``(0, 0, gamma)``, is :meth:`shear_bcs` with the same set of
+        prescribed degrees of freedom, so the three components and the shear
+        load case share one factorization.
+
+        The laminate is held flat at its edges: a laminate that is not
+        symmetric about its mid-plane cannot curve, and the free-edge
+        interlaminar stresses of a traction-free edge do not form. With
+        porosity that does not vary in the plane the solution is the
+        uniform strain itself, which is lamination theory with each ply's
+        degraded stiffness.
+
+        Parameters
+        ----------
+        strain : sequence of three floats
+            ``(eps_x, eps_y, gamma_xy)``.
+
+        Returns
+        -------
+        constrained_dofs : dict
+            ``{global_dof: prescribed_value}``.
+        F : np.ndarray
+            Shape ``(n_dof,)`` zero force vector.
+        """
+        try:
+            values = np.asarray(strain, dtype=float)
+        except (TypeError, ValueError):
+            values = np.empty(0)
+        if values.shape != (3,) or not np.all(np.isfinite(values)):
+            raise ValueError(
+                f"strain must be three finite numbers (eps_x, eps_y, gamma_xy), "
+                f"got {strain!r}.")
+        ex, ey, gamma = (float(v) for v in values)
+        nodes = self.mesh.nodes
+        constrained: dict[int, float] = {}
+        for face in ('x_min', 'x_max', 'y_min', 'y_max'):
+            for nid in self._face_nodes(face):
+                nid = int(nid)
+                x_n = float(nodes[nid, 0])
+                y_n = float(nodes[nid, 1])
+                constrained[3 * nid] = ex * x_n + (gamma / 2.0) * y_n       # ux
+                constrained[3 * nid + 1] = (gamma / 2.0) * x_n + ey * y_n   # uy
+
+        # Fix uz at one corner, as shear_bcs does (the same DOF set).
+        xmin_nodes = self._face_nodes('x_min')
+        ymin_nodes = self._face_nodes('y_min')
+        zmin_nodes = self._face_nodes('z_min')
+        corner = np.intersect1d(np.intersect1d(xmin_nodes, ymin_nodes), zmin_nodes)
+        if corner.size > 0:
+            constrained[3 * int(corner[0]) + 2] = 0.0
+        else:
+            constrained[3 * int(xmin_nodes[0]) + 2] = 0.0
+        return constrained, np.zeros(self.mesh.n_dof, dtype=np.float64)
+
     def ilss_geometry(self) -> FlexureGeometry:
         """Supports and loading-nose band of the short-beam (ILSS) test.
 

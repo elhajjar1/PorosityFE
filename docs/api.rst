@@ -147,6 +147,26 @@ an explicit :class:`Delamination` the thin sublaminate can buckle first. See
    linear_buckling
    BucklingResult
 
+Combined in-plane loading and failure envelopes
+-----------------------------------------------
+
+The response of the FE model to any combination of in-plane strains or
+stress resultants (:meth:`FESolver.in_plane`): all four edges follow the
+laminate strain, three solves on one factorization, and every combination
+by superposition. :meth:`InPlaneResponse.failure_envelope` (also
+:meth:`FESolver.failure_envelope`) draws the first-ply-failure envelope over
+a plane of resultants, beside the pristine laminate's. See :doc:`theory/fe`
+(Combined in-plane loading and failure envelopes).
+
+.. autosummary::
+   :toctree: api
+   :nosignatures:
+
+   in_plane_response
+   InPlaneResponse
+   FailureEnvelope
+   save_failure_envelope_to_json
+
 Delamination fracture mechanics
 -------------------------------
 
@@ -381,6 +401,13 @@ Results I/O
 
    ``format`` tag of an FE uncertainty study over random porosity fields
    (:func:`save_fe_uncertainty_to_json`, ``porosity-analyze --fe-uq``).
+
+.. py:data:: FORMAT_FAILURE_ENVELOPE
+   :type: str
+
+   ``format`` tag of a first-ply-failure envelope under combined in-plane
+   loading (:func:`save_failure_envelope_to_json`, ``porosity-analyze
+   --envelope``).
 
 .. py:data:: FORMAT_MATERIAL
    :type: str

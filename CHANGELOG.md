@@ -12,6 +12,49 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Combined in-plane loading and first-ply-failure envelopes (FE).**
+  `FESolver.solve` loaded the coupon one way at a time.
+  `FESolver.in_plane()` (also `in_plane_response`) grips all four edges,
+  which follow the affine displacement of a laminate strain
+  `(eps_x, eps_y, gamma_xy)` (`BoundaryHandler.in_plane_bcs`), and returns
+  an `InPlaneResponse` of three solves on one factorization (the `shear`
+  load case's):
+  - **Stiffness.** The in-plane stiffness `A` of the model in N/mm, from
+    the strain energy of the unit solutions, with the pristine laminate's,
+    the engineering constants `Ex`, `Ey`, `Gxy`, `nu_xy` and the strain of
+    any stress resultants.
+  - **One combination.** `results(strain=...)` or
+    `results(resultants=...)` returns the `FieldResults` of any state by
+    superposition (stresses, failure index, first-ply-failure load factor).
+  - **Envelopes.** `failure_envelope(('Nx', 'Ny'))` (also `Nx-Nxy` and
+    `Ny-Nxy`, with the third resultant held at `fixed=`; also
+    `FESolver.failure_envelope`) gives a `FailureEnvelope`: the
+    first-ply-failure outline of the model and of the pristine laminate,
+    the retention along each direction, the ply and mode that fail first
+    and the four uniaxial points. The directions are the uniaxial ones
+    and the rest spaced evenly along the pristine outline, so a long thin
+    envelope is resolved along its length.
+  - **Verification.** With porosity that does not vary in the plane the
+    model is lamination theory: `A` equals the CLT `A` matrix to 1e-10
+    (five layups, one of them not symmetric, both element formulations and
+    a hybrid stack), a UD ply's maximum-stress envelope is its strength
+    rectangle and its Tsai-Wu envelope the ellipse, and pure shear is the
+    `shear` solve.
+  - **Where.** `save_failure_envelope_to_json` (format
+    `porosity-fe.failure-envelope`, in the results schema),
+    `FEVisualizer.plot_failure_envelope`, `porosity-analyze --envelope
+    PLANE` (`--envelope-directions`, `--envelope-criterion`; a `.png` with
+    `--plots`) and the app's Results-tab panel "First-ply-failure envelope
+    (FE)". A hybrid `PlyStack` and the open-hole mesh are supported.
+  - **Limits.** First-ply failure, not a multidirectional laminate's
+    strength; gripped edges, so no free-edge stress and no curvature; no
+    delamination (refused) and no thermal residual stress. Under the
+    default strength heuristic the envelope barely moves with porosity and
+    can even grow in tension (retention 1.003 at 3 % voids on the QI
+    coupon): draw it with `strength_degradation='empirical'` (0.779 in
+    tension, 0.805 in compression).
+  - **Not changed:** `solve` and every existing result (the FE regression
+    check passes with a deviation of 0).
 - **Calibrated FE strengths (opt-in).** `FESolver(...,
   strength_degradation='empirical')`, also a keyword of `solve()`, scales
   each ply strength by the calibrated Judd-Wright law of its mode at the

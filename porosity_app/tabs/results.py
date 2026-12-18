@@ -9,6 +9,7 @@ import streamlit as st
 
 from porosity_fe import (
     EmpiricalSolver,
+    FEVisualizer,
 )
 
 from ..config import _FLEXURE_MODES, _config_to_key, calibration_note
@@ -31,6 +32,7 @@ from ..plots import (
     plot_uq,
 )
 from ..runners import (
+    ENVELOPE_PLANES,
     FE_UQ_DEFAULT_SAMPLES,
     FE_UQ_MAX_SAMPLES,
     GROWTH_DEFAULT_STEPS,
@@ -38,12 +40,14 @@ from ..runners import (
     OPEN_HOLE_DEFAULT_DIAMETER,
     OPEN_HOLE_DEFAULT_WIDTH,
     buckling_unavailable_reason,
+    envelope_unavailable_reason,
     fe_uq_unavailable_reason,
     growth_unavailable_reason,
     hybrid_default_spec,
     hybrid_unavailable_reason,
     open_hole_unavailable_reason,
     run_buckling_cached,
+    run_envelope_cached,
     run_fe_uq_cached,
     run_growth_cached,
     run_hybrid_cached,
@@ -54,6 +58,7 @@ from ..scenario import REFERENCE_KEY, comparison_rows, scenario_summary
 from ..sidebar import _offer_nz_fix, _seed
 from ..summaries import (
     durability_table,
+    envelope_summary,
     fe_decomposition_summary,
     fe_delamination_summary,
     fe_failure_summary,
@@ -92,6 +97,7 @@ def _build_results_tab(result: dict | None, layup_for_title: str):
     _build_scenario_comparison(result)
     _build_durability_expander(result)
     _build_buckling_expander(result)
+    _build_envelope_expander(result)
     _build_open_hole_expander(result)
     _build_hybrid_expander(result)
     _build_growth_expander(result)
@@ -153,6 +159,43 @@ def _build_buckling_expander(result: dict) -> None:
         _show_figure(plot_buckling_mode(result["mesh"], buckled.modes[0],
                                         buckled.load_factor), "buckling_mode",
                      "dl_png_buckling")
+
+
+def _build_envelope_expander(result: dict) -> None:
+    """Opt-in first-ply-failure envelope under combined in-plane loading (FE)."""
+    with st.expander("First-ply-failure envelope (FE)"):
+        st.caption(
+            "Loads the analysis' coupon in its plane by any combination of N_x, "
+            "N_y and N_xy and draws where the failure criterion is first met, "
+            "beside the same laminate without voids. Three FE solves for the "
+            "model and three for the void-free laminate; every load direction "
+            "is then a superposition.")
+        reason = envelope_unavailable_reason(result)
+        if reason is not None:
+            st.info(reason)
+            return
+        plane = st.selectbox("Plane of stress resultants", options=list(ENVELOPE_PLANES),
+                             format_func=ENVELOPE_PLANES.__getitem__, key="envelope_plane")
+        as_stress = st.checkbox("Plot the laminate-average stress (MPa) instead of N/mm",
+                                key="envelope_stress")
+        key = _config_to_key(result["config"])
+        if st.button("Run envelope", key="envelope_run"):
+            st.session_state["envelope_params"] = (key, plane)
+        if st.session_state.get("envelope_params") != (key, plane):
+            return
+        with st.spinner("Solving the in-plane load cases..."):
+            try:
+                out = run_envelope_cached(key, plane, result)
+            except (ValueError, RuntimeError) as exc:
+                st.error(f"The envelope did not run: {exc}")
+                return
+        rows, table, caption = envelope_summary(out)
+        _metric_row(rows)
+        st.dataframe(table, hide_index=True, use_container_width=True)
+        st.caption(caption)
+        _show_figure(FEVisualizer.plot_failure_envelope(out["envelope"],
+                                                        stress=bool(as_stress)),
+                     f"failure_envelope_{plane.replace('-', '_')}", "dl_png_envelope")
 
 
 def _build_open_hole_expander(result: dict) -> None:
