@@ -1004,7 +1004,8 @@ class TestDelaminationScreening:
         (['--toughness', '0.2', '0.7', '2.0'], '--toughness need --delamination'),
         (['--delam-loading', 'shear'], '--delam-loading need --delamination'),
         (['--porosity-degradation', 'directional'],
-         '--porosity-degradation needs --delamination, --fe, --material-cards, --buckling or --fe-uq'),
+         '--porosity-degradation needs --delamination, --fe, --material-cards, '
+                 '--buckling, --fe-uq or --envelope'),
         (['--delamination', 'strip:1:0:10', '--porosity-degradation', 'radial'],
          "invalid choice: 'radial'"),
         (['--delamination', 'circle:1:2:3'], 'unknown planform'),
@@ -1437,7 +1438,8 @@ class TestFESolveOption:
         for argv, message in (
                 (['--fe', 'dcb'], "invalid choice: 'dcb'"),
                 (['--porosity-degradation', 'directional'],
-                 '--porosity-degradation needs --delamination, --fe, --material-cards, --buckling or --fe-uq')):
+                 '--porosity-degradation needs --delamination, --fe, --material-cards, '
+                 '--buckling, --fe-uq or --envelope')):
             with pytest.raises(SystemExit) as exc:
                 porosity_fe_analysis.main(['--material', small_material, '--vp', '0.03',
                                            '--output-dir', str(tmp_path), *argv])
@@ -1543,11 +1545,11 @@ class TestStrengthDegradationOption:
     def test_usage_errors(self, small_material, tmp_path, capsys):
         for argv, message in (
                 (['--strength-degradation', 'empirical'],
-                 '--strength-degradation needs --fe, --fe-uq, --delamination or '
-                 '--material-cards.'),
+                 '--strength-degradation needs --fe, --fe-uq, --delamination, '
+                 '--material-cards or --envelope.'),
                 (['--strength-degradation', 'empirical', '--buckling', 'compression'],
-                 '--strength-degradation needs --fe, --fe-uq, --delamination or '
-                 '--material-cards.'),
+                 '--strength-degradation needs --fe, --fe-uq, --delamination, '
+                 '--material-cards or --envelope.'),
                 (['--fe', 'tension', '--strength-degradation', 'sqrt'],
                  "invalid choice: 'sqrt'")):
             with pytest.raises(SystemExit) as exc:
@@ -1555,6 +1557,125 @@ class TestStrengthDegradationOption:
                                            '--output-dir', str(tmp_path), *argv])
             assert exc.value.code == 2
             assert message in capsys.readouterr().err
+
+
+class TestEnvelopeOption:
+    """``--envelope``: the first-ply-failure envelope under combined
+    in-plane loading."""
+
+    def _main(self, small_material, out_dir, *extra):
+        return porosity_fe_analysis.main([
+            '--material', small_material, '--vp', '0.03', '--output-dir', str(out_dir),
+            *extra])
+
+    def test_writes_the_envelope(self, small_material, tmp_path, capsys):
+        import jsonschema
+        assert self._main(small_material, tmp_path, '--envelope', 'Nx-Ny') == 0
+        out = capsys.readouterr().out
+        assert 'First-ply-failure envelope (Nx-Ny): Vp = 3.00%' in out
+        assert 'Nx-Ny, uniform_spherical: first-ply failure (tsai_wu, interior elements)' in out
+        assert '+Nx ' in out and '-Ny ' in out and 'of the void-free laminate' in out
+        assert 'Stiffness retention Ex 0.99' in out
+        doc = _strict_json(tmp_path / 'porosity_envelope_Nx_Ny_uniform_spherical_3pct.json')
+        jsonschema.validate(instance=doc, schema=_results_schema())
+        assert doc['format'] == 'porosity-fe.failure-envelope'
+        block = doc['failure_envelope']
+        assert block['plane'] == ['Nx', 'Ny'] and block['n_directions'] == 72
+        assert block['criterion'] == 'tsai_wu' and block['region'] == 'interior'
+        assert block['strength_degradation'] == 'stiffness'
+        assert set(block['axes']) == {'+Nx', '-Nx', '+Ny', '-Ny'}
+        assert doc['in_plane']['plate_mm'] == [50.0, 20.0]
+        assert not list(tmp_path.glob('porosity_envelope_*.png'))
+
+    def test_options_reach_it(self, small_material, tmp_path, capsys):
+        assert self._main(
+            small_material, tmp_path, '--quiet', '--envelope', 'Nx-Nxy',
+            '--envelope-directions', '12', '--envelope-criterion', 'hashin',
+            '--strength-degradation', 'empirical', '--layup', '[0/90/90/0]') == 0
+        capsys.readouterr()
+        block = _strict_json(
+            tmp_path / 'porosity_envelope_Nx_Nxy_uniform_spherical_3pct.json')[
+            'failure_envelope']
+        assert block['plane'] == ['Nx', 'Nxy'] and block['n_directions'] == 12
+        assert block['criterion'] == 'hashin'
+        assert block['strength_degradation'] == 'empirical'
+        assert block['fixed'] == {'Ny': 0.0}
+        assert block['governing_mode'][0] in ('fiber_t', 'matrix_t')
+        assert all(0.5 < r < 1.0 for r in block['retention'])
+        default = tmp_path / 'default'
+        assert self._main(small_material, default, '--quiet', '--envelope', 'Nx-Nxy',
+                          '--layup', '[0/90/90/0]') == 0
+        other = _strict_json(
+            default / 'porosity_envelope_Nx_Nxy_uniform_spherical_3pct.json')
+        assert other['failure_envelope']['strength_degradation'] == 'stiffness'
+        assert other['in_plane'] == _strict_json(
+            tmp_path / 'porosity_envelope_Nx_Nxy_uniform_spherical_3pct.json')['in_plane']
+
+    def test_porosity_degradation_and_a_hybrid_stack(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', {
+            'uniform_penny': {'distribution': 'uniform', 'void_shape': 'penny'}})
+        assert porosity_fe_analysis.main([
+            '--vp', '0.03', '--output-dir', str(tmp_path), '--quiet',
+            '--plies', 'glass_epoxy@0.2,T700_epoxy*2@0.15,glass_epoxy@0.2',
+            '--layup', '[0/90/90/0]', '--envelope', 'Ny-Nxy',
+            '--envelope-directions', '8', '--porosity-degradation', 'directional']) == 0
+        capsys.readouterr()
+        doc = _strict_json(tmp_path / 'porosity_envelope_Ny_Nxy_uniform_penny_3pct.json')
+        assert doc['failure_envelope']['porosity_degradation'] == 'directional'
+        assert doc['in_plane']['thickness_mm'] == pytest.approx(0.7)
+
+    def test_plot_beside_the_json(self, tmp_path):
+        """``--plots`` draws the envelope next to its JSON."""
+        import dataclasses
+
+        from porosity_fe import MATERIALS
+        from porosity_fe.cli import _run_envelope
+        mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=4)
+        line = _run_envelope(
+            {'plane': 'Nx-Ny', 'n_directions': 12, 'criterion': None}, mat,
+            [0.0, 90.0, 90.0, 0.0], 'uniform', {'distribution': 'uniform'}, 0.02,
+            tmp_path / 'e.json', porosity_degradation='isotropic',
+            plot_path=tmp_path / 'e.png')
+        assert (tmp_path / 'e.png').stat().st_size > 10_000
+        assert 'Nx-Ny, uniform: first-ply failure' in line and 'Saved:' in line
+        assert 'strength rule' not in line
+        rule = _run_envelope(
+            {'plane': 'Nx-Ny', 'n_directions': 12, 'criterion': 'max_stress'}, mat,
+            [0.0, 90.0, 90.0, 0.0], 'uniform', {'distribution': 'uniform'}, 0.02,
+            tmp_path / 'r.json', porosity_degradation='isotropic',
+            strength_degradation='empirical')
+        assert '(max_stress, interior elements, strength rule empirical)' in rule
+
+    @pytest.mark.parametrize('exc, rc, message', [
+        (ValueError('bad'), 2, 'envelope for Vp=0.03, uniform_spherical: bad'),
+        (RuntimeError('boom'), 3, 'envelope for Vp=0.03, uniform_spherical failed: boom')])
+    def test_failures_keep_the_exit_code_contract(self, small_material, tmp_path,
+                                                  monkeypatch, capsys, exc, rc, message):
+        def boom(*args, **kwargs):
+            raise exc
+        monkeypatch.setattr('porosity_fe.cli._run_envelope', boom)
+        assert self._main(small_material, tmp_path, '--quiet', '--envelope', 'Nx-Ny') == rc
+        assert message in capsys.readouterr().err
+
+    def test_usage_errors(self, small_material, tmp_path, capsys):
+        for argv, message in (
+                (['--envelope', 'Nx-Nz'], "invalid choice: 'Nx-Nz'"),
+                (['--envelope-directions', '12'], '--envelope-directions needs --envelope.'),
+                (['--envelope-criterion', 'hashin'], '--envelope-criterion needs --envelope.'),
+                (['--envelope-directions', '12', '--envelope-criterion', 'hashin'],
+                 '--envelope-directions and --envelope-criterion need --envelope.'),
+                (['--envelope', 'Nx-Ny', '--envelope-directions', '6'],
+                 '--envelope-directions must be at least 8, got 6.'),
+                (['--envelope', 'Nx-Ny', '--envelope-criterion', 'puck'],
+                 "invalid choice: 'puck'")):
+            with pytest.raises(SystemExit) as exc:
+                self._main(small_material, tmp_path, *argv)
+            assert exc.value.code == 2
+            assert message in capsys.readouterr().err
+
+    def test_without_the_flag_no_envelope_is_written(self, small_material, tmp_path):
+        assert self._main(small_material, tmp_path, '--quiet') == 0
+        assert not list(tmp_path.glob('porosity_envelope_*'))
 
 
 class TestAllowableOption:

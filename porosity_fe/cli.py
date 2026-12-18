@@ -50,6 +50,12 @@ _DELAM_DEFAULT_DEGRADATION = _DEFAULT_POROSITY_DEGRADATION
 
 #: ``--buckling`` load cases (the in-plane ones of the coupon).
 _BUCKLING_LOADINGS = ('compression', 'shear')
+#: Planes of ``--envelope`` (``fe.in_plane.ENVELOPE_PLANES``, as text).
+_ENVELOPE_PLANES = ('Nx-Ny', 'Nx-Nxy', 'Ny-Nxy')
+#: Failure criteria of ``--envelope-criterion``.
+_ENVELOPE_CRITERIA = ('tsai_wu', 'hashin', 'max_stress')
+#: Directions of an ``--envelope`` without ``--envelope-directions``.
+_ENVELOPE_DEFAULT_DIRECTIONS = 72
 
 #: ``--fe-uq`` load cases (the coupon's in-plane ones) and its default draws.
 _FE_UQ_LOADINGS = ('compression', 'tension', 'shear')
@@ -354,8 +360,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     fe.add_argument(
         "--strength-degradation", choices=STRENGTH_DEGRADATIONS, default=None,
         help=(
-            "With --fe, --fe-uq, --delamination or --material-cards: the rule "
-            "that degrades the FE ply strengths (FESolver(strength_degradation=...)). "
+            "With --fe, --fe-uq, --delamination, --material-cards or "
+            "--envelope: the rule that degrades the FE ply strengths (FESolver(strength_degradation=...)). "
             f"'{_DEFAULT_STRENGTH_DEGRADATION}' (default) is the uncalibrated "
             "sqrt(stiffness retention) heuristic; 'empirical' (opt-in) puts "
             "each ply strength on the calibrated Judd-Wright law of its mode "
@@ -395,6 +401,30 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "no imperfection; the coupon's ends are held straight, the far "
               "one free to sway. Two FE solves per configuration and level, "
               "one void-free reference."))
+    env = parser.add_argument_group(
+        "first-ply-failure envelope (FE)",
+        "Opt-in: the first-ply-failure envelope of every analysed "
+        "configuration under combined in-plane loading, beside the void-free "
+        "laminate's, at each porosity level, written to "
+        "porosity_envelope_<plane>_<config>_<Vp>.json (and a .png with "
+        "--plots). All four edges of the coupon follow the laminate strain; "
+        "first-ply failure is not a multidirectional laminate's strength.")
+    env.add_argument(
+        "--envelope", choices=_ENVELOPE_PLANES, default=None, metavar="PLANE",
+        help=(f"Plane of stress resultants of the envelope: "
+              f"{', '.join(_ENVELOPE_PLANES)} (N/mm; the third resultant is "
+              "zero). Three FE solves per configuration and level, and three "
+              "of the void-free laminate. --porosity-degradation, "
+              "--strength-degradation, --layup and --plies apply."))
+    env.add_argument(
+        "--envelope-directions", type=int, default=None, metavar="N",
+        help=(f"Load directions around the plane, the four uniaxial ones "
+              f"included (default {_ENVELOPE_DEFAULT_DIRECTIONS}, at least 8)."))
+    env.add_argument(
+        "--envelope-criterion", choices=_ENVELOPE_CRITERIA, default=None,
+        metavar="CRITERION",
+        help=(f"Failure criterion of the envelope: "
+              f"{', '.join(_ENVELOPE_CRITERIA)} (default tsai_wu)."))
     dur = parser.add_argument_group(
         "fatigue and environment (empirical)",
         "Opt-in: the knockdown of every strength mode and law after load "
@@ -594,10 +624,29 @@ def _strength_option(args) -> str | None:
     if args.strength_degradation is None:
         return None
     if (args.fe is None and args.fe_uq is None and args.material_cards is None
-            and args.delamination is None):
+            and args.delamination is None and args.envelope is None):
         raise ValueError("--strength-degradation needs --fe, --fe-uq, "
-                         "--delamination or --material-cards.")
+                         "--delamination, --material-cards or --envelope.")
     return str(args.strength_degradation)
+
+
+def _envelope_options(args) -> dict:
+    """The ``--envelope`` options (empty without it); ``ValueError`` when one
+    is given without it or is invalid."""
+    if args.envelope is None:
+        given = [flag for flag, value in (
+            ('--envelope-directions', args.envelope_directions),
+            ('--envelope-criterion', args.envelope_criterion)) if value is not None]
+        if given:
+            raise ValueError(f"{' and '.join(given)} need{'s' if len(given) == 1 else ''} "
+                             f"--envelope.")
+        return {}
+    n = _ENVELOPE_DEFAULT_DIRECTIONS if args.envelope_directions is None \
+        else args.envelope_directions
+    if n < 8:
+        raise ValueError(f"--envelope-directions must be at least 8, got {n}.")
+    return {'plane': args.envelope, 'n_directions': int(n),
+            'criterion': args.envelope_criterion}
 
 
 def _open_hole_options(args) -> dict:
@@ -718,9 +767,10 @@ def _delamination_options(args) -> dict:
             raise ValueError(f"{flags} need --delamination.")
         if (args.porosity_degradation is not None and args.fe is None
                 and args.material_cards is None and args.buckling is None
-                and args.fe_uq is None):
+                and args.fe_uq is None and args.envelope is None):
             raise ValueError("--porosity-degradation needs --delamination, "
-                             "--fe, --material-cards, --buckling or --fe-uq.")
+                             "--fe, --material-cards, --buckling, --fe-uq or "
+                             "--envelope.")
         return {}
     toughness = args.toughness
     if toughness is not None:
@@ -842,8 +892,9 @@ def _ply_stack_option(args: argparse.Namespace, materials: dict, custom_material
         raise ValueError(
             f"--plies runs the FE solve of a hybrid laminate; it does not take "
             f"{', '.join(conflicts)} (single-material analyses).")
-    if args.fe is None and not fe_uq:
-        raise ValueError("--plies runs the FE path: give --fe and/or --fe-uq.")
+    if args.fe is None and not fe_uq and args.envelope is None:
+        raise ValueError("--plies runs the FE path: give --fe, --fe-uq and/or "
+                         "--envelope.")
     try:
         return parse_ply_stack(args.plies, names)
     except ValueError as exc:
@@ -960,6 +1011,63 @@ def _run_buckling(loading: str, material, ply_angles, name: str, config: dict,
             f"(critical strain {result.critical_strain:.3e}"
             + ("" if stress is None else f", critical stress {stress:.4g} MPa") + ")"
             + ("" if knockdown is None else f", {knockdown:.4f} of the void-free laminate")
+            + f"\n  Saved: {out_path}")
+
+
+def _run_envelope(options: dict, material, ply_angles, name: str, config: dict,
+                  Vp: float, out_path: Path, *, porosity_degradation: str,
+                  strength_degradation: str | None = None,
+                  quiet_solver: bool = True, plot_path: Path | None = None) -> str:
+    """The first-ply-failure envelope of a configuration (``--envelope``) on
+    the production coupon mesh, written to ``out_path`` (and drawn to
+    ``plot_path``). Returns a summary of two lines."""
+    from .fe import FESolver, save_failure_envelope_to_json
+    from .mesh import CompositeMesh
+    from .pipeline import _default_mesh_resolution
+    from .porosity_field import PorosityField
+
+    level = logger.level
+    if quiet_solver:
+        logger.setLevel(max(level, logging.WARNING))
+    try:
+        pf = PorosityField(material, Vp, **config)
+        mesh = CompositeMesh(pf, material,
+                             *_default_mesh_resolution(material.n_plies, ply_angles),
+                             ply_angles=ply_angles)
+        solver = FESolver(
+            mesh, material, pf, ply_angles=ply_angles,
+            porosity_degradation=porosity_degradation,
+            **({} if strength_degradation is None
+               else {'strength_degradation': strength_degradation}))
+        response = solver.in_plane()
+        envelope = response.failure_envelope(
+            options['plane'], options['n_directions'],
+            **({} if options['criterion'] is None
+               else {'failure_criterion': options['criterion']}))
+        save_failure_envelope_to_json(envelope, out_path, response=response)
+        if plot_path is not None:
+            from .viz import FEVisualizer
+            FEVisualizer.plot_failure_envelope(envelope, plot_path)
+    finally:
+        logger.setLevel(level)
+
+    def point(name_: str) -> str:
+        p = envelope.axes[name_]
+        retention = "" if not math.isfinite(p['retention']) \
+            else f" ({p['retention']:.3f} of the void-free laminate)"
+        return f"{name_} {p['load']:.4g} N/mm{retention}"
+
+    lowest, angle = envelope.min_retention()
+    stiffness = response.summary()['retention']
+    return (f"  {options['plane']}, {name}: first-ply failure ({envelope.criterion}, "
+            f"{envelope.region} elements"
+            + ("" if envelope.strength_degradation == _DEFAULT_STRENGTH_DEGRADATION
+               else f", strength rule {envelope.strength_degradation}")
+            + f") at " + "; ".join(point(n) for n in envelope.axes)
+            + (f". Lowest retention {lowest:.3f} at {angle:.0f} deg"
+               if math.isfinite(lowest) else "")
+            + f". Stiffness retention Ex {stiffness['Ex']:.4f}, Ey "
+              f"{stiffness['Ey']:.4f}, Gxy {stiffness['Gxy']:.4f}"
             + f"\n  Saved: {out_path}")
 
 
@@ -1446,6 +1554,7 @@ def main(argv: list[str] | None = None) -> int:
         fe_uq = _fe_uq_options(args)
         open_hole = _open_hole_options(args)
         strength_rule = _strength_option(args)
+        envelope = _envelope_options(args)
         stack = _ply_stack_option(args, materials, custom_material,
                                   explicit_material=explicit_material,
                                   delamination=bool(delamination),
@@ -1699,6 +1808,32 @@ def main(argv: list[str] | None = None) -> int:
                     return 2
                 except Exception as exc:  # noqa: BLE001 - surface as a failure
                     print(f"ERROR: buckling for Vp={Vp}, {name} failed: {exc}",
+                          file=sys.stderr)
+                    return 3
+
+    if envelope:
+        degradation = args.porosity_degradation or _DELAM_DEFAULT_DEGRADATION
+        plane_label = envelope['plane'].replace('-', '_')
+        for Vp in args.vp:
+            Vp_label = _vp_label(Vp)
+            logger.info("\nFirst-ply-failure envelope (%s): Vp = %.2f%%",
+                        envelope['plane'], Vp * 100)
+            for name, config in porosity_configs.items():
+                stem = f"porosity_envelope_{plane_label}_{name}_{Vp_label}"
+                try:
+                    logger.info("%s", _run_envelope(
+                        envelope, material if stack is None else stack, ply_angles,
+                        name, config, Vp, output_dir / f"{stem}.json",
+                        porosity_degradation=degradation,
+                        quiet_solver=not args.verbose,
+                        plot_path=output_dir / f"{stem}.png" if args.plots else None,
+                        **({'strength_degradation': strength_rule}
+                           if strength_rule else {})))
+                except (ValueError, OSError) as exc:
+                    print(f"ERROR: envelope for Vp={Vp}, {name}: {exc}", file=sys.stderr)
+                    return 2
+                except Exception as exc:  # noqa: BLE001 - surface as a failure
+                    print(f"ERROR: envelope for Vp={Vp}, {name} failed: {exc}",
                           file=sys.stderr)
                     return 3
 
