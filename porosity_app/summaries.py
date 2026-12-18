@@ -1022,6 +1022,49 @@ def fe_uq_summary(study) -> tuple[list, str]:
 
 
 # ----------------------------------------------------------------------
+# First-ply-failure envelope
+# ----------------------------------------------------------------------
+
+_ENVELOPE_CRITERION_NAMES = {"tsai_wu": "Tsai-Wu", "hashin": "Hashin",
+                             "max_stress": "maximum-stress"}
+
+
+def envelope_summary(out: dict) -> tuple[list, list[dict], str]:
+    """Metrics, the table of the uniaxial points and the caption of an
+    envelope run (:func:`run_envelope`)."""
+    response, envelope = out["response"], out["envelope"]
+    retention = response.summary()["retention"]
+    lowest, angle = envelope.min_retention()
+    rows = [
+        ("Lowest retention",
+         "n/a" if not math.isfinite(lowest) else f"{lowest:.3f}",
+         "Smallest first-ply-failure load over the void-free laminate's, over the "
+         "directions of the plane" + (
+             "" if not math.isfinite(angle) else f"; at {angle:.0f}° from the first axis.")),
+        ("E_x retention", f"{retention['Ex']:.4f}",
+         "In-plane modulus along x of the model over the void-free laminate's."),
+        ("E_y retention", f"{retention['Ey']:.4f}", "The same along y."),
+        ("G_xy retention", f"{retention['Gxy']:.4f}", "The same in shear."),
+    ]
+    table = [{
+        "Load": name,
+        "First-ply failure (N/mm)": _fmt_value(point["load"], "{:.4g}"),
+        "As average stress (MPa)": _fmt_value(point["load"] / envelope.thickness, "{:.4g}"),
+        "Void-free laminate (N/mm)": _fmt_value(point["pristine_load"], "{:.4g}"),
+        "Retention": _fmt_value(point["retention"], "{:.3f}"),
+    } for name, point in envelope.axes.items()]
+    caption = (
+        f"All four edges of the coupon follow a uniform laminate strain, the faces "
+        f"free; three FE solves give every combination by superposition. The outline "
+        f"is where the {_ENVELOPE_CRITERION_NAMES[envelope.criterion]} criterion is "
+        f"first met ({envelope.region} elements; {_strength_rule_text(envelope)}), "
+        f"beside the "
+        f"same laminate without voids. First-ply failure is not the strength of a "
+        f"multidirectional laminate, and the model has no free edge.")
+    return rows, table, caption
+
+
+# ----------------------------------------------------------------------
 # Open-hole notch
 # ----------------------------------------------------------------------
 

@@ -1063,7 +1063,7 @@ def _run_envelope(options: dict, material, ply_angles, name: str, config: dict,
             f"{envelope.region} elements"
             + ("" if envelope.strength_degradation == _DEFAULT_STRENGTH_DEGRADATION
                else f", strength rule {envelope.strength_degradation}")
-            + f") at " + "; ".join(point(n) for n in envelope.axes)
+            + ") at " + "; ".join(point(n) for n in envelope.axes)
             + (f". Lowest retention {lowest:.3f} at {angle:.0f} deg"
                if math.isfinite(lowest) else "")
             + f". Stiffness retention Ex {stiffness['Ex']:.4f}, Ey "

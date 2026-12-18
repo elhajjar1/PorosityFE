@@ -840,6 +840,49 @@ OPEN_HOLE_DEFAULT_WIDTH = 36.0
 #: Load cases of the panel.
 _OPEN_HOLE_MODES = ("compression", "tension")
 
+#: Loading modes whose mesh is the plain coupon the envelope strains.
+_ENVELOPE_MODES = ("compression", "tension", "shear")
+
+#: Planes of resultants the envelope panel offers: key -> label.
+ENVELOPE_PLANES = {
+    "Nx-Ny": "Nx against Ny (biaxial)",
+    "Nx-Nxy": "Nx against Nxy (axial and shear)",
+    "Ny-Nxy": "Ny against Nxy (transverse and shear)",
+}
+
+
+def envelope_unavailable_reason(result: dict) -> str | None:
+    """Why the envelope panel cannot study ``result``; ``None`` when it can."""
+    if result.get("fe_loading") not in _ENVELOPE_MODES:
+        return ("The envelope strains the plain coupon in its plane: select "
+                "compression, tension or shear as the loading mode.")
+    if getattr(result.get("mesh"), "delaminations", None):
+        return ("The in-plane model has no delamination (a crack between plies does "
+                "not change a flat laminate's in-plane response): remove it.")
+    return None
+
+
+def run_envelope(result: dict, plane: str) -> dict:
+    """The first-ply-failure envelope of an analysis' coupon over ``plane``
+    (a key of :data:`ENVELOPE_PLANES`), with the analysis' criterion and
+    strength rule: ``{"response": InPlaneResponse, "envelope":
+    FailureEnvelope}``."""
+    cfg = result["config"]
+    solver = FESolver(result["mesh"], result["material"], result["porosity_field"],
+                      ply_angles=cfg["angles"],
+                      failure_criterion=cfg.get("failure_criterion", "tsai_wu"),
+                      porosity_degradation=cfg.get(
+                          "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
+                      **_strength_rule(cfg))
+    response = solver.in_plane()
+    return {"response": response, "envelope": response.failure_envelope(plane)}
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def run_envelope_cached(cfg_key: tuple, plane: str, _result: dict) -> dict:
+    """Cached :func:`run_envelope`; ``_result`` is the analysis of ``cfg_key``."""
+    return run_envelope(_result, plane)
+
 
 def open_hole_unavailable_reason(result: dict) -> str | None:
     """Why the open-hole panel cannot study ``result``; ``None`` when it can."""
