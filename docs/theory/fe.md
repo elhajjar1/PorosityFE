@@ -849,6 +849,111 @@ thermal residual stress (`delta_T` is refused), and no growth of the
 delamination it buckles. `porosity-analyze --buckling` and the app's
 Results tab (Linear buckling) run it against the void-free laminate.
 
+## Combined in-plane loading and failure envelopes
+
+`solve` loads the coupon one way at a time.
+{meth}`FESolver.in_plane <porosity_fe.FESolver.in_plane>` (also
+{func}`~porosity_fe.in_plane_response`) strains it in its plane by any
+combination. The nodes of all four lateral faces follow the affine
+displacement of a laminate strain $(\varepsilon_x, \varepsilon_y,
+\gamma_{xy})$ through the thickness,
+
+$$
+u = \varepsilon_x x + \tfrac12 \gamma_{xy}\, y, \qquad
+v = \tfrac12 \gamma_{xy}\, x + \varepsilon_y y,
+$$
+
+with $w$ and the top and bottom faces free
+({meth}`BoundaryHandler.in_plane_bcs
+<porosity_fe.BoundaryHandler.in_plane_bcs>`). Pure shear is the `shear` load
+case, with the same prescribed degrees of freedom.
+
+The problem is linear and the three strain components prescribe the same
+degrees of freedom, so three solves on one factorization give every
+combination by superposition. The {class}`~porosity_fe.InPlaneResponse`
+they return holds:
+
+- **The in-plane stiffness** $\mathbf A$ of the model in N/mm,
+  $(N_x, N_y, N_{xy}) = \mathbf A\,(\varepsilon_x, \varepsilon_y,
+  \gamma_{xy})$, from the strain energy of the unit solutions,
+  $A_{ij} = \mathbf u_i^\mathsf{T} \mathbf K\, \mathbf u_j / (L_x L_y)$;
+  the same for the laminate without porosity; the engineering constants
+  $E_x$, $E_y$, $G_{xy}$, $\nu_{xy}$ of both; and the strain of any
+  stress resultants.
+- **One combination** (`results(strain=...)` or `results(resultants=...)`):
+  a {class}`~porosity_fe.FieldResults` like a solve's, with the
+  displacement, stresses, failure index and first-ply-failure load factor.
+  Uniaxial stress along $x$ is `resultants=(Nx, 0, 0)`.
+- **The first-ply-failure envelope** over a plane of resultants
+  (`failure_envelope(('Nx', 'Ny'))`, also `('Nx', 'Nxy')` and
+  `('Ny', 'Nxy')`, with the third resultant held at a fixed value):
+  along each direction the two resultants grow in proportion until the
+  criterion is first met, for the model and for the pristine laminate.
+  The {class}`~porosity_fe.FailureEnvelope` gives the outline, the
+  retention (porous over pristine) along each direction, the ply and the
+  mode that fail first, and the four uniaxial points.
+
+```python
+response = solver.in_plane()
+response.engineering_constants()            # Ex, Ey, Gxy (MPa), nu_xy
+biaxial = response.results(resultants=(200.0, 100.0, 0.0))     # N/mm
+envelope = response.failure_envelope(('Nx', 'Ny'))
+envelope.axes['-Nx']                        # load, pristine_load, retention
+FEVisualizer.plot_failure_envelope(envelope, 'envelope.png')
+```
+
+**What the model is.** A piece of laminate under a uniform in-plane
+strain, held flat at its edges. When the porosity does not vary in the
+plane the solution is the uniform strain itself: every ply carries its
+reduced stiffness times the laminate strain, with no through-thickness
+stress, and $\mathbf A$ is the lamination-theory matrix of the plies'
+degraded stiffnesses (checked to $10^{-10}$ for five layups, a laminate
+that is not symmetric and a hybrid stack). The FE path then adds only its
+3-D failure criteria. It adds something when the porosity varies in the
+plane (a {class}`~porosity_fe.PorosityMap`, a random field, discrete voids)
+or with a hole ({meth}`CompositeMesh.for_open_hole
+<porosity_fe.CompositeMesh.for_open_hole>`). The directions of an envelope
+are the four uniaxial ones and the rest spaced evenly along the pristine
+outline, so a long thin envelope (a unidirectional ply's) has points along
+its whole length.
+
+On the production mesh of the 8-ply quasi-isotropic T800/epoxy coupon at
+3 % voids (Tsai-Wu, interior elements), the first-ply-failure load over
+the pristine laminate's is:
+
+| Void field, strength rule | $+N_x$ | $-N_x$ | $+N_{xy}$ |
+|---|---|---|---|
+| Uniform, default rule | 1.003 | 0.990 | 0.997 |
+| Uniform, `strength_degradation='empirical'` | 0.779 | 0.805 | 0.787 |
+| Clustered at the midplane, `'empirical'` | 0.590 | 0.969 | 0.729 |
+
+The first row shows the default strength heuristic for what it is
+({doc}`failure`): the matrix softens more than its strengths fall, so
+under a given load the transverse plies carry less and the first ply
+fails a little *later* than in the pristine laminate. Draw envelopes with
+the calibrated rule. The last row is the distribution at work: the
+clustered voids sit in the 90° plies at the midplane, whose transverse
+cracking is the first failure in tension along $x$.
+
+**Limits.**
+
+- The envelope is of first-ply failure, the load at which the criterion
+  is first met at one point. A multidirectional laminate carries more
+  after its first ply cracks, so the outline is not its strength; there is
+  no progressive failure.
+- The edges are gripped, so there is no free edge, no free-edge
+  interlaminar stress and no curvature of a laminate that is not symmetric.
+- No delamination (a mesh with one is refused) and no thermal residual
+  stress: the envelope is of the mechanical load alone.
+- Under the `'empirical'` strength rule its limits apply
+  ({doc}`failure`, "Calibrated strengths"), the dependence on where the
+  voids are above all.
+
+The JSON export is `save_failure_envelope_to_json` (format
+`porosity-fe.failure-envelope`), the CLI `porosity-analyze --envelope
+Nx-Ny`, and the app's Results tab has the panel "First-ply-failure
+envelope (FE)".
+
 ## Stress recovery and export
 
 {class}`~porosity_fe.FieldResults` stores stress and strain at the eight

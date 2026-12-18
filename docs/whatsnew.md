@@ -144,6 +144,13 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   (`--material-cards`), a material from a JSON file (`--material-file`)
   and the fatigue and hygrothermal knockdowns (`--cycles`,
   `--service-temperature`, `--moisture`).
+- **Combined in-plane loading and failure envelopes (FE)**:
+  `FESolver.in_plane` strains the coupon by any combination of N_x, N_y
+  and N_xy from three solves, and `FESolver.failure_envelope` draws the
+  first-ply-failure envelope of the porous laminate beside the pristine
+  one's; `porosity-analyze --envelope` and a Results-tab panel run it. See
+  {doc}`theory/fe`, "Combined in-plane loading and failure envelopes", for
+  what the gripped-edge model is and is not.
 - **Linear buckling (FE)**: `FESolver.buckling` gives the buckling load
   factors and modes of the compression or shear coupon, with porosity in
   each element's stiffness and the sublaminate buckling over a

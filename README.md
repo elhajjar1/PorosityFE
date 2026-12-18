@@ -29,6 +29,7 @@ Manufacturing defects like porosity are inevitable in composite structures. Engi
 - **Loading modes**: empirical compression, tension, shear, ILSS and transverse tension (plus the mode I and II toughness screening modes); FE compression, tension, shear, ILSS (ASTM D2344), three- and four-point flexure (ASTM D7264), thermal residual stress, and the DCB / ENF / MMB fracture specimens
 - **Three empirical knockdown models**: Judd-Wright (exponential), power-law, linear
 - **Allowable porosity**: the largest void content that still retains a required strength, per mode and law, with the governing one in the NCR summary
+- **Combined in-plane loading and failure envelopes (FE)**: any combination of N_x, N_y and N_xy on the coupon from three solves, the in-plane stiffness against lamination theory, and the first-ply-failure envelope of the porous laminate beside the pristine one's (`FESolver.in_plane`, `FESolver.failure_envelope`, `--envelope`, the app's Results tab)
 - **Linear buckling (FE)**: the buckling load of the compression or shear coupon, lowered by the degraded stiffness where the voids are, and the sublaminate buckling over a delamination (`FESolver.buckling`, `--buckling`, the app's Results tab)
 - **Open-hole coupons (FE)**: the ASTM D5766 / D6484 coupon meshed around its hole, the stress concentration against Lekhnitskii's orthotropic plate, and the Whitney-Nuismer notched-strength factors, with the voids where they are (`CompositeMesh.for_open_hole`, `open_hole_analysis`, `--open-hole`, the app's Results tab)
 - **Hybrid laminates (FE)**: every ply its own material and thickness (carbon with glass face plies, thin plies inside thick ones), each element with its own stiffness, porosity micromechanics, strengths and CTEs, and the weaker side governing at an interface between two materials (`PlyStack`, `--plies`, the app's Results tab)
@@ -212,6 +213,7 @@ porosity-analyze --vp 0.02 --layup "[0/45/-45/90]_2s" --t-ply 0.2 \
 - `--fe LOADING` adds an FE solve per configuration and level (`compression`, `tension`, `shear`, `ilss`, `flexure_3pt`, `flexure_4pt`), written to `porosity_fe_<loading>_<config>_<Vp>.json`.
 - `--required-knockdown R` adds the allowable porosity of the laminate (`porosity_allowable.json`): the largest void content at which each strength mode still retains the fraction `R` of its pristine strength.
 - `--buckling LOADING` (`compression` or `shear`) adds a linear buckling analysis of each configuration and level on the production coupon, against the void-free laminate (`porosity_buckling_<loading>_<config>_<Vp>.json`: the FE export with a `buckling` block of load factors, critical strain and stress, and the knockdown).
+- `--envelope PLANE` (`Nx-Ny`, `Nx-Nxy` or `Ny-Nxy`) adds the first-ply-failure envelope of each configuration and level under combined in-plane loading, beside the void-free laminate's (`porosity_envelope_<plane>_<config>_<Vp>.json`, and a `.png` with `--plots`; `--envelope-directions`, `--envelope-criterion`). `--strength-degradation empirical` draws it with the calibrated strengths.
 - `--cycles N` adds the fatigue factor, and `--service-temperature T` / `--moisture M` (with `--tg-dry`, as no preset sets a glass transition) the hygrothermal one: each level writes `porosity_durability_<Vp>.json`, every strength mode and law with the porosity, fatigue and environment factors, and `--required-knockdown` then holds at those conditions. `--mean-stress goodman` with `--stress-ratio` / `--compression-stress-ratio` corrects the S-N curve to other stress ratios, and `--fatigue-porosity-slope K` makes its slope depend on the void content.
 - `--open-hole DIAMETER` runs `--fe compression` / `tension` (and `--fe-uq`) on the open-hole coupon (ASTM D5766 / D6484, `--open-hole-width`, default 36 mm): the JSON adds the stress concentration against Lekhnitskii's orthotropic plate and the net-section stress, and `--point-stress-distance D0` the Whitney-Nuismer notched-strength factor.
 - `--plies SPEC` gives the FE solve a hybrid laminate, e.g. `--plies "glass_epoxy@0.2,T700_epoxy*6,glass_epoxy@0.2"` (blocks `NAME[*COUNT][@MM]`, bottom ply first; `--layup` gives the angles): the run is then FE only (`--fe` and/or `--fe-uq`), and the JSON adds a `ply_stack` block.
@@ -584,6 +586,36 @@ mathematical forms, so the two paths will give numerically different
 knockdowns for the same `(layup, Vp)` -- this divergence is by design,
 not a bug.
 
+**Combined in-plane loading and failure envelopes.** `solve` loads the
+coupon one way at a time. `FESolver.in_plane()` grips all four edges and
+strains the laminate by any combination of `(eps_x, eps_y, gamma_xy)`;
+three solves on one factorization then give every combination by
+superposition:
+
+```python
+response = solver.in_plane()
+response.stiffness                          # A (N/mm): N = A (eps_x, eps_y, gamma_xy)
+response.engineering_constants()            # Ex, Ey, Gxy (MPa), nu_xy
+biaxial = response.results(resultants=(200.0, 100.0, 0.0))    # a FieldResults
+envelope = response.failure_envelope(('Nx', 'Ny'))
+envelope.axes['-Nx']                        # load (N/mm), pristine_load, retention
+FEVisualizer.plot_failure_envelope(envelope, 'envelope.png')
+```
+
+![First-ply-failure envelope of an 8-ply quasi-isotropic T800/epoxy laminate at 3 % voids, beside the pristine laminate's](screenshots/failure_envelope.png)
+
+The figure is the 8-ply quasi-isotropic T800/epoxy coupon at 3 % uniform
+voids with the calibrated strength rule: first-ply failure at 0.779 of the
+pristine laminate's load in tension and 0.805 in compression. With the
+voids clustered at the midplane, in the 90° plies, the same average costs
+0.590 in tension along `x` and 0.969 in compression. With porosity that
+does not vary in the plane the model is lamination theory (its `A` matrix
+to 1e-10) with the FE path's 3-D criteria; the FE solve adds in-plane
+porosity maps, random fields, voids and holes. The envelope is of
+*first-ply failure*, with gripped edges: see
+[Limitations](#limitations) and the
+[FE theory page](docs/theory/fe.md).
+
 **Calibrated FE strengths (opt-in).** `FESolver(...,
 strength_degradation='empirical')`, also a keyword of `solve()`, replaces
 the heuristic by the calibrated Judd-Wright law of each ply strength's
@@ -661,6 +693,7 @@ the finite-element theory page, "Short-beam shear (ILSS)".
 | `porosity_fe_<loading>_<config>_*.json` | FE solve of one configuration: stiffness knockdown, failure indices, first-ply-failure load factor (`--fe`) |
 | `porosity_allowable.json` | Allowable void content per strength mode and law at a required retained strength (`--required-knockdown`) |
 | `porosity_buckling_<loading>_<config>_*.json` | Linear buckling: load factors, critical strain and stress, and the knockdown against the void-free laminate (`--buckling`) |
+| `porosity_envelope_<plane>_<config>_*.json` / `.png` | First-ply-failure envelope under combined in-plane loading: the outline, the retention along each direction, the governing ply and mode, the uniaxial points and the in-plane stiffness (`--envelope`) |
 | `porosity_durability_*.json` | Every strength mode and law with the porosity, fatigue and hygrothermal factors (`--cycles`, `--service-temperature`, `--moisture`) |
 | `porosity_cards_<config>_*.inp` / `.bdf` | Degraded ply properties as Abaqus or Nastran material cards, with the ply table (`--material-cards`) |
 
@@ -1014,6 +1047,7 @@ With the opt-in strength rule (`validate_porosity --fe --fe-strength empirical`;
 
 - Empirical models are calibrated for porosity levels up to ~5% (`Vp ≲ 0.05`); higher values are extrapolated and flagged with a warning
 - FE solver is linear static, with analytical stiffness degradation (not full nonlinear FE); its buckling analysis is linear eigenvalue buckling (no imperfection or post-buckling path)
+- The failure envelopes (`FESolver.failure_envelope`) are of first-ply failure with all four edges of the coupon gripped: not the strength of a multidirectional laminate (no progressive failure), no free edge, no delamination and no thermal residual stress. With porosity that does not vary in the plane they are lamination theory with the FE path's criteria
 - Thermal residual stress is linear thermoelastic under a uniform effective `delta_T` (FE path only); chemical shrinkage, viscoelastic relaxation and moisture swelling are not modelled, and only `AS4_3501_6_epoxy` ships with lamina CTEs
 - Fatigue (log-linear S-N at R = 0.1) and hygrothermal knockdowns are screening-level, empirical path only. The opt-in Goodman mean-stress correction covers same-sign cycling only and is not calibrated against porous-laminate fatigue data; no porosity dependence of the S-N slope is shipped (`FatigueModel(porosity_slope=...)` takes the user's own)
 - The NCR's recommended porosity disposition path uses illustrative void-content and knockdown bands (`DispositionPolicy`), not a cited standard; the released drawing / process specification governs

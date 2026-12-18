@@ -43,7 +43,7 @@ The laminate and the scope of a run are options:
   sweep, or pass ``--strength-degradation empirical``.
 - ``--strength-degradation {stiffness,empirical}`` sets the rule that
   degrades the FE ply strengths, with ``--fe``, ``--fe-uq``,
-  ``--delamination`` or ``--material-cards``. ``stiffness`` (default) is
+  ``--delamination``, ``--material-cards`` or ``--envelope``. ``stiffness`` (default) is
   the heuristic; ``empirical`` (opt-in) puts each ply strength on the
   calibrated Judd-Wright law of its mode at the element's void content
   (:doc:`theory/failure`, "Calibrated strengths"). Only the failure
@@ -64,6 +64,22 @@ The laminate and the scope of a run are options:
   prebuckling solve with a ``buckling`` block (load factors, critical
   strain and stress, the void-free reference and the knockdown of the
   critical stress). ``--porosity-degradation`` applies.
+- ``--envelope PLANE`` (``Nx-Ny``, ``Nx-Nxy`` or ``Ny-Nxy``) adds the
+  first-ply-failure envelope of every analysed configuration at each
+  porosity level under combined in-plane loading
+  (:meth:`~porosity_fe.FESolver.failure_envelope`), beside the void-free
+  laminate's: all four edges of the production coupon follow the laminate
+  strain, and three FE solves give every load direction. Each writes
+  ``porosity_envelope_<plane>_<config>_<Vp>.json`` (the outline, the
+  retention along each direction, the governing ply and mode, the four
+  uniaxial points and the in-plane stiffness) and, with ``--plots``, a
+  ``.png`` of the two outlines. ``--envelope-directions N`` sets the number
+  of load directions (default 72) and ``--envelope-criterion`` the failure
+  criterion (default ``tsai_wu``); ``--porosity-degradation``,
+  ``--strength-degradation``, ``--layup`` and ``--plies`` apply. The summary
+  line gives the four uniaxial loads in N/mm with their retention. First-ply
+  failure is not the strength of a multidirectional laminate; see
+  :doc:`theory/fe` (Combined in-plane loading and failure envelopes).
 - ``--cycles N`` adds the S-N fatigue factor and ``--service-temperature
   T`` / ``--moisture M`` the hygrothermal one (they need a dry
   glass-transition temperature: ``--tg-dry``, or a ``--material-file``
@@ -185,8 +201,8 @@ the line add the Whitney-Nuismer point-stress factor (see :doc:`theory/fe`,
 ``NAME[*COUNT][@MM]``, bottom ply first, each ``COUNT`` plies of the preset
 ``NAME`` (or of the ``--material-file`` material, by its name) ``MM`` thick
 (default the material's ply thickness). ``--layup`` gives the angles, tiled
-to the plies. The run is FE only, ``--fe`` and/or ``--fe-uq`` (with
-``--open-hole`` if wanted): there is no empirical sweep, whose laws knock
+to the plies. The run is FE only, ``--fe``, ``--fe-uq`` and/or
+``--envelope`` (with ``--open-hole`` if wanted): there is no empirical sweep, whose laws knock
 down one material's strength, and the single-material options
 (``--material``, ``--t-ply``, ``--required-knockdown``, ``--uq``,
 ``--plots``, ``--material-cards``, ``--buckling``, ``--delamination``, the

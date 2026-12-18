@@ -210,6 +210,21 @@ needs the grid refuses it (`interlaminar._grid`, `viz._require_grid`,
 laminate-average net-section stress; the Lekhnitskii-Tan reference uses the
 pristine laminate's CLT constants (`homogenization._clt_abd_full`).
 
+### Combined in-plane loading and failure envelopes
+
+`porosity_fe/fe/in_plane.py` (`FESolver.in_plane`, `in_plane_response`,
+`InPlaneResponse`, `FailureEnvelope`, format `porosity-fe.failure-envelope`)
+is a separate analysis that never goes through `solve`: all four lateral
+faces follow a laminate strain (`BoundaryHandler.in_plane_bcs`, the same
+constrained DOF set as `shear_bcs`, so they share a factorization), three
+unit solves (and three of `_knockdown._pristine_mesh`, solved first on a
+local cache so one factorization is alive at a time), and everything after
+is superposition. `A = U K U^T / (L_x L_y)`. With porosity that does not
+vary in the plane it is lamination theory, which the tests check to 1e-10;
+keep that check when touching it. Envelope directions are spaced along the
+pristine outline (never assume evenly spaced angles), the uniaxial four
+always included. It refuses a delaminated mesh and takes no `delta_T`.
+
 ### Hybrid laminates
 
 `porosity_fe/ply_stack.py`: a `PlyStack` (per-ply material and thickness,
