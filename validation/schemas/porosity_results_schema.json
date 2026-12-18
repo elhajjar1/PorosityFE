@@ -20,7 +20,8 @@
         "porosity-fe.uq",
         "porosity-fe.allowable-porosity",
         "porosity-fe.durability",
-        "porosity-fe.fe-uq"
+        "porosity-fe.fe-uq",
+        "porosity-fe.failure-envelope"
       ]
     },
     "provenance": {
@@ -439,6 +440,45 @@
         "input_samples": {"type": "object"}
       },
       "required": ["loading", "Vp", "n_samples", "random_field", "nominal", "statistics", "sensitivity", "inputs"]
+    },
+    "failure_envelope": {
+      "type": "object",
+      "description": "Failure-envelope export (format porosity-fe.failure-envelope, schema_version 1.3): FailureEnvelope.summary() of FESolver.failure_envelope, the first-ply-failure envelope of the FE model under combined in-plane loading, all four edges following the affine displacement of a laminate strain. plane [two of Nx, Ny, Nxy]; fixed {the third resultant: its constant value, N/mm}; criterion; strength_degradation; porosity_degradation; region ('interior' or 'all': the elements the first failure is taken over); thickness_mm; n_directions; angles_deg (direction of each ray in the plane, from the first axis); resultants and pristine_resultants ([N_x, N_y, N_xy] in N/mm at first failure along each ray, of the model and of the laminate without porosity; null where a ray has no finite length); strains ([eps_x, eps_y, gamma_xy] at the envelope points); retention (porous over pristine ray length, null where undefined); governing_ply, governing_ply_angle_deg and governing_mode (the ply and, for the criteria that separate modes, the mode of the first failure along each ray; null for Tsai-Wu); axes (the four uniaxial points, e.g. '+Nx': load, pristine_load in N/mm and retention); min_retention {value, angle_deg}. First-ply failure is not the strength of a multidirectional laminate.",
+      "properties": {
+        "plane": {"type": "array", "items": {"type": "string", "enum": ["Nx", "Ny", "Nxy"]}, "minItems": 2, "maxItems": 2},
+        "fixed": {"type": "object", "additionalProperties": {"type": "number"}},
+        "criterion": {"type": "string", "enum": ["tsai_wu", "hashin", "max_stress"]},
+        "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
+        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional"]},
+        "region": {"type": "string", "enum": ["interior", "all"]},
+        "thickness_mm": {"type": "number", "exclusiveMinimum": 0},
+        "n_directions": {"type": "integer", "minimum": 8},
+        "angles_deg": {"type": "array", "items": {"type": "number"}},
+        "resultants": {"type": "array", "items": {"type": "array", "items": {"type": ["number", "null"]}, "minItems": 3, "maxItems": 3}},
+        "pristine_resultants": {"type": "array", "items": {"type": "array", "items": {"type": ["number", "null"]}, "minItems": 3, "maxItems": 3}},
+        "strains": {"type": "array", "items": {"type": "array", "items": {"type": ["number", "null"]}, "minItems": 3, "maxItems": 3}},
+        "retention": {"type": "array", "items": {"type": ["number", "null"]}},
+        "governing_ply": {"type": "array", "items": {"type": "integer", "minimum": 0}},
+        "governing_ply_angle_deg": {"type": "array", "items": {"type": "number"}},
+        "governing_mode": {"type": "array", "items": {"type": ["string", "null"]}},
+        "axes": {"type": "object"},
+        "min_retention": {"type": "object"}
+      },
+      "required": ["plane", "fixed", "criterion", "strength_degradation", "region", "thickness_mm", "angles_deg", "resultants", "pristine_resultants", "retention", "axes"]
+    },
+    "in_plane": {
+      "type": "object",
+      "description": "Optional block of a failure-envelope export: InPlaneResponse.summary(), the in-plane stiffness the envelope came from. stiffness and pristine_stiffness (3 x 3 A in N/mm, (N_x, N_y, N_xy) = A (eps_x, eps_y, gamma_xy), of the model and of the laminate without porosity, the laminate held flat); engineering_constants and pristine_engineering_constants (Ex, Ey, Gxy in MPa, nu_xy); retention (Ex, Ey, Gxy porous over pristine); thickness_mm; plate_mm [length, width].",
+      "properties": {
+        "stiffness": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "minItems": 3, "maxItems": 3},
+        "pristine_stiffness": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "minItems": 3, "maxItems": 3},
+        "engineering_constants": {"type": "object", "additionalProperties": {"type": "number"}},
+        "pristine_engineering_constants": {"type": "object", "additionalProperties": {"type": "number"}},
+        "retention": {"type": "object", "additionalProperties": {"type": "number"}},
+        "thickness_mm": {"type": "number", "exclusiveMinimum": 0},
+        "plate_mm": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+      },
+      "required": ["stiffness", "pristine_stiffness", "engineering_constants", "thickness_mm"]
     },
     "durability": {
       "type": "object",

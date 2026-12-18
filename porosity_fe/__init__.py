@@ -114,6 +114,7 @@ from .fe import interface_tractions as interface_tractions  # noqa: F401, E402
 from .fe import knockdown_decomposition as knockdown_decomposition  # noqa: F401, E402
 from .fe import linear_buckling as linear_buckling  # noqa: F401, E402
 from .fe import refinement_study as refinement_study  # noqa: F401, E402
+from .fe import save_failure_envelope_to_json as save_failure_envelope_to_json  # noqa: F401, E402
 from .fe import short_beam_shear as short_beam_shear  # noqa: F401, E402
 from .fe import vcct_energy_release_rates as vcct_energy_release_rates  # noqa: F401, E402
 from .fe import write_pvd as write_pvd  # noqa: F401, E402
@@ -144,6 +145,7 @@ from .io import _KNOWN_FORMATS as _KNOWN_FORMATS  # noqa: F401, E402
 from .io import FORMAT_ALLOWABLE as FORMAT_ALLOWABLE  # noqa: F401, E402
 from .io import FORMAT_DURABILITY as FORMAT_DURABILITY  # noqa: F401, E402
 from .io import FORMAT_EMPIRICAL_SWEEP as FORMAT_EMPIRICAL_SWEEP  # noqa: F401, E402
+from .io import FORMAT_FAILURE_ENVELOPE as FORMAT_FAILURE_ENVELOPE  # noqa: F401, E402
 from .io import FORMAT_FE_FIELDS as FORMAT_FE_FIELDS  # noqa: F401, E402
 from .io import FORMAT_FE_UQ as FORMAT_FE_UQ  # noqa: F401, E402
 from .io import FORMAT_MATERIAL as FORMAT_MATERIAL  # noqa: F401, E402
@@ -290,6 +292,7 @@ __all__ = [
     "InPlaneResponse",
     "FailureEnvelope",
     "in_plane_response",
+    "save_failure_envelope_to_json",
     # Delamination fracture mechanics (VCCT)
     "CrackFront",
     "vcct_energy_release_rates",
@@ -339,6 +342,7 @@ __all__ = [
     "FORMAT_ALLOWABLE",
     "FORMAT_DURABILITY",
     "FORMAT_FE_UQ",
+    "FORMAT_FAILURE_ENVELOPE",
     "FORMAT_MATERIAL",
     "JSON_SCHEMA_VERSION",
     "load_results_from_json",

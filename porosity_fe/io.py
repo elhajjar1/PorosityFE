@@ -196,11 +196,15 @@ FORMAT_DURABILITY = "porosity-fe.durability"
 #: An FE uncertainty study over random porosity fields
 #: (fe_porosity_uncertainty, save_fe_uncertainty_to_json).
 FORMAT_FE_UQ = "porosity-fe.fe-uq"
+#: A first-ply-failure envelope of the FE model under combined in-plane
+#: loading (FESolver.failure_envelope, save_failure_envelope_to_json).
+FORMAT_FAILURE_ENVELOPE = "porosity-fe.failure-envelope"
 #: A material file (save_material_to_json). Not a results format:
 #: load_material_from_json reads it, load_results_from_json does not.
 FORMAT_MATERIAL = "porosity-fe.material"
 _KNOWN_FORMATS = {FORMAT_EMPIRICAL_SWEEP, FORMAT_FE_FIELDS, FORMAT_NCR, FORMAT_UQ,
-                  FORMAT_ALLOWABLE, FORMAT_DURABILITY, FORMAT_FE_UQ}
+                  FORMAT_ALLOWABLE, FORMAT_DURABILITY, FORMAT_FE_UQ,
+                  FORMAT_FAILURE_ENVELOPE}
 
 
 # Per-format units descriptors for the self-documenting ``units`` envelope
@@ -269,6 +273,21 @@ _UNITS_FE_UQ = {
     "correlation_length_mm, resolution_mm": "mm",
     "percentiles": "keys are percentile levels in % (p5 = 5th); values in the units of their quantity",
     "spearman, srrc, share, r2": "dimensionless",
+}
+#: Units of a failure-envelope export.
+_UNITS_FAILURE_ENVELOPE = {
+    "resultants, pristine_resultants, fixed, load, pristine_load": (
+        "N/mm (stress resultants N_x, N_y, N_xy: force per unit width; "
+        "divide by thickness_mm for the laminate-average stress in MPa)"),
+    "strains": "dimensionless laminate strain (eps_x, eps_y, gamma_xy), "
+               "gamma_xy the engineering shear strain",
+    "stiffness, pristine_stiffness": "N/mm (in-plane stiffness A: resultants "
+                                     "per unit strain)",
+    "Ex, Ey, Gxy": "MPa",
+    "nu_xy": "dimensionless",
+    "retention": "dimensionless ratio, porous over pristine",
+    "angles_deg, governing_ply_angle_deg, angle_deg": "degrees",
+    "thickness_mm, plate_mm": "mm",
 }
 #: Units of a ``laminate`` block (a sweep entry, an allowable-porosity
 #: export), added only when one is written.

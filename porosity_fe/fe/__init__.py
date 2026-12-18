@@ -7,7 +7,12 @@ from .element import _NODE_COORDS_REF as _NODE_COORDS_REF  # noqa: F401
 from .element import Hex8Element
 from .export import write_pvd
 from .growth import GrowthResult, ParisLaw, delamination_growth, fatigue_delamination_growth
-from .in_plane import FailureEnvelope, InPlaneResponse, in_plane_response
+from .in_plane import (
+    FailureEnvelope,
+    InPlaneResponse,
+    in_plane_response,
+    save_failure_envelope_to_json,
+)
 from .interlaminar import (
     DelaminationOnset,
     InterfaceTractions,
@@ -55,6 +60,7 @@ __all__ = [
     "knockdown_decomposition",
     "linear_buckling",
     "refinement_study",
+    "save_failure_envelope_to_json",
     "short_beam_shear",
     "vcct_energy_release_rates",
     "write_pvd",

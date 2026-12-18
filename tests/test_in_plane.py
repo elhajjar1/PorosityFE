@@ -367,6 +367,26 @@ class TestEnvelope:
         assert env.governing_mode[k] == 'matrix_t' and env.governing_mode[0] in (
             'fiber_t', 'matrix_t')
 
+    def test_a_long_thin_envelope_is_sampled_along_its_length(self):
+        """A unidirectional ply is 35 times stronger along the fibres than
+        across them, and a quasi-isotropic laminate's envelope is long
+        along ``Nx = Ny``. Evenly spaced angles would bunch the points at
+        one end; spaced along the outline, no two neighbours are further
+        apart than a few times the even share of its length."""
+        ud = _ud()[3].failure_envelope(('Nx', 'Ny'), 72)
+        qi = _model(QI, 0.0)[3].failure_envelope(('Nx', 'Ny'), 72)
+        for env in (ud, qi):
+            size = [0.5 * (env.axes[f'+{n}']['load'] + env.axes[f'-{n}']['load'])
+                    for n in env.plane]
+            pts = env.points / size
+            closed = np.vstack([pts, pts[:1]])
+            chord = np.hypot(*np.diff(closed, axis=0).T)
+            assert chord.max() < 3.0 * chord.sum() / chord.size
+        assert ud.angles.size == 72 and qi.angles.size == 72
+        # Evenly spaced angles do much worse on the same outlines.
+        raw = 2 * np.pi * np.arange(72) / 72
+        assert np.abs(ud.angles - raw).max() > 0.5
+
     def test_tsai_wu_of_a_ud_ply_is_its_ellipse(self):
         """Every point satisfies the plane-stress Tsai-Wu polynomial."""
         mat, _, mesh, fe = _ud()
@@ -409,7 +429,12 @@ class TestEnvelope:
         assert isinstance(env, FailureEnvelope)
         assert env.plane == ('Nx', 'Nxy') and env.fixed_resultant == 'Ny'
         assert env.angles.shape == (24,) and env.resultants.shape == (24, 3)
-        np.testing.assert_allclose(env.angles, 2 * np.pi * np.arange(24) / 24)
+        # Ascending around the plane, the four uniaxial directions among
+        # them.
+        assert np.all(np.diff(env.angles) > 0.0) and env.angles[0] == 0.0
+        assert np.all(env.angles < 2 * np.pi)
+        for axis in (0.0, np.pi / 2, np.pi, 3 * np.pi / 2):
+            assert np.abs(env.angles - axis).min() < 1e-11
         assert not env.resultants[:, 1].any()               # Ny stays at the fixed 0
         np.testing.assert_allclose(env.points, env.resultants[:, [0, 2]])
         np.testing.assert_allclose(env.pristine_points, env.pristine_resultants[:, [0, 2]])
@@ -420,10 +445,11 @@ class TestEnvelope:
             np.arctan2(env.points[:, 1], env.points[:, 0]) % (2 * np.pi), env.angles,
             atol=1e-9)
         assert set(env.axes) == {'+Nx', '-Nx', '+Nxy', '-Nxy'}
-        # With a multiple of four the uniaxial points are on the curve.
-        assert env.axes['+Nx']['load'] == pytest.approx(env.load_factors[0], rel=1e-12)
-        assert env.axes['+Nxy']['load'] == pytest.approx(env.load_factors[6], rel=1e-12)
-        assert env.axes['-Nx']['load'] == pytest.approx(env.load_factors[12], rel=1e-12)
+        # The uniaxial points are on the curve.
+        for name, axis in (('+Nx', 0.0), ('+Nxy', np.pi / 2), ('-Nx', np.pi),
+                           ('-Nxy', 3 * np.pi / 2)):
+            k = int(np.argmin(np.abs(env.angles - axis)))
+            assert env.axes[name]['load'] == pytest.approx(env.load_factors[k], rel=1e-12)
         np.testing.assert_array_equal(env.governing_ply,
                                       mesh.elem_ply_ids[env.governing_element])
         np.testing.assert_array_equal(env.governing_ply_angle,
@@ -442,11 +468,16 @@ class TestEnvelope:
         env = response.failure_envelope(('Nx', 'Ny'), 72)
         for a, b in (('+Nx', '+Ny'), ('-Nx', '-Ny')):
             assert env.axes[a]['load'] == pytest.approx(env.axes[b]['load'], rel=1e-9)
-        # Mirror symmetry about the line Nx = Ny.
-        mirrored = env.points[:, ::-1]
-        order = np.argsort(np.arctan2(mirrored[:, 1], mirrored[:, 0]) % (2 * np.pi))
-        np.testing.assert_allclose(mirrored[order][1:], env.points[1:][np.argsort(
-            env.angles[1:])], rtol=1e-8, atol=1e-8 * np.abs(env.points).max())
+        # Mirror symmetry about the line Nx = Ny: the mirror image of an
+        # envelope point is on the envelope too.
+        for k in range(0, env.angles.size, 9):
+            nx, ny, _ = env.resultants[k]
+            mirrored = response.results(resultants=(ny, nx, 0.0), )
+            everywhere = response.failure_envelope(('Nx', 'Ny'), 8, region=env.region)
+            assert everywhere.region == env.region
+            lam = mirrored.first_ply_failure_load_factor if env.region == 'all' \
+                else mirrored.interior_first_ply_failure_load_factor
+            assert lam == pytest.approx(1.0, rel=1e-8)
 
     def test_retention_under_each_strength_rule(self):
         """Porosity shrinks the envelope under the calibrated rule. Under
@@ -492,7 +523,8 @@ class TestEnvelope:
         env = response.failure_envelope(('Nx', 'Ny'), 16, fixed=shear, region='all')
         assert env.fixed == shear
         np.testing.assert_allclose(env.resultants[:, 2], shear)
-        assert np.all(env.load_factors < free.load_factors)
+        for name in ('+Nx', '-Nx', '+Ny', '-Ny'):
+            assert env.axes[name]['load'] < free.axes[name]['load']
         for k in (0, 5, 11):
             r = response.results(resultants=env.resultants[k])
             assert r.max_failure_index == pytest.approx(1.0, rel=1e-8)
@@ -547,14 +579,14 @@ class TestEnvelope:
         assert json.loads(text) == doc
         assert doc['plane'] == ['Ny', 'Nxy'] and doc['fixed'] == {'Nx': 0.0}
         assert doc['n_directions'] == 12 and len(doc['resultants']) == 12
-        assert doc['angles_deg'][3] == pytest.approx(90.0)
+        assert min(abs(a - 90.0) for a in doc['angles_deg']) < 1e-9
         assert doc['criterion'] == 'hashin' and doc['region'] == env.region
         assert set(doc['axes']) == {'+Ny', '-Ny', '+Nxy', '-Nxy'}
         assert doc['min_retention']['value'] == pytest.approx(env.min_retention()[0])
         assert all(mode in failure.EMPTY_MODE_FI for mode in doc['governing_mode'])
         # A ray without length has no retention to report.
-        empty = dataclasses.replace(env, pristine_load_factors=np.zeros(12))
-        assert empty.summary()['retention'] == [None] * 12
+        empty = dataclasses.replace(env, pristine_load_factors=np.zeros(env.angles.size))
+        assert empty.summary()['retention'] == [None] * env.angles.size
         assert empty.summary()['min_retention'] == {'value': None, 'angle_deg': None}
 
     @pytest.mark.parametrize('args, kwargs, match', [
@@ -642,3 +674,122 @@ class TestModels:
         after = fresh.solve('compression')
         np.testing.assert_array_equal(before.stress_global, after.stress_global)
         assert before.knockdown == after.knockdown
+
+
+# ----------------------------------------------------------------------
+# Export and plot
+# ----------------------------------------------------------------------
+
+class TestExportAndPlot:
+    def test_json_export(self, qi, tmp_path):
+        import json
+        from pathlib import Path
+
+        import jsonschema
+
+        from porosity_fe import (
+            FORMAT_FAILURE_ENVELOPE,
+            load_results_from_json,
+            save_failure_envelope_to_json,
+        )
+        *_, response = qi
+        schema = json.loads((Path(__file__).resolve().parent.parent / 'validation'
+                             / 'schemas' / 'porosity_results_schema.json').read_text())
+        env = response.failure_envelope(('Nx', 'Ny'), 12, failure_criterion='hashin')
+        path = tmp_path / 'envelope.json'
+        save_failure_envelope_to_json(env, path, response=response)
+        text = path.read_text(encoding='utf-8')
+        doc = json.loads(text, parse_constant=lambda token: pytest.fail(token))
+        jsonschema.validate(doc, schema)
+        assert doc['format'] == FORMAT_FAILURE_ENVELOPE == 'porosity-fe.failure-envelope'
+        assert doc['failure_envelope'] == env.summary()
+        assert doc['in_plane'] == response.summary()
+        assert 'N/mm' in doc['units']['stiffness, pristine_stiffness']
+        assert load_results_from_json(path) == doc
+        bare = tmp_path / 'bare.json'
+        save_failure_envelope_to_json(env, bare)
+        doc = json.loads(bare.read_text(encoding='utf-8'))
+        jsonschema.validate(doc, schema)
+        assert 'in_plane' not in doc
+        doc['failure_envelope']['plane'] = ['Nx', 'Nz']
+        with pytest.raises(jsonschema.ValidationError):
+            jsonschema.validate(doc, schema)
+
+    def test_a_ray_without_length_is_written_as_null(self, qi, tmp_path):
+        import json
+
+        from porosity_fe import save_failure_envelope_to_json
+        *_, response = qi
+        env = response.failure_envelope(('Nx', 'Ny'), 8)
+        broken = dataclasses.replace(
+            env, resultants=np.full_like(env.resultants, np.nan),
+            load_factors=np.full_like(env.load_factors, np.inf))
+        path = tmp_path / 'broken.json'
+        save_failure_envelope_to_json(broken, path)
+        doc = json.loads(path.read_text(encoding='utf-8'),
+                         parse_constant=lambda token: pytest.fail(token))
+        assert doc['failure_envelope']['resultants'][0] == [None, None, None]
+        assert doc['failure_envelope']['retention'][0] is None
+
+    def test_plot(self, qi, tmp_path):
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt
+
+        from porosity_fe import FEVisualizer
+        mat, pf, mesh, fe, response = qi
+        env = response.failure_envelope(('Nx', 'Nxy'), 24, strength_degradation='empirical',
+                                        fixed=50.0)
+        fig = FEVisualizer.plot_failure_envelope(env)
+        ax = fig.axes[0]
+        labels = [t.get_text() for t in ax.get_legend().get_texts()]
+        assert labels == ['Pristine laminate', 'With porosity']
+        outlines = [ln for ln in ax.get_lines() if ln.get_label() in labels]
+        porous = next(ln for ln in outlines if ln.get_label() == 'With porosity')
+        np.testing.assert_allclose(porous.get_xdata()[:-1], env.points[:, 0])
+        np.testing.assert_allclose(porous.get_ydata()[:-1], env.points[:, 1])
+        assert porous.get_xdata()[-1] == porous.get_xdata()[0]        # closed
+        markers = [ln for ln in ax.get_lines() if ln.get_marker() == 'o']
+        assert len(markers) == 4
+        assert ax.get_xlabel() == '$N_{x}$ (N/mm)' and ax.get_ylabel() == '$N_{xy}$ (N/mm)'
+        note = ' '.join(t.get_text() for t in ax.texts)
+        assert 'Tsai-Wu' in note and 'empirical strength rule' in note
+        assert '$N_{y}$ = 50 N/mm' in note
+        plt.close(fig)
+        # As laminate-average stress, and written to a file.
+        path = tmp_path / 'envelope.png'
+        fig = FEVisualizer.plot_failure_envelope(env, path, stress=True)
+        assert path.stat().st_size > 10_000
+        ax = fig.axes[0]
+        assert ax.get_xlabel() == '$\u03c3_{x}$ (MPa)'
+        porous = next(ln for ln in ax.get_lines() if ln.get_label() == 'With porosity')
+        np.testing.assert_allclose(porous.get_xdata()[:-1], env.stresses[:, 0])
+        # A pristine model draws one outline.
+        _, _, _, fe0 = _model(QI, 0.0)
+        fig = FEVisualizer.plot_failure_envelope(fe0.failure_envelope(('Nx', 'Ny'), 12))
+        assert [t.get_text() for t in fig.axes[0].get_legend().get_texts()] == [
+            'Pristine laminate']
+        plt.close(fig)
+
+    def test_open_hole_coupon(self):
+        """The mapped mesh takes the same supports: the hole softens the
+        gross section a little and brings the first failure to its edge,
+        at a fraction of the plain coupon's load."""
+        mat = dataclasses.replace(T800, n_plies=4)
+        layup = [0.0, 90.0, 90.0, 0.0]
+        pf = PorosityField(mat, 0.02)
+        mesh = CompositeMesh.for_open_hole(pf, mat, hole_diameter=6.0, width=36.0,
+                                           ply_angles=layup, n_radial=6,
+                                           n_circumferential=4)
+        response = FESolver(mesh, mat, pf, ply_angles=layup).in_plane()
+        plain = _model(layup, 0.02)[3].in_plane()
+        ratio = response.stiffness[0, 0] / plain.stiffness[0, 0]
+        assert 0.9 < ratio < 1.0
+        np.testing.assert_array_equal(response.stiffness, response.stiffness.T)
+        env = response.failure_envelope(('Nx', 'Ny'), 8, failure_criterion='max_stress')
+        env0 = plain.failure_envelope(('Nx', 'Ny'), 8, failure_criterion='max_stress')
+        assert env.axes['+Nx']['load'] < 0.6 * env0.axes['+Nx']['load']
+        centre = mesh.nodes[mesh.elements[env.governing_element]].mean(axis=1)[:, :2]
+        geometry = mesh.open_hole_geometry
+        distance = np.hypot(centre[:, 0] - 0.5 * mesh.L_x, centre[:, 1] - 0.5 * mesh.L_y)
+        assert np.all(distance < geometry.hole_diameter)

@@ -37,15 +37,23 @@ from __future__ import annotations
 
 import functools
 import math
+import os
 from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 import scipy.sparse
 
 from .._types import StrengthDegradation
+from ..io import (
+    _UNITS_FAILURE_ENVELOPE,
+    FORMAT_FAILURE_ENVELOPE,
+    _wrap_envelope,
+    _write_json,
+)
 from . import _knockdown, _postprocess, failure
 from ._constrained_solve import free_dof_system, solve_constrained
 from ._load_cases import _interior_element_mask
@@ -180,7 +188,10 @@ class FailureEnvelope:
     fixed : float
         The third resultant, held constant (N/mm).
     angles : numpy.ndarray
-        Direction of each ray in the plane, radians from the first axis.
+        Direction of each ray in the plane, radians from the first axis in
+        ``[0, 2 pi)``, ascending. The four uniaxial directions are among
+        them; the others are spaced along the outline, not evenly by angle
+        (see :meth:`InPlaneResponse.failure_envelope`).
     resultants : numpy.ndarray
         ``(n, 3)`` envelope points ``(N_x, N_y, N_xy)`` in N/mm.
     pristine_resultants : numpy.ndarray
@@ -569,11 +580,13 @@ class InPlaneResponse:
                          interior_margin: float | None = None) -> FailureEnvelope:
         """First-ply-failure envelope over a plane of stress resultants.
 
-        Along each of ``n_directions`` evenly spaced directions of the
-        plane the two resultants grow in proportion until the criterion is
-        first met; the same is done for the laminate without porosity. No
-        solve: every direction is a superposition of the three unit
-        solutions.
+        Along each of ``n_directions`` directions of the plane the two
+        resultants grow in proportion until the criterion is first met; the
+        same is done for the laminate without porosity. The directions are
+        the four uniaxial ones and ``n_directions - 4`` spaced evenly along
+        the pristine outline (from a coarse first pass), so a long thin
+        envelope has points along its whole length. No solve: every
+        direction is a superposition of the three unit solutions.
 
         Parameters
         ----------
@@ -581,8 +594,8 @@ class InPlaneResponse:
             ``('Nx', 'Ny')`` (default), ``('Nx', 'Nxy')`` or
             ``('Ny', 'Nxy')``; also as ``'Nx-Ny'``.
         n_directions : int
-            Directions around the plane, at least 8. With a multiple of 4
-            the uniaxial points are among them.
+            Directions around the plane, at least 8, the four uniaxial ones
+            included.
         fixed : float
             Keyword-only. The third resultant, held constant in N/mm while
             the two of the plane grow (default 0).
@@ -634,50 +647,88 @@ class InPlaneResponse:
         third = next(i for i in range(3) if i not in columns)
         offset = np.zeros(3)
         offset[third] = float(fixed)
-        angles = 2.0 * np.pi * np.arange(int(n_directions)) / int(n_directions)
-        # The four uniaxial rays ride along, so the axis points are exact
-        # whatever n_directions is.
-        axis_names = [f"{sign}{name}" for name in pair for sign in '+-']
-        axis_angles = np.array([0.0, np.pi, 0.5 * np.pi, 1.5 * np.pi])
-        directions = np.zeros((angles.size + 4, 3))
-        all_angles = np.concatenate([angles, axis_angles])
-        directions[:, columns[0]] = np.cos(all_angles)
-        directions[:, columns[1]] = np.sin(all_angles)
-        # Exact zeros on the axes, not cos(pi / 2).
-        directions[np.abs(directions) < 1e-15] = 0.0
+
+        def rays(angle: np.ndarray) -> np.ndarray:
+            unit = np.zeros((angle.size, 3))
+            unit[:, columns[0]] = np.cos(angle)
+            unit[:, columns[1]] = np.sin(angle)
+            # Exact zeros on the axes, not cos(pi / 2).
+            unit[np.abs(unit) < 1e-15] = 0.0
+            return unit
+
+        def factors(pristine: bool, unit: np.ndarray
+                    ) -> tuple[np.ndarray, np.ndarray, list[np.ndarray]]:
+            return self._ray_factors(pristine, unit, offset, mask, criterion, rule)
 
         if rule == 'empirical':
             _postprocess._warn_if_extrapolated(mesh)
-        lam, element, states = self._ray_factors(False, directions, offset, mask,
-                                                 criterion, rule)
-        if model.is_pristine:
-            lam0 = lam.copy()
-        else:
-            lam0, _, _ = self._ray_factors(True, directions, offset, mask,
-                                           criterion, rule)
-
-        n = angles.size
-        finite = np.where(np.isfinite(lam), lam, np.nan)
-        finite0 = np.where(np.isfinite(lam0), lam0, np.nan)
-        points = offset + finite[:n, None] * directions[:n]
-        points0 = offset + finite0[:n, None] * directions[:n]
-        strains = np.linalg.solve(self.stiffness, points.T).T
+        # The four uniaxial rays first: the axis points, and the size of the
+        # envelope along each axis, which spaces the other directions.
+        axis_names = [f"{sign}{name}" for name in pair for sign in '+-']
+        axis_rays = rays(np.array([0.0, np.pi, 0.5 * np.pi, 1.5 * np.pi]))
+        axis_lam, _, _ = factors(False, axis_rays)
+        axis_lam0 = axis_lam.copy() if model.is_pristine else factors(True, axis_rays)[0]
         axes: dict[str, dict[str, float]] = {}
         for j, name in enumerate(axis_names):
-            load, load0 = float(lam[n + j]), float(lam0[n + j])
+            load, load0 = float(axis_lam[j]), float(axis_lam0[j])
             axes[name] = {
                 'load': load, 'pristine_load': load0,
                 'retention': load / load0 if math.isfinite(load) and load0 > 0.0
                 and math.isfinite(load0) else float('nan')}
-        ply = np.asarray(mesh.elem_ply_ids)[element[:n]]
+
+        def extent(pair_of_rays: np.ndarray) -> float:
+            size = pair_of_rays[np.isfinite(pair_of_rays) & (pair_of_rays > 0.0)]
+            return float(size.mean()) if size.size else 1.0
+
+        # Directions spaced evenly along the outline, not by angle: evenly
+        # spaced angles leave a long thin envelope (a unidirectional ply's,
+        # or a laminate's along Nx = Ny) with hardly a point along its
+        # length, and the drawn outline then cuts its corners. A coarse
+        # pass on the pristine laminate, in the plane scaled by the
+        # envelope's extent along each axis, gives the outline to space
+        # them on; the four uniaxial directions are always among them.
+        size = np.array([extent(axis_lam0[:2]), extent(axis_lam0[2:])])
+        n_spaced = int(n_directions) - 4
+        coarse_phase = 2.0 * np.pi * np.arange(max(n_spaced, 16)) / max(n_spaced, 16)
+        coarse_angle = np.arctan2(size[1] * np.sin(coarse_phase),
+                                  size[0] * np.cos(coarse_phase))
+        coarse_rays = rays(coarse_angle)
+        coarse_lam = factors(True, coarse_rays)[0]
+        outline = np.where(np.isfinite(coarse_lam), coarse_lam, 0.0)[:, None] \
+            * coarse_rays[:, columns] / size
+        closed = np.vstack([outline, outline[:1]])
+        chord = np.hypot(*np.diff(closed, axis=0).T)
+        if chord.sum() > 0.0:
+            along = np.concatenate([[0.0], np.cumsum(chord)])
+            target = along[-1] * (np.arange(n_spaced) + 0.5) / n_spaced
+            spaced = np.column_stack([np.interp(target, along, closed[:, j])
+                                      for j in range(2)]) * size
+            spaced_angle = np.arctan2(spaced[:, 1], spaced[:, 0])
+        else:
+            # No outline to follow (the fixed resultant alone fails it):
+            # evenly around the plane, between the axes.
+            spaced_angle = 2.0 * np.pi * (np.arange(n_spaced) + 0.5) / n_spaced
+        angles = np.unique(np.round(np.concatenate([
+            spaced_angle % (2.0 * np.pi),
+            [0.0, 0.5 * np.pi, np.pi, 1.5 * np.pi]]), 12))
+        directions = rays(angles)
+
+        lam, element, states = factors(False, directions)
+        lam0 = lam.copy() if model.is_pristine else factors(True, directions)[0]
+        finite = np.where(np.isfinite(lam), lam, np.nan)
+        finite0 = np.where(np.isfinite(lam0), lam0, np.nan)
+        points = offset + finite[:, None] * directions
+        points0 = offset + finite0[:, None] * directions
         return FailureEnvelope(
             plane=pair, fixed=float(fixed), angles=angles,
             resultants=points, pristine_resultants=points0,
-            load_factors=lam[:n], pristine_load_factors=lam0[:n], strains=strains,
-            governing_element=element[:n], governing_ply=ply,
-            governing_ply_angle=np.asarray(mesh.ply_angles, dtype=float)[element[:n]],
+            load_factors=lam, pristine_load_factors=lam0,
+            strains=np.linalg.solve(self.stiffness, points.T).T,
+            governing_element=element,
+            governing_ply=np.asarray(mesh.elem_ply_ids)[element],
+            governing_ply_angle=np.asarray(mesh.ply_angles, dtype=float)[element],
             governing_mode=tuple(self._mode(int(element[k]), states[k], criterion, rule)
-                                 for k in range(n)),
+                                 for k in range(angles.size)),
             axes=axes, criterion=criterion, strength_degradation=rule,
             porosity_degradation=self.porosity_degradation, region=used,
             thickness=self.thickness)
@@ -763,3 +814,20 @@ def in_plane_response(fe_solver: FESolver, /, *,
             mesh=mesh, pristine_mesh=pristine_mesh, laminate=laminate,
             void_shape_radii=fe_solver.porosity_field.void_shape_radii,
             units=units, pristine_units=pristine_units, is_pristine=is_pristine))
+
+
+def save_failure_envelope_to_json(envelope: FailureEnvelope,
+                                  filename: str | os.PathLike, *,
+                                  response: InPlaneResponse | None = None) -> None:
+    """Write a :class:`FailureEnvelope` as a ``porosity-fe.failure-envelope``
+    JSON (:data:`~porosity_fe.FORMAT_FAILURE_ENVELOPE`): its
+    :meth:`~FailureEnvelope.summary` under ``failure_envelope`` and, with
+    ``response``, the in-plane stiffness it came from
+    (:meth:`InPlaneResponse.summary`) under ``in_plane``. Standard JSON: a
+    value that is not finite is written as ``null``.
+    """
+    payload: dict[str, Any] = {'failure_envelope': envelope.summary()}
+    if response is not None:
+        payload['in_plane'] = response.summary()
+    _write_json(_wrap_envelope(FORMAT_FAILURE_ENVELOPE, dict(_UNITS_FAILURE_ENVELOPE),
+                               payload), Path(filename))
