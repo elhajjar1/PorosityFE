@@ -232,6 +232,24 @@ keep that check when touching it. Envelope directions are spaced along the
 pristine outline (never assume evenly spaced angles), the uniaxial four
 always included. It refuses a delaminated mesh and takes no `delta_T`.
 
+### Progressive failure
+
+`porosity_fe/fe/progressive.py` (`FESolver.progressive_failure`,
+`ultimate_envelope`, format `porosity-fe.progressive-failure`) is ply discount
+as a sequentially linear loop on its own `GlobalAssembler`, whose
+`_ply_retention` (`(n_elem, 6)` fractions of the ply moduli, in the state key)
+is the only thing that changes between steps; the caller's solver and caches
+are untouched. `resultants=` is the gripped in-plane path: `_column` replaces
+a mesh whose porosity does not vary in the plane by one column of elements
+(exact), and `tests/test_progressive.py` checks every step against an
+independent lamination-theory calculation, which must stay. `loading=` is the
+coupon with free edges, where the answer depends on `PlyDiscount` and on the
+element size. The stresses a failed mode carried are left out of the criterion
+(`_LOST`); Hashin's `shear` slot is not a mode, and a fibre mode driven by
+shear counts as matrix failure (`_FIBER_SHARE`). The discount fractions and
+the criterion default (`max_stress`) rest on published work, not on a fit:
+do not tune them to the datasets.
+
 ### Hybrid laminates
 
 `porosity_fe/ply_stack.py`: a `PlyStack` (per-ply material and thickness,

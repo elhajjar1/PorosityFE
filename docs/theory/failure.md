@@ -130,8 +130,9 @@ Read these numbers with three limits in mind:
   laminate under tension the first failure is a transverse ply cracking,
   which takes the transverse-tension coefficient (10.0), while the
   laminate's ultimate strength follows the tension one (3.9). That is why
-  tension stays further off than the empirical solver. Closing it needs
-  progressive failure, which the solver does not have.
+  tension stays further off than the empirical solver. Following the
+  failures to the ultimate load closes it
+  ([Progressive failure](#progressive-failure-ultimate-load)).
 - **Local void content.** The coefficients were fitted against the
   specimen-average void content, and here each element reads them at its
   own. For a uniform field the two agree: an 8-ply quasi-isotropic
@@ -435,6 +436,131 @@ polynomials; their first crossing is searched numerically.)
 `first_ply_failure_load_factor` is the smallest
 positive $\lambda$ at which any checked point reaches an index of 1. The
 margin of safety is $\lambda - 1$.
+
+## Progressive failure (ultimate load)
+
+First-ply failure is not the strength of a multidirectional laminate. Its
+transverse plies crack early and its fibres carry on.
+`FESolver.progressive_failure` follows the failures after the first one
+(`porosity_fe.fe.progressive`):
+
+```python
+fe = FESolver(mesh, material, field, strength_degradation='empirical')
+r = fe.progressive_failure(resultants=(1, 0, 0))    # tension along x
+r.first_ply_stress, r.ultimate_stress               # 372, 831 MPa
+r.retention                                         # 0.890 of the pristine laminate's
+fe.ultimate_envelope(('Nx', 'Ny'))                  # the same around a plane
+```
+
+**The method** is ply discount. The model is linear between failures, so
+each step is one solve: scale it to the strain at which the next element
+fails, cut the stiffness that failure takes away, solve again. The strain
+never goes back, as in a displacement-controlled test. The highest load on
+the way is the ultimate one, and the analysis ends when the load at the
+strain reached falls below half of it. What a failure takes is Table 3 of
+Sleight (NASA/TP-1999-209107, 1999), with the third direction this 3-D model
+adds:
+
+| Failure | Moduli lost | Poisson's ratios that fall with them |
+|---|---|---|
+| Fibre | $E_{11}$, $G_{12}$, $G_{13}$ | $\nu_{12}$, $\nu_{13}$ |
+| Matrix | $E_{22}$, $G_{12}$, $G_{23}$ | $\nu_{21}$, $\nu_{23}$ |
+| Interlaminar | $E_{33}$, $G_{13}$, $G_{23}$ | $\nu_{31}$, $\nu_{32}$ |
+
+A mode that has failed in an element is not checked there again; the others
+are. An element that reaches several modes at once takes the governing one,
+and the rest are judged after the load has moved.
+
+**Two ways to load it.**
+
+- `resultants=(N_x, N_y, N_xy)`: all four edges follow the laminate strain,
+  as for the failure envelopes ({doc}`fe`). There is no free edge. Where
+  porosity does not vary in the plane this is lamination theory, and one
+  column of elements is exact, so it takes a fraction of a second. **Use it
+  for the strength of an unnotched laminate.**
+- `loading='tension'`, `'compression'` or `'shear'`: the coupon of `solve`
+  with its free edges, or the open-hole coupon. Elements fail one by one, so
+  this takes many solves: on the production mesh, about four minutes for a
+  quasi-isotropic coupon in tension and six seconds in compression, twice
+  that with the pristine reference (`reference=False` leaves it out).
+
+**What the numbers say.** T800/epoxy at 3 % uniform voids with the
+calibrated strength rule, gripped edges, MPa (fraction of the pristine
+laminate's in brackets):
+
+| Laminate, load | First ply | Ultimate |
+|---|---|---|
+| $[0/45/-45/90]_s$, tension | 372 (0.777) | 831 (0.890) |
+| $[0/45/-45/90]_s$, compression | 464 (0.807) | 464 (0.807) |
+| $[0/45/-45/90]_s$, shear | 357 (0.807) | 357 (0.807) |
+| $[0/90]_{2s}$, tension | 478 (0.780) | 1246 (0.890) |
+| $[45/-45]_{2s}$, tension | 157 (0.787) | 157 (0.787) |
+
+Where fibres carry the load to the end, the ultimate load falls with the
+ply's fibre strength, not with its transverse strength. Where the first
+failure is a fibre failure, or the laminate has no fibres along the load, it
+is also the last.
+
+Over the seven tension datasets (`validate_porosity --fe --fe-strength
+empirical --fe-ultimate`) the error falls from 4.3 % at first-ply failure to
+2.3 %, the empirical solver's. All of it comes from the two laminates that
+crack early (`elhajjar_2025` 13.9 to 1.4 %, `liu_2006` 3.1 to 1.8 %).
+Compression, shear and transverse tension do not gain. The fibre-strength
+coefficient behind the ultimate load was fitted to these data, so this shows
+consistency, not an independent prediction.
+
+With the voids clustered at the midplane the two loads part: the first ply
+cracks at 0.587 of the pristine laminate's load, but the ultimate load keeps
+0.987. The voids sit in the 90° plies, which carry little at the end. No
+dataset tests this.
+
+**The stiffness a cracked ply keeps is an assumption.** `PlyDiscount`
+defaults to a thousandth, all but nothing, as in Sleight's analyses. A real
+cracked ply between intact neighbours keeps some. Ultimate tension of the
+quasi-isotropic laminate above, MPa (retention):
+
+| A cracked ply keeps | Gripped edges | Coupon, free edges (20 mm wide) |
+|---|---|---|
+| 0.001 | 831 (0.890) | 632 (0.799) |
+| 0.05 | 836 (0.889) | 781 (0.887) |
+| 0.2 | 854 (0.888) | 826 (0.887) |
+
+With gripped edges the choice hardly matters. On the coupon it does, because
+±45° fibres that end at a free edge are loaded through the matrix: with the
+matrix gone, the 0° plies are nearly alone. (A wider coupon comes closer to
+the gripped value: 760 MPa at 80 mm.) Run a second value before quoting a
+coupon's ultimate load. Fractions at or above `collapse` are refused, since
+the leftover stiffness would then carry a laminate without fibres along the
+load to any stress.
+
+**The criterion** has to say which mode fails, so Tsai-Wu is refused.
+Maximum stress is the default. Hashin's fibre-tension mode contains the
+in-plane shear, so shear in a 0° ply helps break its fibres. Under
+$N_{xy} = 0.4\,N_x$ its ultimate load is 28 % below maximum stress, with
+which LaRC04 agrees to 2 %. Knight (*Factors Influencing Progressive Failure
+Analysis Predictions for Laminated Composite Structure*, NASA, 2008, Table 1)
+finds the same against tests of two open-hole laminates in tension: maximum
+stress within 2 %, Hashin 23 to 26 % low. For the same reason a fibre mode
+that shear has driven to 1 counts as a matrix failure: for Hashin where the
+shear term is the larger one, for LaRC04 where the fibre stress is below half
+its strength.
+
+**Verification.** Every step of the load path of five laminates under five
+loads, porous and pristine, with two discounts and two criteria, matches an
+independent lamination-theory ply-discount calculation to $10^{-9}$.
+
+**Limits.**
+
+- A failed ply loses its stiffness at once and through the whole element.
+  There is no crack density, no in-situ strength, no delamination growing
+  from the cracks and no fracture energy, so failure that starts at a stress
+  concentration (a hole, a free edge) depends on the element size: the
+  coupon above gives 632, 611 and 597 MPa on 8 x 4, 16 x 6 and 30 x 10
+  elements in the plane.
+- With the default strength rule porosity hardly lowers the ply strengths.
+  Use `strength_degradation='empirical'`.
+- No delamination (a mesh with one is refused), no thermal residual stress
+  and no buckling. In compression the ultimate load is a material one.
 
 ## Interlaminar stresses and delamination onset
 

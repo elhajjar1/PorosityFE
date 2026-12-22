@@ -43,7 +43,8 @@ The laminate and the scope of a run are options:
   sweep, or pass ``--strength-degradation empirical``.
 - ``--strength-degradation {stiffness,empirical}`` sets the rule that
   degrades the FE ply strengths, with ``--fe``, ``--fe-uq``,
-  ``--delamination``, ``--material-cards`` or ``--envelope``. ``stiffness`` (default) is
+  ``--delamination``, ``--material-cards``, ``--envelope`` or
+  ``--progressive``. ``stiffness`` (default) is
   the heuristic; ``empirical`` (opt-in) puts each ply strength on the
   calibrated Judd-Wright law of its mode at the element's void content
   (:doc:`theory/failure`, "Calibrated strengths"). Only the failure
@@ -88,6 +89,18 @@ The laminate and the scope of a run are options:
   line gives the four uniaxial loads in N/mm with their retention. First-ply
   failure is not the strength of a multidirectional laminate; see
   :doc:`theory/fe` (Combined in-plane loading and failure envelopes).
+- ``--progressive LOAD`` follows the ply failures after the first one to the
+  ultimate load of every analysed configuration at each porosity level
+  (:meth:`~porosity_fe.FESolver.progressive_failure`), beside the void-free
+  laminate's. ``tension``, ``compression`` and ``shear`` follow one load path;
+  ``Nx-Ny``, ``Nx-Nxy`` and ``Ny-Nxy`` give the envelope of ultimate loads.
+  All four edges follow the laminate strain. Each writes
+  ``porosity_progressive_<load>_<config>_<Vp>.json`` and, with ``--plots``, a
+  ``.png``. ``--progressive-criterion`` is ``max_stress`` (default),
+  ``hashin`` or ``larc04``; ``--progressive-matrix FRACTION`` is the stiffness
+  a cracked ply keeps (default 0.001, an assumption: try 0.2 as well). Use it
+  with ``--strength-degradation empirical``; see :doc:`theory/failure`,
+  "Progressive failure".
 - ``--cycles N`` adds the S-N fatigue factor and ``--service-temperature
   T`` / ``--moisture M`` the hygrothermal one (they need a dry
   glass-transition temperature: ``--tg-dry``, or a ``--material-file``
@@ -278,6 +291,11 @@ and is not an independent check; the report says so.
 solves. ``--fe-strength empirical --fe-criterion larc04`` predicts the four
 compression datasets to 9.0 % from the shear law, with no coefficient
 fitted to compression data (:doc:`theory/failure`, "LaRC04").
+
+``--fe-ultimate`` (with ``--fe``) compares the tension, compression and shear
+strengths with the ultimate load of the laminate instead of its
+first-ply-failure load. With ``--fe-strength empirical`` it takes the tension
+error from 4.3 % to 2.3 %.
 
 Exit codes: ``0`` when the report was written (datasets that failed to
 load are listed as ``[ERROR]`` in the summary), ``2`` when the datasets

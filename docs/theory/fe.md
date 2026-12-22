@@ -939,8 +939,9 @@ cracking is the first failure in tension along $x$.
 
 - The envelope is of first-ply failure, the load at which the criterion
   is first met at one point. A multidirectional laminate carries more
-  after its first ply cracks, so the outline is not its strength; there is
-  no progressive failure.
+  after its first ply cracks, so the outline is not its strength.
+  `FESolver.ultimate_envelope` follows the failures to the ultimate load
+  ({doc}`failure`, "Progressive failure").
 - The edges are gripped, so there is no free edge, no free-edge
   interlaminar stress and no curvature of a laminate that is not symmetric.
 - No delamination (a mesh with one is refused) and no thermal residual

@@ -12,6 +12,37 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Progressive failure: the ultimate load of a laminate (FE).**
+  `FESolver.progressive_failure` follows the ply failures after the first one
+  (`porosity_fe.fe.progressive`), and `FESolver.ultimate_envelope` does it
+  around a plane of in-plane resultants.
+  - **Method.** Ply discount: solve, scale to the next failure, cut the
+    stiffness it costs, repeat until the laminate has collapsed. What a
+    failure costs is Table 3 of NASA/TP-1999-209107 (Sleight), with the third
+    direction the 3-D model adds.
+  - **`resultants=(N_x, N_y, N_xy)`** loads the laminate with all four edges
+    following its strain. Where porosity does not vary in the plane this is
+    lamination theory on one column of elements, so an envelope takes seconds;
+    every step of the load path matches an independent calculation to 1e-9.
+    **`loading=`** follows the coupon with its free edges, open-hole coupons
+    included.
+  - **What it shows.** Over the seven tension datasets the FE error falls from
+    4.3 % at first-ply failure to 2.3 % at the ultimate load, all of it from
+    the two laminates that crack early. Compression and shear do not change:
+    the first failure is the last.
+  - **What it assumes.** The stiffness a cracked ply keeps (`PlyDiscount`, a
+    thousandth by default) is not fitted to data. With gripped edges the
+    ultimate load hardly depends on it; for a quasi-isotropic coupon with free
+    edges it goes from 632 to 826 MPa between 0.001 and 0.2.
+  - **Criterion.** Maximum stress by default, or Hashin or LaRC04. Tsai-Wu
+    does not say which mode fails and is refused.
+  - **Where.** `porosity-analyze --progressive` (`--progressive-criterion`,
+    `--progressive-matrix`), `validate_porosity --fe --fe-ultimate`, the app's
+    Results-tab panel "Progressive failure, ultimate load (FE)",
+    `save_progressive_failure_to_json` (format
+    `porosity-fe.progressive-failure`, in the results schema) and
+    `FEVisualizer.plot_progressive_failure` / `plot_ultimate_envelope`.
+  - **Not changed:** every existing result.
 - **LaRC04 failure criterion, with fibre kinking (FE, opt-in).**
   `FESolver(failure_criterion='larc04')`, also per `solve()`, from
   NASA/TM-2005-213530 with a linear shear law (`porosity_fe.fe.larc`).

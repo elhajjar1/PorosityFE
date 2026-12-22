@@ -1005,7 +1005,7 @@ class TestDelaminationScreening:
         (['--delam-loading', 'shear'], '--delam-loading need --delamination'),
         (['--porosity-degradation', 'directional'],
          '--porosity-degradation needs --delamination, --fe, --material-cards, '
-                 '--buckling, --fe-uq or --envelope'),
+                 '--buckling, --fe-uq, --envelope or --progressive'),
         (['--delamination', 'strip:1:0:10', '--porosity-degradation', 'radial'],
          "invalid choice: 'radial'"),
         (['--delamination', 'circle:1:2:3'], 'unknown planform'),
@@ -1439,7 +1439,7 @@ class TestFESolveOption:
                 (['--fe', 'dcb'], "invalid choice: 'dcb'"),
                 (['--porosity-degradation', 'directional'],
                  '--porosity-degradation needs --delamination, --fe, --material-cards, '
-                 '--buckling, --fe-uq or --envelope')):
+                 '--buckling, --fe-uq, --envelope or --progressive')):
             with pytest.raises(SystemExit) as exc:
                 porosity_fe_analysis.main(['--material', small_material, '--vp', '0.03',
                                            '--output-dir', str(tmp_path), *argv])
@@ -1546,10 +1546,10 @@ class TestStrengthDegradationOption:
         for argv, message in (
                 (['--strength-degradation', 'empirical'],
                  '--strength-degradation needs --fe, --fe-uq, --delamination, '
-                 '--material-cards or --envelope.'),
+                 '--material-cards, --envelope or --progressive.'),
                 (['--strength-degradation', 'empirical', '--buckling', 'compression'],
                  '--strength-degradation needs --fe, --fe-uq, --delamination, '
-                 '--material-cards or --envelope.'),
+                 '--material-cards, --envelope or --progressive.'),
                 (['--fe', 'tension', '--strength-degradation', 'sqrt'],
                  "invalid choice: 'sqrt'")):
             with pytest.raises(SystemExit) as exc:
