@@ -373,7 +373,7 @@ class TestLoadPath:
         solver = _solver([45, -45, -45, 45], tau_12=20.0)
         model = progressive._DamagedModel(solver, solver.mesh, PlyDiscount(), 'direct', 1e-9,
                                           'density')
-        damage = progressive._Damage(np.zeros((4, 3), bool), np.full(4, 5), np.zeros(4, bool))
+        damage = dataclasses.replace(progressive._Damage.none(4), level=np.full(4, 5))
 
         def state(d):
             stress, A = model.in_plane(d)
