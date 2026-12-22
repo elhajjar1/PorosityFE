@@ -39,6 +39,7 @@ from ..runners import (
     GROWTH_MAX_STEPS,
     OPEN_HOLE_DEFAULT_DIAMETER,
     OPEN_HOLE_DEFAULT_WIDTH,
+    PROGRESSIVE_LOADS,
     buckling_unavailable_reason,
     envelope_unavailable_reason,
     fe_uq_unavailable_reason,
@@ -52,6 +53,7 @@ from ..runners import (
     run_growth_cached,
     run_hybrid_cached,
     run_open_hole_cached,
+    run_progressive_cached,
     run_uq_cached,
 )
 from ..scenario import REFERENCE_KEY, comparison_rows, scenario_summary
@@ -74,6 +76,7 @@ from ..summaries import (
     growth_table,
     hybrid_summary,
     open_hole_summary,
+    progressive_summary,
     sensitivity_caption,
     sensitivity_rows,
 )
@@ -98,6 +101,7 @@ def _build_results_tab(result: dict | None, layup_for_title: str):
     _build_durability_expander(result)
     _build_buckling_expander(result)
     _build_envelope_expander(result)
+    _build_progressive_expander(result)
     _build_open_hole_expander(result)
     _build_hybrid_expander(result)
     _build_growth_expander(result)
@@ -196,6 +200,47 @@ def _build_envelope_expander(result: dict) -> None:
         _show_figure(FEVisualizer.plot_failure_envelope(out["envelope"],
                                                         stress=bool(as_stress)),
                      f"failure_envelope_{plane.replace('-', '_')}", "dl_png_envelope")
+
+
+def _build_progressive_expander(result: dict) -> None:
+    """Opt-in progressive failure: the ultimate load after first-ply failure (FE)."""
+    with st.expander("Progressive failure, ultimate load (FE)"):
+        st.caption(
+            "First-ply failure is not the strength of a multidirectional laminate. "
+            "This follows the failures after it, taking away the stiffness each one "
+            "costs, until the laminate has collapsed, beside the same laminate "
+            "without voids.")
+        reason = envelope_unavailable_reason(result)
+        if reason is not None:
+            st.info(reason)
+            return
+        load = st.selectbox("Load", options=list(PROGRESSIVE_LOADS),
+                            format_func=lambda k: PROGRESSIVE_LOADS[k][0],
+                            key="progressive_load")
+        matrix = st.number_input(
+            "Stiffness a cracked ply keeps (fraction)", min_value=0.001, max_value=0.4,
+            value=0.001, step=0.05, format="%.3f", key="progressive_matrix",
+            help="Of its transverse and shear moduli. 0.001 all but removes them "
+                 "(ply discount, the conservative end). No value is fitted to data.")
+        params = (_config_to_key(result["config"]), load, float(matrix))
+        if st.button("Run progressive failure", key="progressive_run"):
+            st.session_state["progressive_params"] = params
+        if st.session_state.get("progressive_params") != params:
+            return
+        with st.spinner("Following the ply failures..."):
+            try:
+                out = run_progressive_cached(*params, result)
+            except (ValueError, RuntimeError) as exc:
+                st.error(f"Progressive failure did not run: {exc}")
+                return
+        rows, table, caption = progressive_summary(out)
+        _metric_row(rows)
+        st.dataframe(table, hide_index=True, use_container_width=True)
+        st.caption(caption)
+        plot = FEVisualizer.plot_progressive_failure \
+            if PROGRESSIVE_LOADS[load][1] is not None else FEVisualizer.plot_ultimate_envelope
+        _show_figure(plot(out), f"progressive_failure_{load.replace('-', '_')}",
+                     "dl_png_progressive")
 
 
 def _build_open_hole_expander(result: dict) -> None:

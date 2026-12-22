@@ -199,12 +199,16 @@ FORMAT_FE_UQ = "porosity-fe.fe-uq"
 #: A first-ply-failure envelope of the FE model under combined in-plane
 #: loading (FESolver.failure_envelope, save_failure_envelope_to_json).
 FORMAT_FAILURE_ENVELOPE = "porosity-fe.failure-envelope"
+#: The load path of a laminate to its ultimate load, or an envelope of
+#: ultimate loads (FESolver.progressive_failure, FESolver.ultimate_envelope,
+#: save_progressive_failure_to_json).
+FORMAT_PROGRESSIVE_FAILURE = "porosity-fe.progressive-failure"
 #: A material file (save_material_to_json). Not a results format:
 #: load_material_from_json reads it, load_results_from_json does not.
 FORMAT_MATERIAL = "porosity-fe.material"
 _KNOWN_FORMATS = {FORMAT_EMPIRICAL_SWEEP, FORMAT_FE_FIELDS, FORMAT_NCR, FORMAT_UQ,
                   FORMAT_ALLOWABLE, FORMAT_DURABILITY, FORMAT_FE_UQ,
-                  FORMAT_FAILURE_ENVELOPE}
+                  FORMAT_FAILURE_ENVELOPE, FORMAT_PROGRESSIVE_FAILURE}
 
 
 # Per-format units descriptors for the self-documenting ``units`` envelope
@@ -288,6 +292,20 @@ _UNITS_FAILURE_ENVELOPE = {
     "retention": "dimensionless ratio, porous over pristine",
     "angles_deg, governing_ply_angle_deg, angle_deg": "degrees",
     "thickness_mm, plate_mm": "mm",
+}
+#: Units of a progressive-failure export.
+_UNITS_PROGRESSIVE_FAILURE = {
+    "stress, first_ply_stress, ultimate_stress": (
+        "MPa (laminate average along the load; for an in-plane path the "
+        "length of the resultant vector over the thickness)"),
+    "modulus": "MPa (secant, stress over strain)",
+    "strain, ultimate_strain": "dimensionless (the strain that works with the stress)",
+    "load_factors, pristine_load_factors, first_ply_load_factors, load": (
+        "N/mm (length of the resultant vector)"),
+    "retention, reserve": "dimensionless ratio",
+    "discount": "fraction of its stiffness a failed ply keeps",
+    "ply_angle, angles_deg, angle_deg": "degrees",
+    "thickness, thickness_mm": "mm",
 }
 #: Units of a ``laminate`` block (a sweep entry, an allowable-porosity
 #: export), added only when one is written.

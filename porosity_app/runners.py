@@ -23,6 +23,7 @@ from porosity_fe import (
     FEUncertainty,
     GrowthResult,
     ParisLaw,
+    PlyDiscount,
     ToughnessKnockdown,
     build_empirical_pipeline,
     compute_degraded_clt_flexural_modulus,
@@ -882,6 +883,43 @@ def run_envelope(result: dict, plane: str) -> dict:
 def run_envelope_cached(cfg_key: tuple, plane: str, _result: dict) -> dict:
     """Cached :func:`run_envelope`; ``_result`` is the analysis of ``cfg_key``."""
     return run_envelope(_result, plane)
+
+
+#: Loads the progressive-failure panel offers: key -> (label, direction
+#: ``(N_x, N_y, N_xy)`` or ``None`` for an envelope over the plane ``key``).
+PROGRESSIVE_LOADS = {
+    "tension": ("Tension along x", (1.0, 0.0, 0.0)),
+    "compression": ("Compression along x", (-1.0, 0.0, 0.0)),
+    "shear": ("In-plane shear", (0.0, 0.0, 1.0)),
+    **{plane: (f"Envelope, {label}", None) for plane, label in ENVELOPE_PLANES.items()},
+}
+
+
+def run_progressive(result: dict, load: str, matrix: float = 0.001):
+    """Progressive failure of an analysis' laminate under ``load`` (a key of
+    :data:`PROGRESSIVE_LOADS`), its edges following the laminate strain: a
+    ``ProgressiveFailure``, or an ``UltimateEnvelope`` for a plane. Uses the
+    analysis' strength rule and its criterion, maximum stress in place of
+    Tsai-Wu; ``matrix`` is the stiffness fraction a cracked ply keeps."""
+    cfg = result["config"]
+    solver = FESolver(result["mesh"], result["material"], result["porosity_field"],
+                      ply_angles=cfg["angles"],
+                      porosity_degradation=cfg.get(
+                          "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
+                      **_strength_rule(cfg))
+    criterion = cfg.get("failure_criterion", "tsai_wu")
+    options = {"failure_criterion": "max_stress" if criterion == "tsai_wu" else criterion,
+               "discount": PlyDiscount(matrix=matrix)}
+    direction = PROGRESSIVE_LOADS[load][1]
+    if direction is None:
+        return solver.ultimate_envelope(load, **options)
+    return solver.progressive_failure(resultants=direction, **options)
+
+
+@st.cache_data(show_spinner=False, max_entries=6)
+def run_progressive_cached(cfg_key: tuple, load: str, matrix: float, _result: dict):
+    """Cached :func:`run_progressive`; ``_result`` is the analysis of ``cfg_key``."""
+    return run_progressive(_result, load, matrix)
 
 
 def open_hole_unavailable_reason(result: dict) -> str | None:

@@ -434,10 +434,22 @@ _FE_VALIDATION_MESH = {
 }
 
 
+#: Direction ``(N_x, N_y, N_xy)`` of the ultimate load of each coupon test.
+_ULTIMATE_DIRECTIONS = {'tension': (1.0, 0.0, 0.0), 'compression': (-1.0, 0.0, 0.0),
+                        'shear': (0.0, 0.0, 1.0)}
+
+
+def _progressive_criterion(failure_criterion: str) -> str:
+    """The criterion of an ultimate load: Tsai-Wu, the default of the
+    first-ply-failure runs, does not say which mode fails; maximum stress
+    does."""
+    return 'max_stress' if failure_criterion == 'tsai_wu' else failure_criterion
+
+
 def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
               loading: str, strength: bool,
               strength_degradation: str = 'stiffness',
-              failure_criterion: str = 'tsai_wu') -> float:
+              failure_criterion: str = 'tsai_wu', ultimate: bool = False) -> float:
     """One FE solve of a validation test: its stiffness, or its strength.
 
     The stiffness is the structural stiffness over the pristine one
@@ -446,10 +458,22 @@ def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
     force-controlled short-beam test, the factor times the effective
     modulus for the strain-controlled coupons, whose factor multiplies the
     applied strain. Only ratios of two values of one test are meaningful.
+
+    With ``ultimate`` a coupon strength is the load after the first ply
+    failure instead (:meth:`FESolver.progressive_failure` with gripped
+    edges); the short-beam test keeps its first failure.
     """
     pf = PorosityField(mat, vp_frac, distribution='uniform',
                        void_shape='spherical')
     nz = mat.n_plies
+    if ultimate and strength and loading in _ULTIMATE_DIRECTIONS:
+        # Uniform porosity: one column of elements is exact.
+        column = CompositeMesh(pf, mat, nx=1, ny=1, nz=nz, ply_angles=ply_angles)
+        return FESolver(
+            column, mat, pf, ply_angles=ply_angles,
+            strength_degradation=strength_degradation).progressive_failure(
+            resultants=_ULTIMATE_DIRECTIONS[loading], reference=False,
+            failure_criterion=_progressive_criterion(failure_criterion)).ultimate_stress
     if loading == 'ilss':
         nx, ny = _FE_VALIDATION_MESH['ilss']
         mesh = CompositeMesh.for_ilss(pf, mat, nx=nx, ny=ny, nz=nz,
@@ -481,7 +505,7 @@ def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
 
 def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts,
                strength_degradation: str = 'stiffness',
-               failure_criterion: str = 'tsai_wu') -> list:
+               failure_criterion: str = 'tsai_wu', ultimate: bool = False) -> list:
     """Predict a normalized property at each porosity level with the FE solver.
 
     Each level is one :class:`~porosity_fe.FESolver` solve of the test the
@@ -501,7 +525,10 @@ def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts,
       not depend on it. ``failure_criterion`` is the solver's; with
       ``'larc04'`` a compressive strength follows from the porous ply's
       shear strength and stiffness (fibre kinking), so no coefficient
-      fitted to compression data enters it.
+      fitted to compression data enters it. ``ultimate`` takes the
+      coupon strengths at the ultimate load of
+      :meth:`FESolver.progressive_failure` (maximum stress in place of
+      Tsai-Wu).
 
     Raises
     ------
@@ -518,9 +545,9 @@ def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts,
     baseline_vp = dataset.get('baseline_porosity_pct', 0.0) / 100.0
 
     base = _fe_value(mat, ply_angles, baseline_vp, loading, strength,
-                     strength_degradation, failure_criterion)
+                     strength_degradation, failure_criterion, ultimate)
     return [float(_fe_value(mat, ply_angles, vp / 100.0, loading, strength,
-                            strength_degradation, failure_criterion) / base)
+                            strength_degradation, failure_criterion, ultimate) / base)
             for vp in vp_pcts]
 
 
@@ -707,7 +734,7 @@ def _run_one_dataset(path: str):
 
 
 def _run_one_dataset_fe(path: str, strength_degradation: str = 'stiffness',
-                        failure_criterion: str = 'tsai_wu'):
+                        failure_criterion: str = 'tsai_wu', ultimate: bool = False):
     """The FE counterpart of :func:`_run_one_dataset`, for one dataset file.
 
     ``(name, dataset_results)`` with one entry per strength or modulus
@@ -715,7 +742,8 @@ def _run_one_dataset_fe(path: str, strength_degradation: str = 'stiffness',
     ``experimental``, ``predicted``, ``mae``, ``n_points``,
     ``n_baseline_points``, ``baseline``) plus ``loading`` (the FE loading),
     ``quantity`` (``'stiffness'`` or ``'first_ply_failure'``) and
-    ``strength_degradation`` and ``failure_criterion`` (as passed).
+    ``strength_degradation``, ``failure_criterion`` and ``ultimate`` (as
+    passed; the criterion of an ultimate load is the one it used).
     The toughness properties are left out. Top-level, so it can be sent to
     a worker process.
     """
@@ -739,7 +767,7 @@ def _run_one_dataset_fe(path: str, strength_degradation: str = 'stiffness',
                 raise ValueError(
                     f"{len(vp)} void contents for {len(exp)} values.")
             pred = predict_fe(data, prop_key, vp, strength_degradation,
-                              failure_criterion)
+                              failure_criterion, ultimate)
             anchors = _baseline_anchors(
                 vp, exp, float(data.get('baseline_porosity_pct', 0.0)))
             scored = [i for i, a in enumerate(anchors) if not a]
@@ -758,7 +786,9 @@ def _run_one_dataset_fe(path: str, strength_degradation: str = 'stiffness',
                 'quantity': ('stiffness' if prop_key in _MODULUS_PROPS
                              else 'first_ply_failure'),
                 'strength_degradation': strength_degradation,
-                'failure_criterion': failure_criterion,
+                'failure_criterion': _progressive_criterion(failure_criterion)
+                if ultimate else failure_criterion,
+                'ultimate': ultimate,
             }
         except Exception as e:
             logger.exception("FE prediction failed for %s/%s", name, prop_key)
@@ -835,7 +865,8 @@ def _run_datasets(worker, datasets_dir: str | None, n_jobs: int) -> Dict[str, An
 def run_all_datasets_fe(datasets_dir: str = None,
                         n_jobs: int = 1,
                         strength_degradation: str = 'stiffness',
-                        failure_criterion: str = 'tsai_wu') -> Dict[str, Any]:
+                        failure_criterion: str = 'tsai_wu',
+                        ultimate: bool = False) -> Dict[str, Any]:
     """Run the FE solver against the strength and modulus datasets.
 
     The counterpart of :func:`run_all_datasets` for the FE path
@@ -851,7 +882,9 @@ def run_all_datasets_fe(datasets_dir: str = None,
     the solver's default heuristic, or the opt-in ``'empirical'``. It is
     recorded on every entry; the moduli do not depend on it.
     ``failure_criterion`` is the solver's criterion (default Tsai-Wu),
-    recorded too.
+    recorded too. ``ultimate`` compares the coupon strengths with the
+    ultimate load of :meth:`FESolver.progressive_failure` instead of the
+    first-ply-failure load.
     """
     from porosity_fe.fe.failure import SUPPORTED_FAILURE_CRITERIA, _check_strength_degradation
     _check_strength_degradation(strength_degradation)
@@ -863,6 +896,8 @@ def run_all_datasets_fe(datasets_dir: str = None,
         options['strength_degradation'] = strength_degradation
     if failure_criterion != 'tsai_wu':
         options['failure_criterion'] = failure_criterion
+    if ultimate:
+        options['ultimate'] = True
     worker = functools.partial(_run_one_dataset_fe, **options) if options \
         else _run_one_dataset_fe
     return _run_datasets(worker, datasets_dir, n_jobs)
@@ -1186,7 +1221,9 @@ def generate_parity_plots(results: Dict[str, Any], output_dir: str | None = None
         figures.append(
             (parity_points(fe_results, toughness=False), PARITY_PNG_FE,
              "FE model against experiment: strength and stiffness",
-             "Moduli from the solve's stiffness; strengths are the first-ply failure "
+             "Moduli from the solve's stiffness; strengths are the "
+             + ("ultimate (ILSS: first-ply failure) " if fe_ultimate(fe_results)
+                else "first-ply failure ")
              + ("" if criterion == 'tsai_wu' else
                 f"({FE_CRITERION_NAMES.get(criterion, criterion)}) ")
              + ("load with each ply strength on the calibrated Judd-Wright law of its "
@@ -1321,6 +1358,14 @@ _FE_REPORT_NOTE_LARC04 = (
 )
 
 
+_FE_REPORT_NOTE_ULTIMATE = (
+    "_The tension, compression and shear strengths of this run are ultimate "
+    "loads (progressive failure, gripped edges), not first-ply-failure loads: "
+    "a failed ply loses its stiffness and the rest carry on until the laminate "
+    "collapses. The interlaminar shear strength is still its first failure._"
+)
+
+
 def _recorded_option(fe_results: Dict[str, Any], name: str, default: str) -> str:
     """The solver option ``name`` the entries of an FE validation run record."""
     for ds_results in fe_results.values():
@@ -1345,13 +1390,23 @@ def fe_failure_criterion(fe_results: Dict[str, Any]) -> str:
     return _recorded_option(fe_results, 'failure_criterion', 'tsai_wu')
 
 
+def fe_ultimate(fe_results: Dict[str, Any]) -> bool:
+    """Whether the coupon strengths of an FE validation run are ultimate
+    loads, as its entries record it."""
+    return _recorded_option(fe_results, 'ultimate', 'False') == 'True'
+
+
 def _fe_report_note(fe_results: Dict[str, Any]) -> str:
     """The note under the FE summary: what its strengths are."""
     note = _FE_REPORT_NOTE_EMPIRICAL \
         if fe_strength_degradation(fe_results) == 'empirical' else _FE_REPORT_NOTE
     criterion = fe_failure_criterion(fe_results)
     note = note.replace('Tsai-Wu', FE_CRITERION_NAMES.get(criterion, criterion))
-    return f"{note}\n\n{_FE_REPORT_NOTE_LARC04}" if criterion == 'larc04' else note
+    if criterion == 'larc04':
+        note += f"\n\n{_FE_REPORT_NOTE_LARC04}"
+    if fe_ultimate(fe_results):
+        note += f"\n\n{_FE_REPORT_NOTE_ULTIMATE}"
+    return note
 
 
 def _fe_category_mae(fe_results: Dict[str, Any], results: Dict[str, Any],

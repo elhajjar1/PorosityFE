@@ -315,11 +315,28 @@ def _condense_incompatible_modes(B: np.ndarray, C: np.ndarray,
     return B + np.matmul(G, H[:, None]), Kaa
 
 
+def discounted_stiffness(C: np.ndarray, retention: np.ndarray) -> np.ndarray:
+    """Ply-frame stiffness ``C`` with each modulus ``(E11, E22, E33, G23,
+    G13, G12)`` cut to a fraction ``retention`` of itself.
+
+    The diagonal compliances are divided by the fractions and the others
+    left, so ``nu_ij`` falls with ``E_ii`` and the matrix stays symmetric
+    and positive definite. All ones return ``C`` itself.
+    """
+    if np.all(retention == 1.0):
+        return C
+    S = np.linalg.inv(C)
+    S[np.diag_indices(6)] /= retention
+    D = np.linalg.inv(S)
+    return 0.5 * (D + D.T)
+
+
 def build_element_batch(mesh: CompositeMesh, material: MaterialProperties | PlyStack,
                         void_shape_radii: tuple, *,
                         formulation: FEFormulation = _DEFAULT_FORMULATION,
                         porosity_degradation: PorosityDegradation =
                         _DEFAULT_POROSITY_DEGRADATION,
+                        ply_retention: np.ndarray | None = None,
                         ) -> ElementBatch:
     """Compute :class:`ElementBatch` for every element of ``mesh``.
 
@@ -337,6 +354,11 @@ def build_element_batch(mesh: CompositeMesh, material: MaterialProperties | PlyS
     porosity_degradation : {'isotropic', 'directional'}, optional
         Porosity degradation mapping of the Gauss-point stiffness (see
         :class:`Hex8Element`), default ``'isotropic'``.
+    ply_retention : np.ndarray, optional
+        ``(n_elem, 6)`` fractions in (0, 1] of the ply-frame moduli
+        ``(E11, E22, E33, G23, G13, G12)`` each element keeps, on top of
+        the porosity: the failed plies of
+        :mod:`porosity_fe.fe.progressive`. Default: all of them.
 
     Raises
     ------
@@ -388,13 +410,23 @@ def build_element_batch(mesh: CompositeMesh, material: MaterialProperties | PlyS
     if len(materials) > 1:
         columns.append(np.broadcast_to(
             material_ids.astype(float)[:, None], Vp.shape).ravel())
+    n_plain = len(columns)
+    if ply_retention is not None:
+        kept = np.asarray(ply_retention, dtype=float)
+        if kept.shape != (n_elem, 6) or not np.all((kept > 0.0) & (kept <= 1.0)):
+            raise ValueError(
+                f"ply_retention must be an (n_elem, 6) = ({n_elem}, 6) array of "
+                f"fractions in (0, 1], got shape {kept.shape}.")
+        columns += [np.broadcast_to(kept[:, k, None], Vp.shape).ravel() for k in range(6)]
     pairs, inverse = np.unique(np.stack(columns, axis=1), axis=0, return_inverse=True)
     table = np.empty((len(pairs), 6, 6))
     for k, row in enumerate(pairs):
         vp, angle = row[0], row[1]
         C_k = _degraded_composite_stiffness(
-            float(vp), void_shape_radii, materials[int(row[2]) if len(row) > 2 else 0],
+            float(vp), void_shape_radii, materials[int(row[2]) if n_plain > 2 else 0],
             porosity_degradation=porosity_degradation)
+        if ply_retention is not None:
+            C_k = discounted_stiffness(C_k, row[n_plain:])
         ply_rad = np.radians(angle)
         if abs(ply_rad) > 1e-15:
             C_k = rotate_stiffness_3d(C_k, ply_rad, axis='z')

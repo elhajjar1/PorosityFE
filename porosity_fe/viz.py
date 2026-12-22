@@ -36,6 +36,22 @@ _ENVELOPE_AXIS = '#9c9c9c'
 _ENVELOPE_GRID = '#e8e8e8'
 _ENVELOPE_NOTE = '#666666'
 
+_CRITERION_NAMES = {'tsai_wu': 'Tsai-Wu', 'hashin': 'Hashin',
+                    'max_stress': 'maximum stress', 'larc04': 'LaRC04'}
+
+
+def _progressive_note(result) -> str:
+    """What a progressive-failure figure rests on: criterion, strength rule
+    and the stiffness a failed ply keeps."""
+    note = _CRITERION_NAMES[result.failure_criterion]
+    if result.strength_degradation != 'stiffness':
+        note += f", {result.strength_degradation} strength rule"
+    keep = result.discount
+    kept = f"{keep.matrix:g}" if keep.matrix == keep.fiber else \
+        f"{keep.matrix:g} (matrix), {keep.fiber:g} (fibre)"
+    return f"{note}; a failed ply keeps {kept} of its stiffness"
+
+
 def _contour_levels(values) -> int | np.ndarray:
     """Contour levels of a field: 20 over its range, or, for a field that is
     constant to round-off, three levels around its value (a 20-level scale
@@ -364,6 +380,96 @@ class FEVisualizer:
         return _finish(fig, save_path)
 
     @staticmethod
+    def plot_progressive_failure(result, save_path: str | os.PathLike | None = None):
+        """A :class:`~porosity_fe.ProgressiveFailure`: average stress against
+        strain up to collapse, with the first and the ultimate failure
+        marked, over the pristine laminate's path when the result has it."""
+        fig, ax = plt.subplots(1, 1, figsize=(6.4, 4.6))
+        pristine = result.pristine
+        porous = pristine is not None and not np.array_equal(pristine.stress, result.stress)
+        if porous:
+            ax.plot(*pristine.curve(), color=_ENVELOPE_REFERENCE, linewidth=1.5,
+                    linestyle=(0, (5, 3)), label="Pristine laminate", zorder=2)
+        ax.plot(*result.curve(), color=_ENVELOPE_SERIES, linewidth=2.0,
+                label="With porosity" if porous else "Laminate", zorder=3)
+        first, last = 0, result.ultimate_step
+        for step, name in ((first, "First failure"), (last, "Ultimate load")):
+            if step == last and first == last:
+                name = "First failure is the ultimate load"
+            elif step == first and first == last:
+                continue
+            ax.plot(result.strain[step], result.stress[step], marker='o', markersize=8,
+                    color=_ENVELOPE_SERIES if step == last else 'white',
+                    markeredgecolor='white' if step == last else _ENVELOPE_SERIES,
+                    markeredgewidth=1.5, linestyle='none', zorder=4, label=name)
+        ax.set_xlabel("Laminate strain")
+        ax.set_ylabel("Average stress (MPa)")
+        ax.set_xlim(left=0.0)
+        ax.set_ylim(bottom=0.0)
+        ax.grid(True, color=_ENVELOPE_GRID, linewidth=0.6)
+        ax.set_axisbelow(True)
+        for side in ('top', 'right'):
+            ax.spines[side].set_visible(False)
+        ax.legend(loc='upper left', bbox_to_anchor=(0.0, -0.16), frameon=False,
+                  handlelength=2.6, borderaxespad=0.0, ncol=2, columnspacing=2.0)
+        load = f"coupon in {result.loading}"
+        if result.direction is not None:
+            axis = [k for k, v in enumerate(result.direction) if v != 0.0]
+            if axis == [2]:
+                load = "in-plane shear"
+            elif len(axis) == 1:
+                load = ("tension" if result.direction[axis[0]] > 0.0 else "compression") \
+                    + f" along {'xy'[axis[0]]}"
+            else:
+                load = "$N$ along (" + ", ".join(f"{v:.2g}" for v in result.direction) + ")"
+        ax.set_title(f"Progressive failure, {load}", loc='left', pad=20)
+        ax.text(0.0, 1.015, _progressive_note(result), transform=ax.transAxes, ha='left',
+                va='bottom', fontsize=9, color=_ENVELOPE_NOTE)
+        plt.tight_layout()
+        return _finish(fig, save_path)
+
+    @staticmethod
+    def plot_ultimate_envelope(envelope, save_path: str | os.PathLike | None = None, *,
+                               stress: bool = False):
+        """A :class:`~porosity_fe.UltimateEnvelope`: the ultimate loads of the
+        model over the pristine laminate's, around its first-ply-failure
+        envelope. The axes are as in :meth:`plot_failure_envelope`."""
+        scale = 1.0 / envelope.thickness if stress else 1.0
+        unit, letter = ("MPa", '\u03c3') if stress else ("N/mm", 'N')
+        fig, ax = plt.subplots(1, 1, figsize=(6.4, 5.6))
+        ax.axhline(0.0, color=_ENVELOPE_AXIS, linewidth=0.8, zorder=1)
+        ax.axvline(0.0, color=_ENVELOPE_AXIS, linewidth=0.8, zorder=1)
+
+        def outline(points: np.ndarray, **style) -> None:
+            closed = np.vstack([points, points[:1]]) * scale
+            ax.plot(closed[:, 0], closed[:, 1], **style)
+
+        porous = not np.array_equal(envelope.load_factors, envelope.pristine_load_factors)
+        if porous:
+            outline(envelope.pristine_points, color=_ENVELOPE_REFERENCE, linewidth=1.5,
+                    linestyle=(0, (5, 3)), label="Ultimate, pristine", zorder=2)
+        outline(envelope.points, color=_ENVELOPE_SERIES, linewidth=2.0, zorder=4,
+                label="Ultimate, with porosity" if porous else "Ultimate")
+        outline(envelope.first_ply_points, color=_ENVELOPE_SERIES, linewidth=1.2, alpha=0.6, zorder=3,
+                label="First ply, with porosity" if porous else "First ply")
+        symbol = {'Nx': 'x', 'Ny': 'y', 'Nxy': 'xy'}
+        a, b = (symbol[name] for name in envelope.plane)
+        ax.set_xlabel(f"${letter}_{{{a}}}$ ({unit})")
+        ax.set_ylabel(f"${letter}_{{{b}}}$ ({unit})")
+        ax.grid(True, color=_ENVELOPE_GRID, linewidth=0.6)
+        ax.set_axisbelow(True)
+        for side in ('top', 'right'):
+            ax.spines[side].set_visible(False)
+        ax.margins(0.08)
+        ax.legend(loc='upper left', bbox_to_anchor=(0.0, -0.16), frameon=False,
+                  handlelength=2.6, borderaxespad=0.0, ncol=2, columnspacing=2.0)
+        ax.set_title("Ultimate-load envelope", loc='left', pad=20)
+        ax.text(0.0, 1.015, _progressive_note(envelope), transform=ax.transAxes,
+                ha='left', va='bottom', fontsize=9, color=_ENVELOPE_NOTE)
+        plt.tight_layout()
+        return _finish(fig, save_path)
+
+    @staticmethod
     def plot_failure_envelope(envelope, save_path: str | os.PathLike | None = None, *,
                               stress: bool = False):
         """A :class:`~porosity_fe.FailureEnvelope`: the first-ply-failure
@@ -417,8 +523,7 @@ class FEVisualizer:
         ax.legend(loc='upper left', bbox_to_anchor=(0.0, -0.16), frameon=False,
                   handlelength=2.6, borderaxespad=0.0, ncol=2, columnspacing=2.0)
         ax.set_title("First-ply-failure envelope", loc='left', pad=20)
-        criterion = {'tsai_wu': 'Tsai-Wu', 'hashin': 'Hashin',
-                     'max_stress': 'maximum stress', 'larc04': 'LaRC04'}[envelope.criterion]
+        criterion = _CRITERION_NAMES[envelope.criterion]
         note = f"{criterion}, {envelope.region} elements"
         if envelope.strength_degradation != 'stiffness':
             note += f", {envelope.strength_degradation} strength rule"

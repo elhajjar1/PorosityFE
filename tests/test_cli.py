@@ -1600,6 +1600,65 @@ class TestFECriterionOption:
             assert message in capsys.readouterr().err
 
 
+class TestProgressiveOption:
+    """``--progressive``: the ultimate load of a laminate, or its envelope."""
+
+    def _run(self, small_material, out_dir, *extra):
+        return porosity_fe_analysis.main([
+            '--material', small_material, '--vp', '0.03', '--output-dir', str(out_dir),
+            '--strength-degradation', 'empirical', '--layup', '[0/90]_s', *extra])
+
+    def test_a_load_path(self, small_material, tmp_path, capsys):
+        import jsonschema
+        assert self._run(small_material, tmp_path, '--progressive', 'tension', '--plots') == 0
+        out = capsys.readouterr().out
+        assert 'tension, uniform_spherical: first ply fails at' in out
+        assert 'of the void-free laminate (max_stress, strength rule empirical)' in out
+        stem = tmp_path / 'porosity_progressive_tension_uniform_spherical_3pct'
+        doc = _strict_json(stem.with_suffix('.json'))
+        jsonschema.validate(instance=doc, schema=_results_schema())
+        assert doc['format'] == 'porosity-fe.progressive-failure'
+        path = doc['progressive_failure']
+        assert path['ultimate_stress'] > 1.5 * path['first_ply_stress']
+        assert path['discount'] == {'fiber': 0.001, 'matrix': 0.001}
+        assert stem.with_suffix('.png').stat().st_size > 0
+
+    def test_an_envelope(self, small_material, tmp_path, capsys):
+        import jsonschema
+        assert self._run(small_material, tmp_path, '--progressive', 'Nx-Ny', '--plots',
+                         '--progressive-criterion', 'hashin',
+                         '--progressive-matrix', '0.2') == 0
+        assert 'times the first-ply-failure load; lowest retention' in capsys.readouterr().out
+        stem = tmp_path / 'porosity_progressive_Nx_Ny_uniform_spherical_3pct'
+        doc = _strict_json(stem.with_suffix('.json'))
+        jsonschema.validate(instance=doc, schema=_results_schema())
+        block = doc['ultimate_envelope']
+        assert block['failure_criterion'] == 'hashin' and block['discount']['matrix'] == 0.2
+        assert stem.with_suffix('.png').stat().st_size > 0
+
+    def test_a_hybrid_stack(self, tmp_path, capsys):
+        assert porosity_fe_analysis.main([
+            '--vp', '0.02', '--output-dir', str(tmp_path), '--progressive', 'compression',
+            '--plies', 'glass_epoxy@0.2,T700_epoxy*2@0.15,glass_epoxy@0.2',
+            '--layup', '[0/90]_s', '--porosity-degradation', 'directional']) == 0
+        assert 'compression, uniform_spherical: first ply fails at' in capsys.readouterr().out
+
+    @pytest.mark.parametrize('argv, message', [
+        (['--progressive-matrix', '0.2'], '--progressive-matrix needs --progressive'),
+        (['--progressive-criterion', 'hashin', '--progressive-matrix', '0.2'],
+         'need --progressive'),
+        (['--progressive', 'tension', '--progressive-matrix', '0.5'], 'must be in [1e-9, 0.5)'),
+        (['--progressive', 'bending'], "invalid choice: 'bending'"),
+        (['--progressive', 'tension', '--progressive-criterion', 'tsai_wu'],
+         "invalid choice: 'tsai_wu'")])
+    def test_usage_errors(self, small_material, tmp_path, capsys, argv, message):
+        with pytest.raises(SystemExit) as exc:
+            porosity_fe_analysis.main(['--material', small_material, '--vp', '0.03',
+                                       '--output-dir', str(tmp_path), *argv])
+        assert exc.value.code == 2
+        assert message in capsys.readouterr().err
+
+
 class TestEnvelopeOption:
     """``--envelope``: the first-ply-failure envelope under combined
     in-plane loading."""

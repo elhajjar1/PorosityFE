@@ -21,7 +21,8 @@
         "porosity-fe.allowable-porosity",
         "porosity-fe.durability",
         "porosity-fe.fe-uq",
-        "porosity-fe.failure-envelope"
+        "porosity-fe.failure-envelope",
+        "porosity-fe.progressive-failure"
       ]
     },
     "provenance": {
@@ -480,6 +481,58 @@
         "plate_mm": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
       },
       "required": ["stiffness", "pristine_stiffness", "engineering_constants", "thickness_mm"]
+    },
+    "progressive_failure": {
+      "type": "object",
+      "description": "Progressive-failure export (format porosity-fe.progressive-failure, schema_version 1.3): ProgressiveFailure.summary() of FESolver.progressive_failure, the ply-discount load path of the FE model to its ultimate load. loading (a coupon load case, or in_plane with direction, the unit vector (N_x, N_y, N_xy)); steps, one entry per solve just before its failures: strain, stress (laminate average along the load, MPa), modulus (secant, MPa), mode and ply_angle of the first element to fail, n_failed elements per failure; first_ply_stress and ultimate_stress (MPa); reserve, their ratio; retention, ultimate over the pristine laminate's; discount, the fraction of its stiffness a failed ply keeps (not fitted to data); stop (collapsed, no_more_failures, or max_steps: the ultimate load is then a lower bound); pristine, the same record of the laminate without porosity, or null.",
+      "properties": {
+        "loading": {"type": "string", "enum": ["tension", "compression", "shear", "in_plane"]},
+        "direction": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+        "failure_criterion": {"type": "string", "enum": ["hashin", "max_stress", "larc04"]},
+        "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
+        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional"]},
+        "discount": {"type": "object", "properties": {"fiber": {"type": "number"}, "matrix": {"type": "number"}}, "required": ["fiber", "matrix"]},
+        "collapse": {"type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1},
+        "load_tolerance": {"type": "number", "exclusiveMinimum": 0},
+        "thickness": {"type": "number", "exclusiveMinimum": 0},
+        "n_steps": {"type": "integer", "minimum": 1},
+        "stop": {"type": "string", "enum": ["collapsed", "no_more_failures", "max_steps"]},
+        "first_ply_stress": {"type": "number"},
+        "ultimate_stress": {"type": "number"},
+        "ultimate_strain": {"type": "number"},
+        "ultimate_mode": {"type": "string"},
+        "reserve": {"type": "number", "minimum": 1},
+        "steps": {"type": "object", "properties": {"strain": {"type": "array", "items": {"type": "number"}}, "stress": {"type": "array", "items": {"type": "number"}}, "modulus": {"type": "array", "items": {"type": "number"}}, "mode": {"type": "array", "items": {"type": "string"}}, "ply_angle": {"type": "array", "items": {"type": "number"}}, "n_failed": {"type": "object"}}, "required": ["strain", "stress", "modulus", "mode"]},
+        "retention": {"type": ["number", "null"]},
+        "pristine": {"type": ["object", "null"]}
+      },
+      "required": ["loading", "failure_criterion", "strength_degradation", "discount", "stop", "first_ply_stress", "ultimate_stress", "steps"]
+    },
+    "ultimate_envelope": {
+      "type": "object",
+      "description": "Ultimate-load envelope (format porosity-fe.progressive-failure): UltimateEnvelope.summary() of FESolver.ultimate_envelope. load_factors and pristine_load_factors, the ultimate load along each direction of angles_deg in the plane (N/mm); retention, their ratio; reserve, ultimate over first-ply-failure load; mode and stop of each path; first_ply_load_factors, the load of the first failure anywhere in the model; axes, the four uniaxial points.",
+      "properties": {
+        "plane": {"type": "array", "items": {"type": "string", "enum": ["Nx", "Ny", "Nxy"]}, "minItems": 2, "maxItems": 2},
+        "angles_deg": {"type": "array", "items": {"type": "number"}},
+        "load_factors": {"type": "array", "items": {"type": "number"}},
+        "pristine_load_factors": {"type": "array", "items": {"type": "number"}},
+        "retention": {"type": "array", "items": {"type": "number"}},
+        "reserve": {"type": "array", "items": {"type": "number"}},
+        "mode": {"type": "array", "items": {"type": "string"}},
+        "stop": {"type": "array", "items": {"type": "string"}},
+        "min_retention": {"type": "object"},
+        "discount": {"type": "object", "properties": {"fiber": {"type": "number"}, "matrix": {"type": "number"}}, "required": ["fiber", "matrix"]},
+        "collapse": {"type": "number"},
+        "load_tolerance": {"type": "number"},
+        "first_ply_load_factors": {"type": "array", "items": {"type": "number"}},
+        "pristine_first_ply_load_factors": {"type": "array", "items": {"type": "number"}},
+        "failure_criterion": {"type": "string", "enum": ["hashin", "max_stress", "larc04"]},
+        "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
+        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional"]},
+        "thickness": {"type": "number", "exclusiveMinimum": 0},
+        "axes": {"type": "object"}
+      },
+      "required": ["plane", "angles_deg", "load_factors", "pristine_load_factors", "first_ply_load_factors", "retention", "reserve", "discount", "failure_criterion", "strength_degradation"]
     },
     "durability": {
       "type": "object",

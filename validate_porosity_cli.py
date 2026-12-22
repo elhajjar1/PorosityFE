@@ -168,6 +168,13 @@ def _build_arg_parser() -> argparse.ArgumentParser:
              'strength and stiffness.',
     )
     parser.add_argument(
+        '--fe-ultimate', action='store_true',
+        help='With --fe: compare the tension, compression and shear strengths '
+             'with the ultimate load of the laminate (progressive failure '
+             'after the first ply, maximum stress unless --fe-criterion '
+             'says otherwise) instead of its first-ply-failure load.',
+    )
+    parser.add_argument(
         '--no-parity-plots', action='store_true',
         help='Skip the parity figures (predicted against measured, a panel '
              'per property with the 1:1 line): validation_parity_'
@@ -188,6 +195,8 @@ def main(argv=None) -> int:
         parser.error("--fe-strength sets the strength rule of the FE run: give --fe.")
     if args.fe_criterion is not None and not args.fe:
         parser.error("--fe-criterion sets the failure criterion of the FE run: give --fe.")
+    if args.fe_ultimate and not args.fe:
+        parser.error("--fe-ultimate sets the strengths of the FE run: give --fe.")
     # Resolved here, not as the argparse default, so the help text (and the
     # docs built from it) does not embed whatever directory built them.
     if args.output_dir is None:
@@ -240,7 +249,8 @@ def main(argv=None) -> int:
             **({} if args.fe_strength is None
                else {'strength_degradation': args.fe_strength}),
             **({} if args.fe_criterion is None
-               else {'failure_criterion': args.fe_criterion}))
+               else {'failure_criterion': args.fe_criterion}),
+            **({'ultimate': True} if args.fe_ultimate else {}))
 
     if not args.quiet:
         print(f"Loaded {len(results)} datasets. Generating report...")
@@ -331,7 +341,9 @@ def main(argv=None) -> int:
         fe = summarize_fe_mae(fe_results, results)
         if fe['overall']['n_entries']:
             print()
-            print("FE path (stiffness and first-ply failure; not in the "
+            print("FE path (stiffness and "
+                  + ("ultimate load" if args.fe_ultimate else "first-ply failure")
+                  + "; not in the "
                   "overall MAE" + (
                       "; ply strengths by the opt-in empirical rule"
                       if args.fe_strength == 'empirical' else "")
