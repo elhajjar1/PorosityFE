@@ -259,6 +259,44 @@ class TestLoadFactors:
             state = pre[k] + lam[k] * s[k]
             assert min(abs(state[0] + float(ply.Yc[k])), abs(state[1])) < 1e-5 * abs(s[k]).max()
 
+    def test_the_index_only_grows_along_a_ray_from_the_origin(self):
+        """What the search and ``minimum_only`` rest on. The report's own
+        index would fall where the rotation turns the transverse stress
+        compressive and its ``tau_23`` term goes."""
+        s = _random_states(200, seed=11)
+        s[::2, 0] = -np.abs(s[::2, 0])
+        s[::3, 1] = np.abs(s[::3, 1])
+        lam = _load_factor(s)
+        f = np.linspace(0.0, 1.0, 121)[:, None, None]
+        states = (f * lam[:, None] * s).reshape(-1, 6)
+        index = larc.larc04_modes(states, _ply(n=len(states)))['max_fi'].reshape(121, -1)
+        assert np.diff(index, axis=0).min() > -1e-9
+        assert index[:-1].max() < 1.0
+
+    def test_no_drop_where_the_rotated_stress_turns_compressive(self):
+        """A state in which the report's index falls from 1.005 to 0.88 at
+        that switch: the search used to step over the failure before it."""
+        pre = np.array([[-2.993, 8.86, -8.564, 1.036, 4.325, -7.127]])
+        s = np.array([[-943.368, 0.0, -17.027, -61.014, 0.0, -52.35]])
+        ply = _ply(Vp=0.02)
+        lam = _load_factor(s, ply, prestress=pre)[0]
+        assert lam == pytest.approx(0.70747, abs=1e-5)
+        path = pre + np.linspace(0.6, 0.76, 400)[:, None] * s
+        index = larc.larc04_modes(path, _ply(Vp=0.02, n=400))['max_fi']
+        assert np.diff(index).min() > 0.0 and np.abs(np.diff(index)).max() < 0.01
+
+    def test_a_mode_the_smallest_load_switches_on(self):
+        """No ``sigma_22`` in the pre-stress and a load that compresses it:
+        the fracture-plane mode comes on above 1 at once, although it is
+        below 1 again further along."""
+        pre = np.array([[122.308, 0.0, -188.89, 0.0, 21.491, -82.228]])
+        s = np.array([[-269.74, -834.508, 0.0, -568.262, -194.802, -150.083]])
+        ply = _ply(Vp=0.02, n=1)
+        assert larc.larc04_modes(pre, ply)['max_fi'][0] < 1.0
+        assert larc.larc04_modes(pre + 1e-9 * s, ply)['max_fi'][0] > 1.1
+        assert larc.larc04_modes(pre + 0.05 * s, ply)['max_fi'][0] < 1.0
+        assert _load_factor(s, ply, prestress=pre)[0] == 0.0
+
     def test_prestress_beyond_failure_leaves_no_margin(self):
         assert _load_factor([[10.0, 0, 0, 0, 0, 0]],
                             prestress=[[-1600.0, 0, 0, 0, 0, 0]])[0] == 0.0

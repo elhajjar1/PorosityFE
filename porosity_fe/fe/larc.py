@@ -38,7 +38,9 @@ Choices where the report leaves one or a 3-D solver needs one:
   without friction, and the matrix-tension one is evaluated beside it in the
   plane of the ply, so neither jumps when that stress changes sign. As in
   the report it counts as fibre failure beyond ``sigma_11 < -X_c / 2`` and
-  as matrix failure before.
+  as matrix failure before. Rotation can turn the stress compressive while
+  ``sigma_22`` pulls. The report then drops ``tau_23``, and its index would
+  fall as the load grows; here the shears stay, with friction.
 - **Matrix failure under biaxial compression.** Beyond ``sigma_11 <
   -Y_c`` the report replaces the matrix criterion by the one in the
   misaligned frame. The higher of the two is used, so the index never drops
@@ -331,8 +333,10 @@ def _compression_modes(s: np.ndarray, ply: Larc04Ply
         # Transverse tension in the misaligned frame cracks the matrix; the
         # report counts that as kinking beyond half the compressive strength.
         s2m, _, t12m, t23m, _ = _misaligned(np.zeros_like(s1), s1, s2, s3, t23, t13, t12, p)
+        closed = np.where(s2 >= 0.0, (p.k23 * t23m ** 2 + t12m ** 2)
+                          / (p.SL - p.eta_L * np.minimum(s2m, 0.0)) ** 2, 0.0)
         cracked = np.where(s2m >= 0.0,
-                           _tension_index(np.maximum(s2m, 0.0), t23m, t12m, p), 0.0)
+                           _tension_index(np.maximum(s2m, 0.0), t23m, t12m, p), closed)
         kinks = s1 < -0.5 * p.Xc
         fiber_c[compressed] = np.maximum(value, np.where(kinks, cracked, 0.0))
         matrix_t[compressed] = np.where(kinks, 0.0, cracked)
@@ -385,6 +389,9 @@ def larc04_modes(stress: np.ndarray, ply: Larc04Ply) -> dict[str, np.ndarray]:
 #: First step, growth and end of the bracket march, in multiples of the
 #: load that brings one stress component to its strength.
 _MARCH_START, _MARCH_GROWTH, _MARCH_END = 0.2, 1.5, 1e4
+#: Under a pre-stress, a march step with an end above this (square root of
+#: the index less 1) is also checked at these fractions of its length.
+_NEAR_FAILURE, _INSIDE = -0.4, np.arange(1, 16) / 16.0
 _MAX_ITERATIONS = 120
 #: Points solved at a time when only the smallest load factor is wanted.
 _RANKED = 16
@@ -397,17 +404,26 @@ def _first_crossing(prestress: np.ndarray, stress: np.ndarray, ply: Larc04Ply,
     :func:`_compression_modes` reaches 1 on ``prestress + lam stress``;
     ``limit`` where none does.
 
-    The index grows along a ray from a state inside the envelope, so the
-    bracket is marched outwards and closed by a guarded secant. Under a
-    pre-stress ``sigma_11`` or ``sigma_22`` can change sign on the way and
-    switch modes on or off: the march stops on both sides of those points.
+    The index grows along a ray from the origin, so the bracket is marched
+    outwards and closed by a guarded secant. Under a pre-stress it need not:
+    ``sigma_11`` or ``sigma_22`` can change sign on the way and switch modes
+    on or off, so the march stops on both sides of those points (just after
+    the start where the pre-stress has none), and the index can pass over a
+    hump, so a step that ends near failure is also checked inside.
     """
     n = stress.shape[0]
+    allowable = (ply.Xc, ply.Yc, ply.Yc, ply.ST, ply.SL, ply.SL)
+    with np.errstate(divide='ignore'):
+        unit = 1.0 / np.maximum.reduce(
+            [np.abs(stress[:, k]) / allowable[k] for k in range(6)])
+    preloaded = prestress.any(axis=1)
     with np.errstate(divide='ignore', invalid='ignore'):
         flips = -prestress[:, :2] / stress[:, :2]
     flips = np.where(np.isfinite(flips) & (flips > 0.0), flips, np.inf)
-    stops = np.column_stack([flips * (1.0 - 1e-10), flips * (1.0 + 1e-10),
-                             limit * (1.0 - 1e-10)])
+    at_start = preloaded[:, None] & (prestress[:, :2] == 0.0) & (stress[:, :2] < 0.0)
+    stops = np.column_stack([
+        flips * (1.0 - 1e-10), flips * (1.0 + 1e-10),
+        np.where(at_start.any(axis=1), 1e-10 * unit, np.inf), limit * (1.0 - 1e-10)])
 
     def next_stop(at: np.ndarray, which: np.ndarray, proposed: np.ndarray) -> np.ndarray:
         ahead = np.where(stops[which] > at[:, None], stops[which], np.inf).min(axis=1)
@@ -419,14 +435,10 @@ def _first_crossing(prestress: np.ndarray, stress: np.ndarray, ply: Larc04Ply,
         return np.sqrt(np.maximum.reduce(_compression_modes(state, p))) - 1.0
 
     everything = np.arange(n)
-    allowable = (ply.Xc, ply.Yc, ply.Yc, ply.ST, ply.SL, ply.SL)
-    with np.errstate(divide='ignore'):
-        unit = 1.0 / np.maximum.reduce(
-            [np.abs(stress[:, k]) / allowable[k] for k in range(6)])
     out = np.array(limit, dtype=float)
     lo = np.zeros(n)
     hi = next_stop(lo, everything, _MARCH_START * unit)
-    last = stops[:, 4]
+    last = stops[:, -1]
     f_lo = excess(lo, everything)
     out[f_lo >= 0.0] = 0.0
     f_hi = np.full(n, np.nan)
@@ -434,6 +446,20 @@ def _first_crossing(prestress: np.ndarray, stress: np.ndarray, ply: Larc04Ply,
     marching = np.flatnonzero((f_lo < 0.0) & np.isfinite(unit))
     while marching.size:
         value = excess(hi[marching], marching)
+        inside = np.flatnonzero(preloaded[marching] & (
+            np.maximum(value, f_lo[marching]) > _NEAR_FAILURE))
+        if inside.size:
+            rows = marching[inside]
+            a, b = lo[rows], hi[rows]
+            points = a + (b - a) * _INSIDE[:, None]
+            f = excess(points.reshape(-1), np.tile(rows, len(_INSIDE))).reshape(points.shape)
+            over = f >= 0.0
+            hump = over.any(axis=0)
+            k, col = np.argmax(over, axis=0)[hump], np.flatnonzero(hump)
+            hi[rows[hump]], value[inside[hump]] = points[k, col], f[k, col]
+            later = k > 0
+            lo[rows[hump][later]] = points[k[later] - 1, col[later]]
+            f_lo[rows[hump][later]] = f[k[later] - 1, col[later]]
         crossed = value >= 0.0
         f_hi[marching[crossed]] = value[crossed]
         bracketed[marching[crossed]] = True
@@ -444,6 +470,10 @@ def _first_crossing(prestress: np.ndarray, stress: np.ndarray, ply: Larc04Ply,
         hi[rest] = next_stop(hi[rest], rest, _MARCH_GROWTH * hi[rest])
         marching = rest
 
+    # Failed just after the start: any load at all switches the mode on.
+    at_once = bracketed & at_start.any(axis=1) & (hi <= stops[:, 4])
+    out[at_once] = 0.0
+    bracketed &= ~at_once
     active = np.flatnonzero(bracketed)
     for step in range(_MAX_ITERATIONS):
         if not active.size:

@@ -382,9 +382,10 @@ first failure in all four, the mean absolute error is:
 
 So the compressive loss in these data is what the loss in shear implies.
 That is a prediction across failure modes, unlike the other comparisons on
-this page; it still rests on four datasets, one of which
-(`cinquin_2007_qi`, 20.7 %) every model over-predicts the loss of, and on a
-shear coefficient calibrated at the laminate level.
+this page. It still rests on four datasets and on a shear coefficient
+calibrated at the laminate level, and most of the error is one dataset
+(`cinquin_2007_qi`, 20.7 %), whose three high-void points lose less strength
+than every calibrated model predicts.
 
 **The other modes**, reported under the same names as Hashin's:
 
@@ -412,6 +413,9 @@ figure, to 1.5 %. Every preset fails at its own uniaxial strengths.
   stresses, which is undefined when there are none. Every direction is tried
   instead and the worst one governs, so transverse compression does not
   strengthen a ply that can kink the other way.
+- The report drops $\tau_{23}$ once the rotation turns the transverse stress
+  in the fibre frame from tension to compression, so its index would fall
+  while the load grows. The shear stays in here.
 - Shear is linear. Real plies soften in shear, which the report shows
   matters most under combined compression and shear.
 - The strengths are the ply's as given. The report's in-situ strengths of
