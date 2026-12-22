@@ -559,7 +559,7 @@ def _run_fe_solve(mesh, material, porosity_field, angles, loading_mode: str,
     ``loading='thermal'`` at ``delta_T`` instead of ``loading_mode``.
     ``failure_criterion`` and ``porosity_degradation`` are the
     ``FESolver``'s. ``fracture`` (``toughness_knockdown=``, for a
-    delaminated mesh; ``strength_degradation=``, the opt-in strength rule)
+    delaminated mesh; ``strength_degradation=``, a strength rule other than the default)
     goes to the solve.
     The fracture modes ``'dcb'``, ``'enf'`` and ``'mmb'`` are loaded by
     :data:`_FE_FRACTURE_LOAD_N`.

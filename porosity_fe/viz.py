@@ -17,6 +17,7 @@ from ._style import (
     LABEL_Y_MM,
     LABEL_Z_MM,
 )
+from ._types import _DEFAULT_STRENGTH_DEGRADATION
 from .mesh import CompositeMesh
 from .porosity_field import PorosityField
 from .void_geometry import VoidGeometry
@@ -44,7 +45,7 @@ def _progressive_note(result) -> str:
     """What a progressive-failure figure rests on: criterion, strength rule
     and the stiffness a failed ply keeps."""
     note = _CRITERION_NAMES[result.failure_criterion]
-    if result.strength_degradation != 'stiffness':
+    if result.strength_degradation != _DEFAULT_STRENGTH_DEGRADATION:
         note += f", {result.strength_degradation} strength rule"
     keep = result.discount
     kept = f"{keep.matrix:g}" if keep.matrix == keep.fiber else \
@@ -525,7 +526,7 @@ class FEVisualizer:
         ax.set_title("First-ply-failure envelope", loc='left', pad=20)
         criterion = _CRITERION_NAMES[envelope.criterion]
         note = f"{criterion}, {envelope.region} elements"
-        if envelope.strength_degradation != 'stiffness':
+        if envelope.strength_degradation != _DEFAULT_STRENGTH_DEGRADATION:
             note += f", {envelope.strength_degradation} strength rule"
         if envelope.fixed != 0.0:
             fixed = symbol[envelope.fixed_resultant]

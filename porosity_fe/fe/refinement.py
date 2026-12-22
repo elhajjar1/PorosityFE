@@ -910,9 +910,9 @@ def refinement_study(
         Porosity degradation mapping of every level, as
         :class:`~porosity_fe.FESolver`; default ``'isotropic'``. Recorded
         on the study and in :meth:`RefinementStudy.to_dict`.
-    strength_degradation : {'stiffness', 'empirical'}
+    strength_degradation : {'empirical', 'stiffness'}
         Keyword-only. Rule of the degraded ply strengths of every level, as
-        :class:`~porosity_fe.FESolver`; default ``'stiffness'``. Recorded
+        :class:`~porosity_fe.FESolver`; default ``'empirical'``. Recorded
         like ``porosity_degradation``; only the failure quantities depend
         on it.
     failure_criterion : {'tsai_wu', 'hashin', 'max_stress', 'larc04'}

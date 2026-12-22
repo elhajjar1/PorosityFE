@@ -112,8 +112,8 @@ class FEUncertainty:
         ``width_mm``, ``length_mm``), ``None`` for the plain coupon.
     strength_degradation : str
         The rule of the ply strengths behind every failure index and load
-        factor (:data:`~porosity_fe.StrengthDegradation`): ``'stiffness'``
-        unless the study was run with ``strength_degradation='empirical'``.
+        factor (:data:`~porosity_fe.StrengthDegradation`): ``'empirical'``
+        unless the study was run with ``strength_degradation='stiffness'``.
     failure_criterion : str
         The failure criterion behind them (``'tsai_wu'`` unless the study
         was run with another ``failure_criterion=``).

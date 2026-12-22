@@ -128,15 +128,15 @@ class FieldResults:
         opt-in ``'directional'``. The stiffness, the failure indices and
         the load factors of the solve follow it, and so does
         :meth:`delamination_onset` unless given another mapping.
-    strength_degradation : {'stiffness', 'empirical'}
+    strength_degradation : {'empirical', 'stiffness'}
         Rule of the degraded ply strengths of the solve
         (``FESolver(..., strength_degradation=...)`` or the keyword of
         :meth:`FESolver.solve <porosity_fe.fe.solver.FESolver.solve>`; see
-        :data:`porosity_fe.StrengthDegradation`): ``'stiffness'`` (default,
+        :data:`porosity_fe.StrengthDegradation`): ``'empirical'`` (default,
         also for callers that construct ``FieldResults`` directly), the
-        square root of the stiffness retention, or the opt-in
-        ``'empirical'``, the calibrated Judd-Wright law of each strength's
-        mode at the element's void content. The failure indices and the
+        calibrated Judd-Wright law of each strength's mode at the element's
+        void content, or ``'stiffness'``, the square root of the stiffness
+        retention. The failure indices and the
         first-ply-failure load factors follow it, and so does
         :meth:`delamination_onset` unless given another rule; the
         stiffness, the stresses and the fracture quantities do not depend

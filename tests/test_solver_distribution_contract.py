@@ -55,14 +55,14 @@ def _per_node_porosity(distribution):
     return np.asarray(mesh.porosity)
 
 
-def _fe_max_failure_index(distribution, nz=24):
+def _fe_max_failure_index(distribution, nz=24, **rule):
     pf = PorosityField(MATERIAL, VP, distribution=distribution)
     # nz=24 gives each of the 24 plies its own element layer (an nz that merges
     # plies analyzes a different laminate) and resolves the through-thickness
     # clustering; the thin elements raise a benign mesh-distortion heads-up
     # that is irrelevant to this contract.
     mesh = CompositeMesh(pf, MATERIAL, nx=3, ny=2, nz=nz)
-    solver = FESolver(mesh, MATERIAL, pf)
+    solver = FESolver(mesh, MATERIAL, pf, **rule)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore')
         results = solver.solve(loading='compression', applied_strain=-0.001)
@@ -118,11 +118,17 @@ def test_fe_sees_interface_clustering_once_the_mesh_resolves_it():
     requested mean (plan item 0.4), is constant inside every interior ply,
     so the hot spot is gone; its earlier lead over uniform came from the
     18 % of excess porosity the nodes sampled on the peaks. Four layers per
-    ply resolve the peaks, and the hot spot comes back, small: the porosity
-    sits in thin layers that the in-plane compression index barely sees."""
-    resolved = {d: _fe_max_failure_index(d, nz=96) for d in ('uniform', 'interface')}
-    assert resolved['interface'] > resolved['uniform']
-    assert resolved['interface'] / resolved['uniform'] < 1.002
+    ply resolve the peaks, and the hot spot comes back: small in the
+    stresses, which the thin layers barely move (the stiffness heuristic
+    sees 0.2 % at most), and a few percent in the index of the calibrated
+    rule, which reads the strength at the local porosity."""
+    ratio = {}
+    for rule in ('stiffness', 'empirical'):
+        index = {d: _fe_max_failure_index(d, nz=96, strength_degradation=rule)
+                 for d in ('uniform', 'interface')}
+        ratio[rule] = index['interface'] / index['uniform']
+    assert 1.0 < ratio['stiffness'] < 1.002
+    assert 1.02 < ratio['empirical'] < 1.07
 
 
 def test_empirical_blind_but_fe_sensitive_on_the_same_contrast():

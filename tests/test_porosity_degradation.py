@@ -21,6 +21,11 @@ from porosity_fe.fe import failure
 T800 = MATERIALS['T800_epoxy']
 SPHERE = (1.0, 1.0, 1.0)
 PENNY = (3.0, 3.0, 0.3)
+
+#: These tests are about the uncalibrated ``sqrt(stiffness retention)`` rule,
+#: which is not the default: under the calibrated one the mapping changes the
+#: stiffness and no strength (``tests/test_strength_degradation.py``).
+HEURISTIC = {'strength_degradation': 'stiffness'}
 CYL = (3.0, 1.0, 1.0)
 
 _SCHEMA = Path(__file__).resolve().parent.parent / 'validation' / 'schemas' / \
@@ -37,13 +42,13 @@ class TestStrengthRatios:
         without the option are the isotropic rule, bit for bit, and the
         isotropic rule ignores ``criterion``."""
         for radii in (SPHERE, PENNY, CYL):
-            st = failure.degraded_strengths(T800, radii, 0.03)
+            st = failure.degraded_strengths(T800, radii, 0.03, **HEURISTIC)
             assert st == failure.degraded_strengths(T800, radii, 0.03,
-                                                    porosity_degradation='isotropic')
-            assert failure.degraded_interlaminar_strengths(T800, radii, 0.03) == (None, None)
+                                                    porosity_degradation='isotropic', **HEURISTIC)
+            assert failure.degraded_interlaminar_strengths(T800, radii, 0.03, **HEURISTIC) == (None, None)
             assert failure.degraded_interlaminar_strengths(
                 T800, radii, 0.03, porosity_degradation='isotropic',
-                criterion='hashin') == (None, None)
+                criterion='hashin', **HEURISTIC) == (None, None)
             r_m, _ = failure._strength_ratios(T800, radii, 0.03)
             assert failure._interlaminar_strength_ratios(T800, radii, 0.03) == (r_m, r_m, r_m)
 
@@ -57,8 +62,8 @@ class TestStrengthRatios:
             r_Zt, r_S13, r_S23 = failure._interlaminar_strength_ratios(
                 T800, SPHERE, Vp, porosity_degradation='directional')
             assert (r_Zt, r_S13, r_S23) == pytest.approx((r_m, r_m, r_m), rel=1e-12)
-            iso = failure.degraded_strengths(T800, SPHERE, Vp)
-            d = failure.degraded_strengths(T800, SPHERE, Vp, porosity_degradation='directional')
+            iso = failure.degraded_strengths(T800, SPHERE, Vp, **HEURISTIC)
+            d = failure.degraded_strengths(T800, SPHERE, Vp, porosity_degradation='directional', **HEURISTIC)
             assert d == pytest.approx(iso, rel=1e-12)
         r_m, _ = failure._strength_ratios(T800, SPHERE, 0.03)
         C_m = T800.get_isotropic_matrix_stiffness()
@@ -71,14 +76,14 @@ class TestStrengthRatios:
         """Issue #212 at Vp = 0.03: ``Z_t`` 0.935 -> 0.800 (the ``C_33`` rule,
         since ``rho_22 = rho_11`` for a penny in the ply plane), ``S_13 =
         S_23`` 0.935 -> 0.873; the in-plane and fibre strengths unchanged."""
-        iso = failure.degraded_strengths(T800, PENNY, 0.03)
-        d = failure.degraded_strengths(T800, PENNY, 0.03, porosity_degradation='directional')
+        iso = failure.degraded_strengths(T800, PENNY, 0.03, **HEURISTIC)
+        d = failure.degraded_strengths(T800, PENNY, 0.03, porosity_degradation='directional', **HEURISTIC)
         assert iso[:5] == d[:5]                                     # Xt, Xc, Yt, Yc, S12
         assert iso[2] / T800.sigma_2t == pytest.approx(0.935, abs=5e-4)
         assert iso[5] / T800.tau_ilss == pytest.approx(0.935, abs=5e-4)
         assert d[5] / T800.tau_ilss == pytest.approx(0.873, abs=5e-4)
         Zt, S13 = failure.degraded_interlaminar_strengths(
-            T800, PENNY, 0.03, porosity_degradation='directional', criterion='hashin')
+            T800, PENNY, 0.03, porosity_degradation='directional', criterion='hashin', **HEURISTIC)
         assert Zt / T800.sigma_2t == pytest.approx(0.800, abs=5e-4)
         assert S13 / T800.tau_ilss == pytest.approx(0.873, abs=5e-4)
         assert S13 == pytest.approx(d[5], rel=1e-12)
@@ -116,15 +121,15 @@ class TestStrengthRatios:
                            ('hashin', T800.tau_ilss), ('brewer_lagace', T800.tau_ilss),
                            ('ye', T800.tau_ilss)):
             Zt, S13 = failure.degraded_interlaminar_strengths(
-                T800, PENNY, 0.03, porosity_degradation='directional', criterion=crit)
+                T800, PENNY, 0.03, porosity_degradation='directional', criterion=crit, **HEURISTIC)
             assert Zt == pytest.approx(T800.sigma_2t * r_Zt, rel=1e-12)
             assert S13 == pytest.approx(base * r_S13, rel=1e-12)
         with pytest.raises(ValueError, match='needs the criterion'):
             failure.degraded_interlaminar_strengths(
-                T800, PENNY, 0.03, porosity_degradation='directional')
+                T800, PENNY, 0.03, porosity_degradation='directional', **HEURISTIC)
         with pytest.raises(ValueError, match='needs the criterion'):
             failure.degraded_interlaminar_strengths(
-                T800, PENNY, 0.03, porosity_degradation='directional', criterion='puck')
+                T800, PENNY, 0.03, porosity_degradation='directional', criterion='puck', **HEURISTIC)
 
     def test_set_strengths_take_their_own_ratios(self):
         """``sigma_3t`` and ``tau_13`` set: scaled by ``r_Zt`` and ``r_S13``
@@ -133,35 +138,35 @@ class TestStrengthRatios:
         r_m, _ = failure._strength_ratios(mat, PENNY, 0.03)
         r_Zt, r_S13, _ = failure._interlaminar_strength_ratios(
             mat, PENNY, 0.03, porosity_degradation='directional')
-        assert failure.degraded_interlaminar_strengths(mat, PENNY, 0.03) == \
+        assert failure.degraded_interlaminar_strengths(mat, PENNY, 0.03, **HEURISTIC) == \
             pytest.approx((60.0 * r_m, 95.0 * r_m), rel=1e-12)
         for crit in (None, 'tsai_wu', 'hashin'):
             assert failure.degraded_interlaminar_strengths(
-                mat, PENNY, 0.03, porosity_degradation='directional', criterion=crit) == \
+                mat, PENNY, 0.03, porosity_degradation='directional', criterion=crit, **HEURISTIC) == \
                 pytest.approx((60.0 * r_Zt, 95.0 * r_S13), rel=1e-12)
         assert r_Zt < r_m and r_S13 < r_m
         # At the 0.99 clamp the Mori-Tanaka tensor is nearly empty; the
         # strengths are floored rather than zero or negative.
         from porosity_fe.empirical import Calibration
         Zt, S13 = failure.degraded_interlaminar_strengths(
-            mat, PENNY, 0.99, porosity_degradation='directional', criterion='hashin')
+            mat, PENNY, 0.99, porosity_degradation='directional', criterion='hashin', **HEURISTIC)
         assert Zt >= Calibration.STRENGTH_FLOOR_MPA and S13 >= Calibration.STRENGTH_FLOOR_MPA
         assert all(s >= Calibration.STRENGTH_FLOOR_MPA for s in failure.degraded_strengths(
-            mat, PENNY, 0.99, porosity_degradation='directional'))
+            mat, PENNY, 0.99, porosity_degradation='directional', **HEURISTIC))
 
     def test_pristine_has_no_ratio(self):
         for mapping in ('isotropic', 'directional'):
             assert failure._interlaminar_strength_ratios(
                 T800, PENNY, 0.0, porosity_degradation=mapping) == (1.0, 1.0, 1.0)
-            st = failure.degraded_strengths(T800, PENNY, 0.0, porosity_degradation=mapping)
+            st = failure.degraded_strengths(T800, PENNY, 0.0, porosity_degradation=mapping, **HEURISTIC)
             assert st == (T800.sigma_1t, T800.sigma_1c, T800.sigma_2t, T800.sigma_2c,
                           T800.tau_12, T800.tau_ilss)
 
     def test_unknown_mapping_is_rejected(self):
         for call in (
-            lambda: failure.degraded_strengths(T800, PENNY, 0.03, porosity_degradation='x'),
+            lambda: failure.degraded_strengths(T800, PENNY, 0.03, porosity_degradation='x', **HEURISTIC),
             lambda: failure.degraded_interlaminar_strengths(
-                T800, PENNY, 0.03, porosity_degradation='x', criterion='hashin'),
+                T800, PENNY, 0.03, porosity_degradation='x', criterion='hashin', **HEURISTIC),
             lambda: failure._interlaminar_strength_ratios(
                 T800, PENNY, 0.03, porosity_degradation='x'),
         ):
@@ -190,12 +195,12 @@ def _evaluate(mat, mesh, s, pre, criterion, radii, mapping):
     fields: dict = {}
     out = failure.evaluate_failure(s, mesh.porosity, mesh.elements, mat, radii,
                                    criterion, mode_fields=fields,
-                                   porosity_degradation=mapping)
+                                   porosity_degradation=mapping, **HEURISTIC)
     lam = failure._element_load_factors(s, mesh.porosity, mesh.elements, mat,
-                                        radii, criterion, porosity_degradation=mapping)
+                                        radii, criterion, porosity_degradation=mapping, **HEURISTIC)
     lam_p = failure._element_load_factors(s, mesh.porosity, mesh.elements, mat,
                                           radii, criterion, prestress_local=pre,
-                                          porosity_degradation=mapping)
+                                          porosity_degradation=mapping, **HEURISTIC)
     return out, fields, lam, lam_p
 
 
@@ -206,11 +211,11 @@ class TestCriteria:
         a = _evaluate(mat, mesh, s, pre, criterion, PENNY, 'isotropic')
         kw: dict = {}
         out = failure.evaluate_failure(s, mesh.porosity, mesh.elements, mat, PENNY,
-                                       criterion, mode_fields=kw)
+                                       criterion, mode_fields=kw, **HEURISTIC)
         lam = failure._element_load_factors(s, mesh.porosity, mesh.elements, mat,
-                                            PENNY, criterion)
+                                            PENNY, criterion, **HEURISTIC)
         lam_p = failure._element_load_factors(s, mesh.porosity, mesh.elements, mat,
-                                              PENNY, criterion, prestress_local=pre)
+                                              PENNY, criterion, prestress_local=pre, **HEURISTIC)
         assert out[0] == a[0][0]
         np.testing.assert_array_equal(out[1], a[0][1])
         assert out[2] == a[0][2] or all(
@@ -220,7 +225,7 @@ class TestCriteria:
         np.testing.assert_array_equal(lam, a[2])
         np.testing.assert_array_equal(lam_p, a[3])
         assert failure.first_ply_failure_load_factor(
-            s, mesh.porosity, mesh.elements, mat, PENNY, criterion) == float(lam.min())
+            s, mesh.porosity, mesh.elements, mat, PENNY, criterion, **HEURISTIC) == float(lam.min())
 
     @pytest.mark.parametrize('criterion', ['tsai_wu', 'hashin', 'max_stress'])
     def test_spherical_voids_identical(self, criterion):
@@ -288,7 +293,7 @@ class TestCriteria:
         scaled = s * lam[e]
         fi, per_elem, _ = failure.evaluate_failure(
             scaled, mesh.porosity, mesh.elements, mat, PENNY, criterion,
-            porosity_degradation='directional')
+            porosity_degradation='directional', **HEURISTIC)
         assert per_elem[e] == pytest.approx(1.0, rel=1e-9)
         assert fi == pytest.approx(1.0, rel=1e-9)
 
@@ -296,11 +301,11 @@ class TestCriteria:
         mat, mesh, s, pre = _random_state()
         with pytest.raises(ValueError, match="Unknown porosity_degradation"):
             failure.evaluate_failure(s, mesh.porosity, mesh.elements, mat, PENNY,
-                                     'tsai_wu', porosity_degradation='radial')
+                                     'tsai_wu', porosity_degradation='radial', **HEURISTIC)
         with pytest.raises(ValueError, match="Unknown porosity_degradation"):
             failure.first_ply_failure_load_factor(
                 s, mesh.porosity, mesh.elements, mat, PENNY, 'tsai_wu',
-                porosity_degradation='radial')
+                porosity_degradation='radial', **HEURISTIC)
 
 
 # ----------------------------------------------------------------------
@@ -376,17 +381,17 @@ class TestFEThreading:
     def test_default_property_and_validation(self):
         from porosity_fe import FESolver, GlobalAssembler
         pf, mesh = _coupon('penny')
-        fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP)
+        fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, **HEURISTIC)
         assert fe.porosity_degradation == 'isotropic'
         assert fe.assembler.porosity_degradation == 'isotropic'
-        fe_d = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='directional')
+        fe_d = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='directional', **HEURISTIC)
         assert fe_d.porosity_degradation == 'directional'
         assert fe_d.assembler.create_element(0).porosity_degradation == 'directional'
         assert fe_d.assembler.element_batch().porosity_degradation == 'directional'
         with pytest.raises(AttributeError):
             fe_d.porosity_degradation = 'isotropic'  # type: ignore[misc]
         with pytest.raises(ValueError, match="Unknown porosity_degradation 'radial'"):
-            FESolver(mesh, MAT4, pf, porosity_degradation='radial')  # type: ignore[arg-type]
+            FESolver(mesh, MAT4, pf, porosity_degradation='radial', **HEURISTIC)  # type: ignore[arg-type]
         with pytest.raises(ValueError, match="Unknown porosity_degradation"):
             GlobalAssembler(mesh, MAT4, pf, porosity_degradation='Directional')  # type: ignore[arg-type]
 
@@ -446,10 +451,10 @@ class TestFEThreading:
         direct solver only: two CG solves differ by their iteration error."""
         from porosity_fe import FESolver
         pf, mesh = _coupon('spherical')
-        a = FESolver(mesh, MAT4, pf, ply_angles=LAYUP).solve(
+        a = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, **HEURISTIC).solve(
             loading, failure_criterion=criterion, **kw)
         b = FESolver(mesh, MAT4, pf, ply_angles=LAYUP,
-                     porosity_degradation='directional').solve(
+                     porosity_degradation='directional', **HEURISTIC).solve(
             loading, failure_criterion=criterion, **kw)
         # The small coupon has elements of aspect ratio up to 66, so its
         # stiffness is ill-conditioned: the stiffness matrices differ by
@@ -476,8 +481,8 @@ class TestFEThreading:
         residual stress changes with it (its unit solution is cached on K)."""
         from porosity_fe import FESolver
         pf, mesh = _coupon('penny')
-        iso = FESolver(mesh, MAT4, pf, ply_angles=LAYUP)
-        d = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='directional')
+        iso = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, **HEURISTIC)
+        d = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='directional', **HEURISTIC)
         r_iso = iso.solve('compression', delta_T=-157.0, failure_criterion='hashin')
         r_dir = d.solve('compression', delta_T=-157.0, failure_criterion='hashin')
         # CG on the mechanical system (the free-standing thermal one of this
@@ -504,11 +509,11 @@ class TestFEThreading:
         from porosity_fe import FESolver
         from porosity_fe.fe import _knockdown
         pf, mesh = _coupon('penny')
-        r_iso = FESolver(mesh, MAT4, pf, ply_angles=LAYUP).solve('compression')
+        r_iso = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, **HEURISTIC).solve('compression')
         n = len(_knockdown._PRISTINE_MEASURE_CACHE)
         keys = list(_knockdown._PRISTINE_MEASURE_CACHE)
         r_dir = FESolver(mesh, MAT4, pf, ply_angles=LAYUP,
-                         porosity_degradation='directional').solve('compression')
+                         porosity_degradation='directional', **HEURISTIC).solve('compression')
         assert len(_knockdown._PRISTINE_MEASURE_CACHE) == n
         assert set(_knockdown._PRISTINE_MEASURE_CACHE) == set(keys)
         assert r_dir.effective_modulus / r_iso.effective_modulus == pytest.approx(
@@ -519,27 +524,27 @@ class TestFEThreading:
         directional strengths evaluated on its stresses."""
         from porosity_fe import FESolver
         pf, mesh = _coupon('penny')
-        fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='directional')
+        fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='directional', **HEURISTIC)
         r = fe.solve('compression', failure_criterion='hashin')
         args = (r.stress_local, mesh.porosity, mesh.elements, MAT4, pf.void_shape_radii,
                 'hashin')
         modes: dict = {}
         fi, _, _ = failure.evaluate_failure(*args, void_elements=mesh.void_elements,
                                             mode_fields=modes,
-                                            porosity_degradation='directional')
+                                            porosity_degradation='directional', **HEURISTIC)
         lam = failure.first_ply_failure_load_factor(
-            *args, void_elements=mesh.void_elements, porosity_degradation='directional')
+            *args, void_elements=mesh.void_elements, porosity_degradation='directional', **HEURISTIC)
         assert r.max_failure_index == fi
         assert r.first_ply_failure_load_factor == lam
         assert r.failure_mode_maxima['delamination'] == float(modes['delamination'].max())
         assert fe._degraded_strengths(0.03) == failure.degraded_strengths(
-            MAT4, pf.void_shape_radii, 0.03, porosity_degradation='directional')
+            MAT4, pf.void_shape_radii, 0.03, porosity_degradation='directional', **HEURISTIC)
         # The compression maximum is an in-plane mode, which the mapping
         # leaves alone; the delamination mode on the same stresses is
         # higher with the directional strengths.
         modes_iso: dict = {}
         failure.evaluate_failure(*args, void_elements=mesh.void_elements,
-                                 mode_fields=modes_iso)
+                                 mode_fields=modes_iso, **HEURISTIC)
         assert modes['delamination'].max() > modes_iso['delamination'].max()
 
     def test_delamination_onset(self):
@@ -551,7 +556,7 @@ class TestFEThreading:
         for shape in ('penny', 'spherical'):
             pf, mesh = _coupon(shape)
             r = FESolver(mesh, MAT4, pf, ply_angles=LAYUP,
-                         porosity_degradation='directional').solve('tension')
+                         porosity_degradation='directional', **HEURISTIC).solve('tension')
             iso = delamination_onset(r, mesh, MAT4, Zc=200.0, porosity_degradation='isotropic')
             d = delamination_onset(r, mesh, MAT4, Zc=200.0, porosity_degradation='directional')
             d2 = r.delamination_onset(mesh, MAT4, Zc=200.0, porosity_degradation='directional')
@@ -581,8 +586,8 @@ class TestFEThreading:
         res = [(4, 2, 4), (6, 3, 4), (8, 4, 4)]
         kw = dict(resolutions=res, ply_angles=LAYUP,
                   porosity_config={'distribution': 'uniform', 'void_shape': 'penny'})
-        iso = refinement_study(MAT4, 0.03, 'compression', **kw)
-        d = refinement_study(MAT4, 0.03, 'compression', porosity_degradation='directional', **kw)
+        iso = refinement_study(MAT4, 0.03, 'compression', **kw, **HEURISTIC)
+        d = refinement_study(MAT4, 0.03, 'compression', porosity_degradation='directional', **kw, **HEURISTIC)
         assert iso.porosity_degradation == 'isotropic'
         assert iso.to_dict()['porosity_degradation'] == 'isotropic'
         assert 'porosity_degradation' not in iso.summary()
@@ -591,7 +596,7 @@ class TestFEThreading:
         assert "porosity_degradation='directional'" in d.summary()
         assert d.levels[-1].knockdown != pytest.approx(iso.levels[-1].knockdown, rel=1e-6)
         with pytest.raises(ValueError, match="Unknown porosity_degradation"):
-            refinement_study(MAT4, 0.03, 'compression', porosity_degradation='x', **kw)  # type: ignore[arg-type]
+            refinement_study(MAT4, 0.03, 'compression', porosity_degradation='x', **kw, **HEURISTIC)  # type: ignore[arg-type]
 
     def test_knockdown_decomposition_passes_it(self, monkeypatch):
         """Every solve of the decomposition uses the mapping, and its
@@ -613,7 +618,7 @@ class TestFEThreading:
         assert seen == ['directional'] * 3
         seen.clear()
         total = FESolver(mesh, MAT4, pf, ply_angles=LAYUP,
-                         porosity_degradation='directional').solve(
+                         porosity_degradation='directional', **HEURISTIC).solve(
             'compression', toughness_knockdown=None)
         assert parts.total == pytest.approx(total.knockdown, rel=1e-12)
         iso = knockdown_decomposition(mesh, MAT4, pf, 'compression')
@@ -640,7 +645,7 @@ class TestRecordedOnResults:
         schema = json.loads(_SCHEMA.read_text(encoding='utf-8'))
         pf, mesh = _coupon('penny')
         for mapping in ('isotropic', 'directional'):
-            fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation=mapping)
+            fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation=mapping, **HEURISTIC)
             r = fe.solve('compression', failure_criterion='hashin')
             assert r.porosity_degradation == mapping
             assert fe.solve('thermal', delta_T=-157.0).porosity_degradation == mapping
@@ -670,7 +675,7 @@ class TestRecordedOnResults:
         from porosity_fe import FESolver, delamination_onset
         pf, mesh = _coupon('penny')
         r = FESolver(mesh, MAT4, pf, ply_angles=LAYUP,
-                     porosity_degradation='directional').solve('tension')
+                     porosity_degradation='directional', **HEURISTIC).solve('tension')
         default = r.delamination_onset(mesh, MAT4)
         explicit = r.delamination_onset(mesh, MAT4, porosity_degradation='directional')
         np.testing.assert_array_equal(default.index, explicit.index)

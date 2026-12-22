@@ -41,7 +41,7 @@ def test_the_envelope_is_of_the_analysis_model(result, out):
     assert (response.length, response.width, response.thickness) == (
         mesh.L_x, mesh.L_y, mesh.L_z)
     assert envelope.plane == ("Nx", "Ny") and envelope.criterion == "tsai_wu"
-    assert envelope.strength_degradation == "stiffness"
+    assert envelope.strength_degradation == "empirical"
     assert response.summary()["retention"]["Ex"] < 1.0                 # 3 % voids
     # The uniaxial tension point is the analysis' own first-ply failure,
     # but for the free edge the coupon solve has and this model has not.
@@ -55,15 +55,16 @@ def test_the_envelope_is_of_the_analysis_model(result, out):
 
 def test_the_criterion_and_the_strength_rule_carry_over():
     result = app_runners.run_analysis(_cfg(failure_criterion="hashin",
-                                           strength_degradation="empirical"))
+                                           strength_degradation="stiffness"))
     envelope = app_runners.run_envelope(result, "Nx-Nxy")["envelope"]
     assert envelope.criterion == "hashin" and envelope.plane == ("Nx", "Nxy")
-    assert envelope.strength_degradation == "empirical"
-    assert np.all(envelope.retention < 1.0)
+    assert envelope.strength_degradation == "stiffness"
+    # The heuristic hardly moves it, and past the pristine one in places.
+    assert np.all(envelope.retention > 0.9) and envelope.retention.max() > 1.0
     _, _, caption = app_summaries.envelope_summary(
         {"response": app_runners.run_envelope(result, "Nx-Nxy")["response"],
          "envelope": envelope})
-    assert "Hashin criterion" in caption and "calibrated empirical law" in caption
+    assert "Hashin criterion" in caption and "uncalibrated FE strength heuristic" in caption
 
 
 def test_larc04_carries_over():
@@ -110,7 +111,7 @@ def test_summary(out):
     assert table[1]["Retention"] == f"{point['retention']:.3f}"
     assert "Tsai-Wu criterion" in caption
     assert f"{out['envelope'].region} elements" in caption
-    assert "uncalibrated FE strength heuristic" in caption
+    assert "ply strengths by the calibrated empirical law" in caption
     assert "not the strength of a multidirectional laminate" in caption
 
 

@@ -140,7 +140,7 @@ class TestDegradedPly:
             ply.E11 = 1.0
         # The 6 x 6 matrix and the retention table stay out of the repr.
         assert 'stiffness=' not in repr(ply) and 'retention=' not in repr(ply)
-        assert "strength_degradation='stiffness'" in repr(ply)
+        assert "strength_degradation='empirical'" in repr(ply)
 
     @pytest.mark.parametrize('Vp, match', [
         (2.0, 'percent'), (-0.1, r'\[0, 1\]'), (0.995, 'no ply'),
@@ -290,7 +290,9 @@ class TestAbaqus:
         degraded = material_cards(material, 0.05)
         pristine = material_cards(material, 0.05, strengths='pristine')
         none = material_cards(material, 0.05, strengths='none')
-        assert 'not calibrated' in _comments(degraded, '**')
+        assert 'calibrated Judd-Wright law' in _comments(degraded, '**')
+        heuristic = material_cards(material, 0.05, strength_degradation='stiffness')
+        assert 'not calibrated' in _comments(heuristic, '**')
         assert '*FAIL STRESS' in degraded
         assert 'Strengths: pristine' in pristine
         limits = pristine.splitlines()[pristine.splitlines().index('*FAIL STRESS') + 1]

@@ -209,6 +209,20 @@ class TestScenario:
         state["material_select"] = "T800_epoxy"
         assert scenario.scenario_document(state)["material"] is None
 
+    def test_a_scenario_from_before_the_strength_rule(self):
+        """A scenario without the FE strength rule was run with the stiffness
+        heuristic; today's default would restore other failure results. It is
+        set to the heuristic, with a note; a recorded rule is kept."""
+        doc = {"format": scenario.FORMAT_SCENARIO, "material": None, "summary": None,
+               "inputs": {"criterion_select": "hashin", "vp_input": 2.0}}
+        state = {"strength_degradation": "empirical"}
+        notes = scenario.apply_scenario(doc, state)
+        assert state["strength_degradation"] == "stiffness"
+        assert len(notes) == 1 and notes[0].startswith("FE strength rule: not in this scenario")
+        doc["inputs"]["strength_degradation"] = "empirical"
+        assert scenario.apply_scenario(doc, state) == []
+        assert state["strength_degradation"] == "empirical"
+
     def test_restore_notes(self):
         doc = {"format": scenario.FORMAT_SCENARIO, "inputs": {
             "vp_input": 99.0, "mesh_nx": "8", "future_input": 1,

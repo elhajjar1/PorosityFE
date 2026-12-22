@@ -7,27 +7,31 @@ and void elements, are skipped.
 
 ## Degraded strengths
 
-The six ply strengths are scaled by the square root of a stiffness
-retention ratio computed from the element's mean porosity. With
-$\mathbf C_m$ the pristine matrix stiffness and $\mathbf C^*$ its
-Mori-Tanaka degraded counterpart ({doc}`micromechanics`):
+Each ply strength is lowered by the porosity of its element. Two rules do it,
+chosen by `FESolver(..., strength_degradation=...)`, also a keyword of
+`solve()`:
 
-$$
-r_m = \sqrt{C^*_{11} / C_{m,11}},
-\qquad
-r_f = \sqrt{\frac{V_f E_f + V_m E_m r_m^2}{V_f E_f + V_m E_m}} .
-$$
+- `'empirical'` (the default since 1.3.0): the calibrated Judd-Wright law of
+  each strength's mode at the element's own void content
+  ([Calibrated strengths](#calibrated-strengths-the-default)).
+- `'stiffness'` (the default before): the square root of a stiffness
+  retention, an uncalibrated heuristic
+  ([Stiffness heuristic](#stiffness-heuristic)).
 
-| Strength | Pristine value | Scaled by |
+The change moves every FE strength result of a porous model, and only those.
+The interior first-ply-failure load of an 8-ply quasi-isotropic T800/epoxy
+coupon at 3 % voids, as a fraction of the pristine one's (Tsai-Wu):
+
+| Load, void distribution | `'stiffness'` | `'empirical'` |
 |---|---|---|
-| $X_t$, $X_c$ | $\sigma_{1t}$, $\sigma_{1c}$ | $r_f$ |
-| $Y_t$, $Y_c$ | $\sigma_{2t}$, $\sigma_{2c}$ | $r_m$ |
-| $S_{12}$ | $\tau_{12}$ | $r_m$ |
-| $S_{23}$ | $\tau_\text{ilss}$ | $r_m$ |
-| $Z_t$ (optional) | `sigma_3t` | $r_m$ |
-| $S_{13}$ (optional) | `tau_13` | $r_m$ |
+| Compression, uniform | 0.989 | 0.802 |
+| Tension, uniform | 1.003 | 0.777 |
+| Shear, uniform | 0.997 | 0.787 |
+| Compression, clustered at the midplane | 0.991 | 0.969 |
+| Tension, clustered at the midplane | 1.008 | 0.588 |
 
-Each strength is floored at $10^{-3}$ MPa.
+A results file or a saved scenario that does not record its rule was written
+when `'stiffness'` was the only one, and is read as that.
 
 The through-thickness tensile strength $Z_t$ (`MaterialProperties.sigma_3t`)
 and the interlaminar shear strength $S_{13}$ (`tau_13`) are optional and
@@ -36,36 +40,13 @@ criterion keeps the stand-in it always used: $Y_t$ for $Z_t$, and for
 $S_{13}$ either $S_{12}$ or $S_{23}$ depending on the criterion (see
 [Strengths and their fallbacks](#strengths-and-their-fallbacks)). When they
 are set, every criterion uses them for $\sigma_3$ in tension and for
-$\tau_{13}$, degraded by default by the same $r_m$ as the other matrix
-strengths. There is no through-thickness compressive strength input: $Y_c$ stays the
+$\tau_{13}$. There is no through-thickness compressive strength input: $Y_c$ stays the
 allowable of $\sigma_3$ in compression.
 
-```{note}
-The square-root rule is a heuristic: it is loosely motivated by Puck-style
-strength–stiffness coupling and is not derived from a published model or
-fitted to degraded-strength data. This is the main reason the FE and
-empirical strength predictions differ.
+### Calibrated strengths (the default)
 
-Checked against the validation datasets (`validate_porosity --fe`), it
-loses too little strength: the FE first-ply-failure load is off by 21.7 %
-on average over the 27 strength entries, where the calibrated Judd-Wright
-law is off by 6.0 %. For the unidirectional laminate of Olivier et al.
-1995 at 10 % voids, $r_f$ is 0.9987 where the coupons have lost a third of
-their tensile strength, and $r_m$ is 0.87, which leaves the short beam
-0.91 of its failure load where the coupons have lost half. The FE moduli
-do follow the data (7.2 % over 13 entries, as laminate theory with the
-same Mori-Tanaka ply does). With this default rule, use the FE strength
-indices to see where and in which mode a laminate fails first, and the
-empirical solver for how much strength the porosity costs. The opt-in
-rule of the next section is fitted to the same data.
-```
-
-### Calibrated strengths (opt-in)
-
-`FESolver(..., strength_degradation='empirical')`, also a keyword of
-`solve()`, replaces the ratios above by the calibrated Judd-Wright law of
-each strength's mode ({doc}`empirical`), read at the element's own void
-content:
+Each strength follows the calibrated Judd-Wright law of its mode
+({doc}`empirical`), read at the element's own void content:
 
 $$
 X = X_0 \, e^{-\alpha V_p},
@@ -75,7 +56,7 @@ with $X_0$ the pristine strength, $V_p$ the element's mean porosity and
 $\alpha$ the coefficient the empirical solver uses for the mode
 (`Calibration.JUDD_WRIGHT_ALPHA_QI`). Nothing new is fitted.
 
-| Strength | Coefficient of | $\alpha$ | Kept at $V_p = 0.03$ | Default rule keeps |
+| Strength | Coefficient of | $\alpha$ | Kept at $V_p = 0.03$ | Stiffness heuristic keeps |
 |---|---|---|---|---|
 | $X_t$ | tension | 3.9 | 0.890 | 1.000 |
 | $X_c$ | compression | 6.9 | 0.813 | 1.000 |
@@ -105,14 +86,13 @@ still set the stiffness. Three choices go beyond the calibration:
 
 Only the failure indices, the first-ply-failure load factors and the
 interface onset depend on the rule. The stiffness, the stresses, the
-knockdown and the fracture results do not, so switching it on a solver
+knockdown and the fracture results do not, so changing it on a solver
 reuses the factorization.
 
-Against the validation datasets (`validate_porosity --fe --fe-strength
-empirical`), mean absolute error of the FE first-ply-failure strength,
+Against the validation datasets (`validate_porosity --fe`), mean absolute error of the FE first-ply-failure strength,
 averaged by dataset:
 
-| Property | Datasets | Default rule | Empirical rule | Empirical solver |
+| Property | Datasets | Stiffness heuristic | Calibrated rule | Empirical solver |
 |---|---|---|---|---|
 | Compression | 4 | 19.6 % | 9.9 % | 9.0 % |
 | Tension | 7 | 14.1 % | 4.3 % | 2.3 % |
@@ -158,15 +138,58 @@ the largest local void content. The rule is recorded as {attr}`FieldResults.stre
 and in the `solver` block of the JSON export, and the interface onset
 follows the recorded value by default. `material_cards`,
 `refinement_study` and `fe_porosity_uncertainty` take the same keyword.
-The app offers it as the sidebar's "FE strength rule" and the CLI as
-`porosity-analyze --strength-degradation empirical`.
+The app offers both as the sidebar's "FE strength rule" and the CLI as
+`porosity-analyze --strength-degradation`.
+
+### Stiffness heuristic
+
+`strength_degradation='stiffness'` was the only rule before 1.3.0 and is kept
+for comparison with earlier results. The six ply strengths are scaled by the square root of a stiffness
+retention ratio computed from the element's mean porosity. With
+$\mathbf C_m$ the pristine matrix stiffness and $\mathbf C^*$ its
+Mori-Tanaka degraded counterpart ({doc}`micromechanics`):
+
+$$
+r_m = \sqrt{C^*_{11} / C_{m,11}},
+\qquad
+r_f = \sqrt{\frac{V_f E_f + V_m E_m r_m^2}{V_f E_f + V_m E_m}} .
+$$
+
+| Strength | Pristine value | Scaled by |
+|---|---|---|
+| $X_t$, $X_c$ | $\sigma_{1t}$, $\sigma_{1c}$ | $r_f$ |
+| $Y_t$, $Y_c$ | $\sigma_{2t}$, $\sigma_{2c}$ | $r_m$ |
+| $S_{12}$ | $\tau_{12}$ | $r_m$ |
+| $S_{23}$ | $\tau_\text{ilss}$ | $r_m$ |
+| $Z_t$ (optional) | `sigma_3t` | $r_m$ |
+| $S_{13}$ (optional) | `tau_13` | $r_m$ |
+
+Each strength is floored at $10^{-3}$ MPa.
+
+```{note}
+The square-root rule is not derived from a published model or fitted to
+degraded-strength data; it is loosely motivated by Puck-style
+strength–stiffness coupling. Checked against the validation datasets
+(`validate_porosity --fe --fe-strength stiffness`), it loses too little
+strength: the FE first-ply-failure load is off by 21.7 % on average over the
+27 strength entries. For the unidirectional laminate of Olivier et al.
+1995 at 10 % voids, $r_f$ is 0.9987 where the coupons have lost a third of
+their tensile strength, and $r_m$ is 0.87, which leaves the short beam
+0.91 of its failure load where the coupons have lost half. Under load
+control it can even let the first ply fail *later* than in the pristine
+laminate, because the matrix softens more than its strengths fall. Use it to
+see where and in which mode a laminate fails first, not for how much
+strength the porosity costs.
+```
 
 ### Directional strengths (opt-in)
 
 With `FESolver(..., porosity_degradation='directional')` the stiffness keeps
-the transversely isotropic Mori-Tanaka tensor ({doc}`micromechanics`), and
-the three interlaminar strengths take their own direction's stiffness
-retention. With $\rho_{kk} = C^*_{kk} / C_{m,kk}$ the diagonal retention of
+the transversely isotropic Mori-Tanaka tensor ({doc}`micromechanics`). Under
+the default strength rule that is all it changes: the calibrated laws do not
+know the void shape. The rest of this section needs
+`strength_degradation='stiffness'` as well. The three interlaminar strengths
+then take their own direction's stiffness retention. With $\rho_{kk} = C^*_{kk} / C_{m,kk}$ the diagonal retention of
 the porous-matrix tensor in the ply axes (Voigt order):
 
 $$
@@ -357,8 +380,8 @@ ply. $S_{12}$ and $G_{12}$ are the porous element's: a weaker matrix kinks at
 less shear, and a softer one lets the fibres rotate more. The compressive
 strength of the porous ply is then a result, not an input. The degraded
 $X_c$ is not used, so no coefficient fitted to compression data enters. With
-$S_{12}$ on the calibrated in-plane shear law (`strength_degradation=
-'empirical'`, $\alpha = 8.0$), at 3 % spherical voids:
+$S_{12}$ on the calibrated in-plane shear law (the default rule,
+$\alpha = 8.0$), at 3 % spherical voids:
 
 | Ply | $\varphi_0$ | $G_{12}$ kept | Compressive strength kept | Equivalent $\alpha$ |
 |---|---|---|---|---|
@@ -370,7 +393,7 @@ $S_{12}$ on the calibrated in-plane shear law (`strength_degradation=
 Most of the loss comes from $S_{12}$ (0.787 kept); the softer $G_{12}$
 alone would cost 0.5 to 2 %. The coefficient fitted separately to
 compression coupons is 6.9, which keeps 0.813. Over the four compression datasets (`validate_porosity --fe
---fe-strength empirical --fe-criterion larc04`), where kinking governs the
+--fe-criterion larc04`), where kinking governs the
 first failure in all four, the mean absolute error is:
 
 | FE criterion and strength rule | Coefficient fitted to compression data | Error |
@@ -378,8 +401,8 @@ first failure in all four, the mean absolute error is:
 | LaRC04, calibrated shear law | none | 9.0 % |
 | Tsai-Wu, calibrated laws | yes (6.9) | 9.9 % |
 | Empirical solver | yes (6.9) | 9.0 % |
-| LaRC04, default strength heuristic | none | 13.8 % |
-| Tsai-Wu, default strength heuristic | none | 19.6 % |
+| LaRC04, stiffness heuristic | none | 13.8 % |
+| Tsai-Wu, stiffness heuristic | none | 19.6 % |
 
 So the compressive loss in these data is what the loss in shear implies.
 That is a prediction across failure modes, unlike the other comparisons on
@@ -445,7 +468,7 @@ transverse plies crack early and its fibres carry on.
 (`porosity_fe.fe.progressive`):
 
 ```python
-fe = FESolver(mesh, material, field, strength_degradation='empirical')
+fe = FESolver(mesh, material, field)
 r = fe.progressive_failure(resultants=(1, 0, 0))    # tension along x
 r.first_ply_stress, r.ultimate_stress               # 372, 831 MPa
 r.retention                                         # 0.890 of the pristine laminate's
@@ -485,7 +508,7 @@ and the rest are judged after the load has moved.
   that with the pristine reference (`reference=False` leaves it out).
 
 **What the numbers say.** T800/epoxy at 3 % uniform voids with the
-calibrated strength rule, gripped edges, MPa (fraction of the pristine
+default (calibrated) strength rule, gripped edges, MPa (fraction of the pristine
 laminate's in brackets):
 
 | Laminate, load | First ply | Ultimate |
@@ -501,8 +524,8 @@ ply's fibre strength, not with its transverse strength. Where the first
 failure is a fibre failure, or the laminate has no fibres along the load, it
 is also the last.
 
-Over the seven tension datasets (`validate_porosity --fe --fe-strength
-empirical --fe-ultimate`) the error falls from 4.3 % at first-ply failure to
+Over the seven tension datasets (`validate_porosity --fe
+--fe-ultimate`) the error falls from 4.3 % at first-ply failure to
 2.3 %, the empirical solver's. All of it comes from the two laminates that
 crack early (`elhajjar_2025` 13.9 to 1.4 %, `liu_2006` 3.1 to 1.8 %).
 Compression, shear and transverse tension do not gain. The fibre-strength
@@ -557,8 +580,8 @@ independent lamination-theory ply-discount calculation to $10^{-9}$.
   concentration (a hole, a free edge) depends on the element size: the
   coupon above gives 632, 611 and 597 MPa on 8 x 4, 16 x 6 and 30 x 10
   elements in the plane.
-- With the default strength rule porosity hardly lowers the ply strengths.
-  Use `strength_degradation='empirical'`.
+- With `strength_degradation='stiffness'` porosity hardly lowers the ply
+  strengths, so the ultimate load hardly falls either.
 - No delamination (a mesh with one is refused), no thermal residual stress
   and no buckling. In compression the ultimate load is a material one.
 
@@ -699,13 +722,13 @@ and its edge rule are PorosityFE's choices.
 ### Strengths and their fallbacks
 
 The interface criteria use $Z_t$ = `sigma_3t`, $S_{13}$ = `tau_13` and
-$S_{23}$ = `tau_ilss`, degraded by the matrix ratio $r_m$ of
-[Degraded strengths](#degraded-strengths) at the porosity of the interface
-node (the local $V_p$ at the interface), or by the ratios of
-[Directional strengths](#directional-strengths-opt-in) with
-`porosity_degradation='directional'`, or by the calibrated laws of
-[Calibrated strengths](#calibrated-strengths-opt-in) with
-`strength_degradation='empirical'` (the rule of the solve by default).
+$S_{23}$ = `tau_ilss`, degraded at the porosity of the interface node (the
+local $V_p$ at the interface) by the rule of the solve: the calibrated laws
+of [Calibrated strengths](#calibrated-strengths-the-default), or with
+`strength_degradation='stiffness'` the matrix ratio $r_m$ of
+[Stiffness heuristic](#stiffness-heuristic), or its
+[directional ratios](#directional-strengths-opt-in) with
+`porosity_degradation='directional'`.
 When the optional strengths are `None` each criterion falls back as
 before:
 
@@ -845,13 +868,12 @@ Composite Materials*, ASTM STP 775 (1982), which we did not access.
   stress-based screens, not fracture mechanics, and their free-edge values
   depend on $x_\text{avg}$ and, until the elements are smaller than
   $x_\text{avg}$, on the mesh. Check the jump and refine.
-- The strength degradation is by default the heuristic square-root rule of
-  [Degraded strengths](#degraded-strengths), the same in every direction
-  unless `porosity_degradation='directional'` is chosen, which is
+- The strengths follow the rule of the solve. The default one
+  ([Calibrated strengths](#calibrated-strengths-the-default)) is fitted to
+  laminate coupons, with the limits listed there. The heuristic one
+  ([Stiffness heuristic](#stiffness-heuristic)) is the same in every
+  direction unless `porosity_degradation='directional'` is chosen, which is
   uncalibrated against measured interlaminar strengths of porous laminates.
-  The opt-in `strength_degradation='empirical'`
-  ([Calibrated strengths](#calibrated-strengths-opt-in)) is fitted to
-  laminate coupons, with the limits listed there.
 - `sigma_2t` and `tau_ilss` stand in for the interlaminar strengths unless
   `sigma_3t` and `tau_13` are set, and no preset sets them.
 - The interface onset is computed on request, never by the solve: in the

@@ -1660,26 +1660,34 @@ class TestPorosityDegradation:
             iso["fe_decomposition"].porosity_only, rel=1e-6)
         onset = fe.delamination_onset(mesh, material, porosity_degradation="directional")
         np.testing.assert_array_equal(d["fe_onset"].index, onset.index)
+        # The mapping weakens the interface strengths under the stiffness
+        # rule; the calibrated one takes them from its own law.
         e = onset.evaluated
-        assert np.all(onset.Zt[e] < fe.delamination_onset(
-            mesh, material, porosity_degradation="isotropic").Zt[e])
+        Zt = {mapping: fe.delamination_onset(
+            mesh, material, porosity_degradation=mapping,
+            strength_degradation="stiffness").Zt[e] for mapping in ("isotropic", "directional")}
+        assert np.all(Zt["directional"] < Zt["isotropic"])
 
     def test_mechanical_load_factor_of_a_combined_solve(self):
         """The load factor without the residual stress takes the solve's
         strengths: on the short beam the interlaminar shear governs, which
-        the directional mapping weakens for penny voids."""
+        the directional mapping weakens for penny voids under the stiffness
+        rule."""
         r = app.run_analysis(_thermal_cfg(thermal_mode="combined", loading_mode="ilss",
                                           void_shape="penny", failure_criterion="hashin",
-                                          porosity_degradation="directional"))
+                                          porosity_degradation="directional",
+                                          strength_degradation="stiffness"))
         fe, mesh = r["fe_field"], r["mesh"]
         assert fe.porosity_degradation == "directional"
         args = (fe.stress_local - fe.residual_stress_local, mesh.porosity, mesh.elements,
                 r["material"], r["porosity_field"].void_shape_radii, "hashin")
         lam = app.first_ply_failure_load_factor(
-            *args, void_elements=mesh.void_elements, porosity_degradation="directional")
+            *args, void_elements=mesh.void_elements, porosity_degradation="directional",
+            strength_degradation="stiffness")
         assert r["fe_mechanical_fpf"] == lam
         assert lam != pytest.approx(app.first_ply_failure_load_factor(
-            *args, void_elements=mesh.void_elements), rel=1e-6)
+            *args, void_elements=mesh.void_elements,
+            strength_degradation="stiffness"), rel=1e-6)
 
     def test_unknown_value_raises(self):
         with pytest.raises(ValueError, match="Unknown porosity_degradation 'radial'"):
@@ -1695,7 +1703,7 @@ class TestPorosityDegradation:
 
 
 # ----------------------------------------------------------------------
-# FE strength rule (the opt-in calibrated empirical law)
+# FE strength rule (the calibrated empirical law, or the stiffness heuristic)
 # ----------------------------------------------------------------------
 
 @pytest.fixture(scope="module")
@@ -1709,20 +1717,21 @@ class TestStrengthDegradation:
     def test_labels_cover_the_library_values(self):
         from porosity_fe._types import STRENGTH_DEGRADATIONS
         assert tuple(app._STRENGTH_DEGRADATION_LABELS) == STRENGTH_DEGRADATIONS
-        assert app._CFG_DEFAULTS["strength_degradation"] == "stiffness"
+        assert app._CFG_DEFAULTS["strength_degradation"] == "empirical"
+        assert "default" in app._STRENGTH_DEGRADATION_LABELS["empirical"]
         assert "uncalibrated" in app._STRENGTH_DEGRADATION_LABELS["stiffness"]
 
     def test_cache_key(self, monkeypatch):
-        """The default keeps the key of before; 'empirical' enters it and
-        the cached runner restores it."""
+        """The default stays out of the key; 'stiffness' enters it and the
+        cached runner restores it."""
         default = app._config_to_key(_base_cfg())
-        assert app._config_to_key(_base_cfg(strength_degradation="stiffness")) == default
-        key = app._config_to_key(_base_cfg(strength_degradation="empirical"))
-        assert key[:-1] == default and key[-1] == ("strength_degradation", "empirical")
+        assert app._config_to_key(_base_cfg(strength_degradation="empirical")) == default
+        key = app._config_to_key(_base_cfg(strength_degradation="stiffness"))
+        assert key[:-1] == default and key[-1] == ("strength_degradation", "stiffness")
         seen = {}
         monkeypatch.setattr(app_runners, "run_analysis", lambda cfg: seen.update(cfg) or {})
         app.run_analysis_cached.__wrapped__(key)
-        assert seen["strength_degradation"] == "empirical"
+        assert seen["strength_degradation"] == "stiffness"
 
     def test_only_the_strength_results_move(self, strength_rule_results):
         """The solve and the interface onset follow the config; the
@@ -1743,9 +1752,9 @@ class TestStrengthDegradation:
         np.testing.assert_array_equal(rule["fe_onset"].index, onset.index)
         assert rule["fe_onset"].max_index > base["fe_onset"].max_index
 
-    def test_a_default_config_calls_the_solver_as_before(self, monkeypatch):
-        """Without the option no solver call carries the keyword; with it,
-        the solve does."""
+    def test_a_default_config_leaves_the_rule_to_the_solver(self, monkeypatch):
+        """At the default no solver call carries the keyword; with the
+        other rule the solve does."""
         calls = []
         real = app_runners.FESolver
 
@@ -1762,25 +1771,25 @@ class TestStrengthDegradation:
         app.run_analysis(_base_cfg())
         assert not any("strength_degradation" in kw for _, kw in calls)
         calls.clear()
-        r = app.run_analysis(_base_cfg(strength_degradation="empirical"))
+        r = app.run_analysis(_base_cfg(strength_degradation="stiffness"))
         assert [kw["strength_degradation"] for name, kw in calls
-                if name == "solve"] == ["empirical"]
-        assert r["fe_field"].strength_degradation == "empirical"
+                if name == "solve"] == ["stiffness"]
+        assert r["fe_field"].strength_degradation == "stiffness"
 
     def test_mechanical_load_factor_of_a_combined_solve(self):
         """The load factor without the residual stress takes the solve's
         strength rule."""
         r = app.run_analysis(_thermal_cfg(thermal_mode="combined",
                                           loading_mode="compression",
-                                          strength_degradation="empirical"))
+                                          strength_degradation="stiffness"))
         fe, mesh = r["fe_field"], r["mesh"]
-        assert fe.strength_degradation == "empirical"
+        assert fe.strength_degradation == "stiffness"
         args = (fe.stress_local - fe.residual_stress_local, mesh.porosity, mesh.elements,
                 r["material"], r["porosity_field"].void_shape_radii, fe.failure_criterion)
         lam = app.first_ply_failure_load_factor(
-            *args, void_elements=mesh.void_elements, strength_degradation="empirical")
+            *args, void_elements=mesh.void_elements, strength_degradation="stiffness")
         assert r["fe_mechanical_fpf"] == lam
-        assert lam < app.first_ply_failure_load_factor(
+        assert lam > app.first_ply_failure_load_factor(
             *args, void_elements=mesh.void_elements)
 
     def test_unknown_value_raises(self):
@@ -1791,9 +1800,9 @@ class TestStrengthDegradation:
         calls = []
         monkeypatch.setattr(app_convergence, "refinement_study",
                             lambda m, p, ld, **kw: calls.append(kw) or "study")
-        for cfg in (_base_cfg(), _base_cfg(strength_degradation="empirical")):
+        for cfg in (_base_cfg(), _base_cfg(strength_degradation="stiffness")):
             app.run_convergence_check(cfg, [(4, 2, 4), (6, 3, 4)])
-        assert [kw["strength_degradation"] for kw in calls] == ["stiffness", "empirical"]
+        assert [kw["strength_degradation"] for kw in calls] == ["empirical", "stiffness"]
 
     def test_the_other_fe_tools_use_it(self):
         """The random-field study, the open-hole coupon and the hybrid

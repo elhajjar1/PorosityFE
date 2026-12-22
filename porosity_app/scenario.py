@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from porosity_fe import MATERIALS, MaterialProperties
+from porosity_fe._types import _UNRECORDED_STRENGTH_DEGRADATION
 from porosity_fe.io import _dumps_json, _wrap_envelope
 from porosity_fe.reporting import parse_layup
 
@@ -290,6 +291,13 @@ def apply_scenario(document: dict, state) -> list[str]:
             notes.append(f"{key}: {value!r} {problem}; not restored.")
             continue
         state[key] = spec.coerce(value)
+    if "criterion_select" in document["inputs"] \
+            and "strength_degradation" not in document["inputs"]:
+        # Saved when the stiffness heuristic was the only rule: today's
+        # default would give the scenario other failure results.
+        state["strength_degradation"] = _UNRECORDED_STRENGTH_DEGRADATION
+        notes.append("FE strength rule: not in this scenario, which was saved before "
+                     "there was a choice; set to the stiffness heuristic it used.")
     if "mesh_nz" in document["inputs"] and "mesh_nz" in state:
         # A restored nz is a value the user set: it must not follow the
         # layup's default (see sidebar._sync_default_nz).

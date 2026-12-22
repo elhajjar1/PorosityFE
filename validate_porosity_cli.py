@@ -152,12 +152,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         '--fe-strength', choices=('stiffness', 'empirical'), default=None,
         metavar='RULE',
-        help='With --fe: the rule of the FE ply strengths. "stiffness" '
-             '(default) is the solver\'s default, the uncalibrated '
-             'sqrt(stiffness retention) heuristic; "empirical" runs the '
-             'opt-in FESolver(strength_degradation="empirical"), each ply '
-             'strength on the calibrated Judd-Wright law of its mode. The '
-             'FE moduli do not depend on it.',
+        help='With --fe: the rule of the FE ply strengths. "empirical" '
+             '(the solver\'s default) puts each ply strength on the '
+             'calibrated Judd-Wright law of its mode; "stiffness" is the '
+             'uncalibrated sqrt(stiffness retention) heuristic, the default '
+             'before 1.3.0. The FE moduli do not depend on it.',
     )
     parser.add_argument(
         '--fe-criterion', choices=('tsai_wu', 'hashin', 'max_stress', 'larc04'),
@@ -345,8 +344,8 @@ def main(argv=None) -> int:
                   + ("ultimate load" if args.fe_ultimate else "first-ply failure")
                   + "; not in the "
                   "overall MAE" + (
-                      "; ply strengths by the opt-in empirical rule"
-                      if args.fe_strength == 'empirical' else "")
+                      "; ply strengths by the stiffness heuristic"
+                      if args.fe_strength == 'stiffness' else "")
                   + (f"; criterion {args.fe_criterion}"
                      if args.fe_criterion not in (None, 'tsai_wu') else "") + "):")
             print(

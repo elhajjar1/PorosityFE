@@ -288,11 +288,11 @@ class TestResults:
                     *args, void_elements=mesh.void_elements), rel=1e-12)
         default = response.results(resultants=(300.0, 80.0, 40.0))
         assert default.failure_criterion == fe.failure_criterion == 'tsai_wu'
-        assert default.strength_degradation == 'stiffness'
+        assert default.strength_degradation == 'empirical'
         rule = response.results(resultants=(300.0, 80.0, 40.0),
-                                strength_degradation='empirical')
-        assert rule.strength_degradation == 'empirical'
-        assert rule.max_failure_index > default.max_failure_index
+                                strength_degradation='stiffness')
+        assert rule.strength_degradation == 'stiffness'
+        assert rule.max_failure_index < default.max_failure_index
         np.testing.assert_array_equal(rule.stress_local, default.stress_local)
 
     def test_the_zero_state(self, qi):
@@ -454,7 +454,7 @@ class TestEnvelope:
                                       mesh.elem_ply_ids[env.governing_element])
         np.testing.assert_array_equal(env.governing_ply_angle,
                                       mesh.ply_angles[env.governing_element])
-        assert env.criterion == 'tsai_wu' and env.strength_degradation == 'stiffness'
+        assert env.criterion == 'tsai_wu' and env.strength_degradation == 'empirical'
         assert env.porosity_degradation == 'isotropic' and env.thickness == mesh.L_z
         assert response.failure_envelope(('Nx', 'Nxy'), 24).resultants.tolist() == \
             env.resultants.tolist()
@@ -481,18 +481,19 @@ class TestEnvelope:
 
     def test_retention_under_each_strength_rule(self):
         """Porosity shrinks the envelope under the calibrated rule. Under
-        the default heuristic the strengths hardly fall while the matrix
+        the stiffness heuristic the strengths hardly fall while the matrix
         softens, so under load control the first ply can even fail later:
         the retention sits near 1 and passes it in tension."""
         layup = QI
         mat, pf, mesh, fe = _model(layup, 0.03)
         response = fe.in_plane()
-        default = response.failure_envelope(('Nx', 'Ny'), 36)
-        rule = response.failure_envelope(('Nx', 'Ny'), 36, strength_degradation='empirical')
-        np.testing.assert_array_equal(default.pristine_resultants, rule.pristine_resultants)
+        heuristic = response.failure_envelope(('Nx', 'Ny'), 36,
+                                              strength_degradation='stiffness')
+        rule = response.failure_envelope(('Nx', 'Ny'), 36)
+        np.testing.assert_array_equal(heuristic.pristine_resultants, rule.pristine_resultants)
         assert np.all(rule.retention < 0.95) and np.all(rule.retention > 0.6)
-        assert np.all(np.abs(default.retention - 1.0) < 0.03)
-        assert default.axes['+Nx']['retention'] > 1.0
+        assert np.all(np.abs(heuristic.retention - 1.0) < 0.03)
+        assert heuristic.axes['+Nx']['retention'] > 1.0
         assert rule.strength_degradation == 'empirical'
         lowest, angle = rule.min_retention()
         assert lowest == pytest.approx(np.nanmin(rule.retention))
@@ -738,7 +739,7 @@ class TestExportAndPlot:
 
         from porosity_fe import FEVisualizer
         mat, pf, mesh, fe, response = qi
-        env = response.failure_envelope(('Nx', 'Nxy'), 24, strength_degradation='empirical',
+        env = response.failure_envelope(('Nx', 'Nxy'), 24, strength_degradation='stiffness',
                                         fixed=50.0)
         fig = FEVisualizer.plot_failure_envelope(env)
         ax = fig.axes[0]
@@ -753,7 +754,7 @@ class TestExportAndPlot:
         assert len(markers) == 4
         assert ax.get_xlabel() == '$N_{x}$ (N/mm)' and ax.get_ylabel() == '$N_{xy}$ (N/mm)'
         note = ' '.join(t.get_text() for t in ax.texts)
-        assert 'Tsai-Wu' in note and 'empirical strength rule' in note
+        assert 'Tsai-Wu' in note and 'stiffness strength rule' in note
         assert '$N_{y}$ = 50 N/mm' in note
         plt.close(fig)
         # As laminate-average stress, and written to a file.

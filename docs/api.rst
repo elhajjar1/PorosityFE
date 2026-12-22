@@ -528,14 +528,14 @@ type checkers use them; at run time each function validates its own input.
 
 .. py:data:: StrengthDegradation
 
-   ``'stiffness' | 'empirical'``, how :class:`FESolver`
+   ``'empirical' | 'stiffness'``, how :class:`FESolver`
    (``strength_degradation=``, also a keyword of ``solve``) turns the local
-   porosity into degraded ply strengths: the default ``'stiffness'`` scales
-   each strength by the square root of its stiffness retention, an
-   uncalibrated heuristic; ``'empirical'`` scales each by the calibrated
-   Judd-Wright law of its mode at the element's own void content (opt-in;
-   see the theory page on failure, "Degraded strengths"). The stiffness
-   does not depend on it.
+   porosity into degraded ply strengths: the default ``'empirical'`` scales
+   each by the calibrated Judd-Wright law of its mode at the element's own
+   void content; ``'stiffness'``, the default before 1.3.0, by the square
+   root of its stiffness retention, an uncalibrated heuristic (see the
+   theory page on failure, "Degraded strengths"). The stiffness does not
+   depend on it.
 
 .. py:data:: KnockdownModel
 

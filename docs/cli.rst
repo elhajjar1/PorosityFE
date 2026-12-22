@@ -38,25 +38,23 @@ The laminate and the scope of a run are options:
   production coupon mesh; ``ilss`` on the ASTM D2344 short beam;
   ``flexure_3pt`` / ``flexure_4pt`` on the ASTM D7264 specimen), written
   to ``porosity_fe_<loading>_<config>_<Vp>.json`` with one summary line.
-  By default the FE strength rests on an uncalibrated heuristic
-  (:doc:`theory/failure`): take the size of a strength knockdown from the
-  sweep, or pass ``--strength-degradation empirical``.
-- ``--strength-degradation {stiffness,empirical}`` sets the rule that
+  The FE strengths are first-ply-failure loads (:doc:`theory/failure`).
+- ``--strength-degradation {empirical,stiffness}`` sets the rule that
   degrades the FE ply strengths, with ``--fe``, ``--fe-uq``,
   ``--delamination``, ``--material-cards``, ``--envelope`` or
-  ``--progressive``. ``stiffness`` (default) is
-  the heuristic; ``empirical`` (opt-in) puts each ply strength on the
-  calibrated Judd-Wright law of its mode at the element's void content
-  (:doc:`theory/failure`, "Calibrated strengths"). Only the failure
+  ``--progressive``. ``empirical`` (default) puts each ply strength on the
+  calibrated Judd-Wright law of its mode at the element's void content;
+  ``stiffness`` is the uncalibrated heuristic that was the default before
+  1.3.0 (:doc:`theory/failure`, "Degraded strengths"). Only the failure
   indices, the first-ply-failure load factors and the strengths on a card
   change; the JSON records the rule (``solver.strength_degradation``, or
-  ``fe_uq.strength_degradation``), and the summary line names it.
+  ``fe_uq.strength_degradation``), and the summary line names it when it is
+  not the default.
 - ``--fe-criterion CRITERION`` sets the failure criterion of ``--fe`` and
   ``--fe-uq``: ``tsai_wu`` (default), ``hashin``, ``max_stress`` or
   ``larc04``. ``larc04`` takes fibre compression as kinking, so the
   compressive strength of a porous ply follows from its shear strength and
-  stiffness (:doc:`theory/failure`, "LaRC04"); use it with
-  ``--strength-degradation empirical``. The JSON records it
+  stiffness (:doc:`theory/failure`, "LaRC04"). The JSON records it
   (``failure.criterion``, or ``fe_uq.failure_criterion``).
 - ``--required-knockdown R`` adds the allowable porosity of the laminate:
   the largest void content at which each strength mode still retains the
@@ -98,9 +96,8 @@ The laminate and the scope of a run are options:
   ``porosity_progressive_<load>_<config>_<Vp>.json`` and, with ``--plots``, a
   ``.png``. ``--progressive-criterion`` is ``max_stress`` (default),
   ``hashin`` or ``larc04``; ``--progressive-matrix FRACTION`` is the stiffness
-  a cracked ply keeps (default 0.001, an assumption: try 0.2 as well). Use it
-  with ``--strength-degradation empirical``; see :doc:`theory/failure`,
-  "Progressive failure".
+  a cracked ply keeps (default 0.001, an assumption: try 0.2 as well). See
+  :doc:`theory/failure`, "Progressive failure".
 - ``--cycles N`` adds the S-N fatigue factor and ``--service-temperature
   T`` / ``--moisture M`` the hygrothermal one (they need a dry
   glass-transition temperature: ``--tg-dry``, or a ``--material-file``
@@ -123,9 +120,8 @@ The laminate and the scope of a run are options:
   elements (``*ELASTIC, TYPE=ENGINEERING CONSTANTS`` or ``MAT9``) instead
   of shells (``TYPE=LAMINA`` with ``*FAIL STRESS``, or ``MAT8``), and
   ``--porosity-degradation`` selects the stiffness mapping. The strengths
-  carry the same rule as the FE failure indices: the uncalibrated
-  heuristic by default, the calibrated law with
-  ``--strength-degradation empirical``; the card header says which.
+  carry the same rule as the FE failure indices
+  (``--strength-degradation``); the card header says which.
 
 .. code-block:: bash
 
@@ -274,28 +270,26 @@ datasets, one solve per data point of the test each property comes from
 error, overall and for the moduli and the strengths beside the empirical
 pipeline's, and adds an "FE path" section to
 ``validation_detail_report.md``. The headline MAE and the PNG do not
-change. The FE moduli match the data as laminate theory does; the FE
-strengths rest on an uncalibrated heuristic and do not (see
-:doc:`theory/failure`, "Degraded strengths").
+change. Over the bundled datasets the FE moduli are off by 7.2 %, as
+laminate theory is, and the FE first-ply-failure strengths by 6.7 %, against
+6.0 % for the empirical pipeline. The strength coefficients were fitted to
+these datasets, so this shows that the FE path reproduces them and is not an
+independent check; the report says so.
 
-``--fe-strength empirical`` (with ``--fe``) runs the FE solver with the
-opt-in strength rule instead
-(``FESolver(strength_degradation='empirical')``; :doc:`theory/failure`,
-"Calibrated strengths"). The FE strength error then falls from 21.7 % to
-6.7 % over the bundled datasets, against 6.0 % for the empirical
-pipeline; the moduli do not change. The coefficients of that rule were
-fitted to these datasets, so this shows that the FE path reproduces them
-and is not an independent check; the report says so.
+``--fe-strength stiffness`` (with ``--fe``) runs the FE solver with the
+uncalibrated strength heuristic that was the default before 1.3.0
+(``FESolver(strength_degradation='stiffness')``; :doc:`theory/failure`,
+"Stiffness heuristic"). Its strengths are off by 21.7 %; the moduli do not
+change.
 
 ``--fe-criterion`` (with ``--fe``) sets the failure criterion of those
-solves. ``--fe-strength empirical --fe-criterion larc04`` predicts the four
+solves. ``--fe-criterion larc04`` predicts the four
 compression datasets to 9.0 % from the shear law, with no coefficient
 fitted to compression data (:doc:`theory/failure`, "LaRC04").
 
 ``--fe-ultimate`` (with ``--fe``) compares the tension, compression and shear
 strengths with the ultimate load of the laminate instead of its
-first-ply-failure load. With ``--fe-strength empirical`` it takes the tension
-error from 4.3 % to 2.3 %.
+first-ply-failure load, which takes the tension error from 4.3 % to 2.3 %.
 
 Exit codes: ``0`` when the report was written (datasets that failed to
 load are listed as ``[ERROR]`` in the summary), ``2`` when the datasets

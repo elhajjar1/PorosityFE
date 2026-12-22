@@ -861,7 +861,7 @@ class TestFESolverNonFiniteGuards:
         index through the public path."""
         n_gp = self.stress_local.shape[1]
 
-        def fake_hashin(s_all, strengths):
+        def fake_hashin(s_all, strengths, **_):
             bad = np.zeros(n_gp, dtype=float)
             bad[0] = np.nan
             zeros = np.zeros(n_gp, dtype=float)
@@ -881,7 +881,7 @@ class TestFESolverNonFiniteGuards:
         evaluator returns an Inf ``max_fi``."""
         n_gp = self.stress_local.shape[1]
 
-        def fake_max_stress(s_all, strengths):
+        def fake_max_stress(s_all, strengths, **_):
             bad = np.zeros(n_gp, dtype=float)
             bad[0] = np.inf
             zeros = np.zeros(n_gp, dtype=float)
@@ -2779,7 +2779,9 @@ class TestIncompatibleModes:
         mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
         pf = PorosityField(mat, 0.03, distribution='clustered')
         mesh = CompositeMesh(pf, mat, nx=6, ny=3, nz=8)
-        solver = FESolver(mesh, mat, pf, formulation='hex8')
+        # The strength rule of the time, too.
+        solver = FESolver(mesh, mat, pf, formulation='hex8',
+                          strength_degradation='stiffness')
         compression = solver.solve('compression')
         assert compression.formulation == 'hex8'
         assert compression.knockdown == pytest.approx(
@@ -2848,7 +2850,7 @@ class TestIncompatibleModes:
         with open(path, encoding='utf-8') as f:
             assert json.load(f)['solver'] == {'formulation': 'hex8i',
                                               'porosity_degradation': 'isotropic',
-                                              'strength_degradation': 'stiffness'}
+                                              'strength_degradation': 'empirical'}
         # FieldResults built directly takes the solver default; an explicit
         # 'hex8' solve is recorded as such.
         bare = FieldResults(r.displacement, r.stress_global, r.stress_local,
@@ -2861,7 +2863,7 @@ class TestIncompatibleModes:
         with open(path, encoding='utf-8') as f:
             assert json.load(f)['solver'] == {'formulation': 'hex8',
                                               'porosity_degradation': 'isotropic',
-                                              'strength_degradation': 'stiffness'}
+                                              'strength_degradation': 'empirical'}
 
     def test_assembly_cache_is_keyed_on_formulation(self):
         mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)

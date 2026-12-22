@@ -75,17 +75,10 @@ point at that tree). What has landed since, by pull request:
 | #252 | 3.6 combined in-plane loading (`FESolver.in_plane`, any N_x, N_y, N_xy from three solves) and first-ply-failure envelopes (`failure_envelope`, `--envelope`, the app panel) |
 | #253 | The LaRC04 criterion with fibre kinking (`failure_criterion='larc04'`): the compressive strength of a porous ply from its shear strength and stiffness, 9.0 % on the four compression datasets with nothing fitted to compression data |
 | #254 | Progressive failure (`FESolver.progressive_failure`, `ultimate_envelope`): ply discount after NASA/TP-1999-209107, checked step for step against lamination theory; the FE tension error falls from 4.3 % to 2.3 % at the ultimate load |
+| #255 | The calibrated strength rule is the FE default (owner's decision, 2026-12-22): FE strengths 6.7 % off over the validation database instead of 21.7 %; `strength_degradation='stiffness'` gives the old results exactly |
 
 Still open:
 
-- **The default FE strength rule** (a decision). By default the FE ply
-  strengths follow `sqrt(stiffness retention)`, which loses too little:
-  21.7 % MAE on the strength datasets against the empirical path's 6.0 %
-  (`validate_porosity --fe`, `validation_parity_fe.png`). The opt-in rule of
-  #251 gives 6.7 % on the same data (a study of December 2026 also tried the
-  cube of the matrix stiffness retention with the fibre compressive strength
-  following the matrix: 9.3 %). Making it the default would change every FE
-  strength result, so it stays the owner's call.
 - **Smaller FE follow-ups** (work): the stiffness a cracked ply keeps from a
   crack-density model instead of an assumption (it moves the ultimate load of
   a coupon with free edges by a third); a thermal residual stress in the

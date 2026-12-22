@@ -247,11 +247,17 @@ class TestFEUncertainty:
             np.testing.assert_array_equal(again.samples[k], study.samples[k][:3])
 
     def test_material_scatter_is_ranked_first(self):
-        study = fe_porosity_uncertainty(MAT4, 0.03, 'compression', cov=0.3,
-                                        correlation_length=5.0, covs={'sigma_1c': 0.1},
-                                        vp_cov=0.3, n_samples=16, seed=2, method='lhs',
-                                        ply_angles=[0.0] * 4, mesh_res=SMALL)
-        assert study.ranking('first_ply_failure_load_factor').names[0] == 'sigma_1c'
+        kw = dict(cov=0.3, correlation_length=5.0, covs={'sigma_1c': 0.1}, vp_cov=0.3,
+                  n_samples=16, seed=2, method='lhs', ply_angles=[0.0] * 4, mesh_res=SMALL)
+        heuristic = fe_porosity_uncertainty(MAT4, 0.03, 'compression',
+                                            strength_degradation='stiffness', **kw)
+        assert heuristic.ranking('first_ply_failure_load_factor').names[0] == 'sigma_1c'
+        # The calibrated rule makes the void content matter about as much:
+        # exp(-6.9 Vp) with Vp = 3 % +- 0.9 % and the weakest element's own
+        # void content, against a 10 % scatter of the pristine strength.
+        study = fe_porosity_uncertainty(MAT4, 0.03, 'compression', **kw)
+        leading = study.ranking('first_ply_failure_load_factor').names[:3]
+        assert 'sigma_1c' in leading and any(name.startswith('Vp') for name in leading)
         knockdown = study.ranking('knockdown')
         assert knockdown.names[0] == 'Vp' and knockdown.r2 > 0.9
         assert study.inputs['sigma_1c'].std() > 0.0

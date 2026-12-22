@@ -1454,7 +1454,7 @@ class TestFESolveOption:
 
 
 class TestStrengthDegradationOption:
-    """``--strength-degradation``: the opt-in rule of the FE ply strengths."""
+    """``--strength-degradation``: the rule of the FE ply strengths."""
 
     def _fe(self, small_material, out_dir, *extra):
         assert porosity_fe_analysis.main([
@@ -1467,45 +1467,45 @@ class TestStrengthDegradationOption:
         default = self._fe(small_material, tmp_path / 'default')
         line_default = capsys.readouterr().out
         named = self._fe(small_material, tmp_path / 'named',
-                         '--strength-degradation', 'stiffness')
+                         '--strength-degradation', 'empirical')
         capsys.readouterr()
         rule = self._fe(small_material, tmp_path / 'rule',
-                        '--strength-degradation', 'empirical')
+                        '--strength-degradation', 'stiffness')
         line_rule = capsys.readouterr().out
         jsonschema.validate(instance=rule, schema=_results_schema())
-        assert default['solver']['strength_degradation'] == 'stiffness'
-        assert rule['solver']['strength_degradation'] == 'empirical'
+        assert default['solver']['strength_degradation'] == 'empirical'
+        assert rule['solver']['strength_degradation'] == 'stiffness'
         assert named['solver'] == default['solver'] and named['failure'] == default['failure']
         assert 'strength rule' not in line_default
-        assert '; strength rule empirical' in line_rule
+        assert '; strength rule stiffness' in line_rule
         # Only the strength results move.
         assert rule['failure']['knockdown_factor'] == default['failure']['knockdown_factor']
         assert rule['stress_global'] == default['stress_global']
-        assert rule['failure']['max_failure_index'] > default['failure']['max_failure_index']
-        assert rule['failure']['first_ply_failure_load_factor'] < \
+        assert rule['failure']['max_failure_index'] < default['failure']['max_failure_index']
+        assert rule['failure']['first_ply_failure_load_factor'] > \
             default['failure']['first_ply_failure_load_factor']
 
     def test_reaches_the_delamination_screening(self, small_material, tmp_path):
         docs = {}
-        for rule in (None, 'empirical'):
+        for rule in (None, 'stiffness'):
             out_dir = tmp_path / str(rule)
             assert porosity_fe_analysis.main(
                 ['--material', small_material, '--vp', '0.03', '--output-dir', str(out_dir),
                  '--quiet', *_SPEC]
                 + ([] if rule is None else ['--strength-degradation', rule])) == 0
             docs[rule] = _strict_json(out_dir / 'porosity_delamination_3pct.json')
-        assert docs[None]['solver']['strength_degradation'] == 'stiffness'
-        assert docs['empirical']['solver']['strength_degradation'] == 'empirical'
-        assert docs['empirical']['knockdown_decomposition'] == \
+        assert docs[None]['solver']['strength_degradation'] == 'empirical'
+        assert docs['stiffness']['solver']['strength_degradation'] == 'stiffness'
+        assert docs['stiffness']['knockdown_decomposition'] == \
             docs[None]['knockdown_decomposition']
-        assert docs['empirical']['fracture'] == docs[None]['fracture']
-        assert docs['empirical']['failure']['max_failure_index'] > \
+        assert docs['stiffness']['fracture'] == docs[None]['fracture']
+        assert docs['stiffness']['failure']['max_failure_index'] < \
             docs[None]['failure']['max_failure_index']
 
     def test_reaches_the_fe_uncertainty_study(self, small_material, tmp_path):
         import jsonschema
         blocks = {}
-        for rule in (None, 'empirical'):
+        for rule in (None, 'stiffness'):
             out_dir = tmp_path / str(rule)
             assert porosity_fe_analysis.main(
                 ['--material', small_material, '--vp', '0.03', '--output-dir', str(out_dir),
@@ -1515,17 +1515,17 @@ class TestStrengthDegradationOption:
             doc = _strict_json(out_dir / 'porosity_fe_uq_tension_uniform_spherical_3pct.json')
             jsonschema.validate(instance=doc, schema=_results_schema())
             blocks[rule] = doc['fe_uq']
-        assert blocks[None]['strength_degradation'] == 'stiffness'
-        assert blocks['empirical']['strength_degradation'] == 'empirical'
-        assert blocks['empirical']['statistics']['knockdown'] == \
+        assert blocks[None]['strength_degradation'] == 'empirical'
+        assert blocks['stiffness']['strength_degradation'] == 'stiffness'
+        assert blocks['stiffness']['statistics']['knockdown'] == \
             blocks[None]['statistics']['knockdown']
-        assert blocks['empirical']['nominal']['first_ply_failure_load_factor'] < \
+        assert blocks['stiffness']['nominal']['first_ply_failure_load_factor'] > \
             blocks[None]['nominal']['first_ply_failure_load_factor']
 
     def test_reaches_the_material_cards(self, tmp_path, monkeypatch):
         monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', _TINY_CONFIGS)
         texts = {}
-        for rule in (None, 'empirical'):
+        for rule in (None, 'stiffness'):
             out_dir = tmp_path / str(rule)
             assert porosity_fe_analysis.main(
                 ['--vp', '0.04', '--output-dir', str(out_dir), '--quiet',
@@ -1534,12 +1534,12 @@ class TestStrengthDegradationOption:
             texts[rule] = (out_dir / 'porosity_cards_uniform_spherical_4pct.inp').read_text(
                 encoding='utf-8')
         from porosity_fe import MATERIALS, material_cards
-        assert 'not calibrated' in ' '.join(texts[None].split())
-        assert 'calibrated Judd-Wright law' in ' '.join(texts['empirical'].split())
+        assert 'calibrated Judd-Wright law' in ' '.join(texts[None].split())
+        assert 'not calibrated' in ' '.join(texts['stiffness'].split())
         expected = material_cards(MATERIALS['T800_epoxy'], 0.04, 'abaqus',
-                                  strength_degradation='empirical')
+                                  strength_degradation='stiffness')
         fail = [ln for ln in expected.splitlines() if not ln.startswith('**')]
-        assert fail == [ln for ln in texts['empirical'].splitlines()
+        assert fail == [ln for ln in texts['stiffness'].splitlines()
                         if not ln.startswith('**')]
 
     def test_usage_errors(self, small_material, tmp_path, capsys):
@@ -1613,7 +1613,7 @@ class TestProgressiveOption:
         assert self._run(small_material, tmp_path, '--progressive', 'tension', '--plots') == 0
         out = capsys.readouterr().out
         assert 'tension, uniform_spherical: first ply fails at' in out
-        assert 'of the void-free laminate (max_stress, strength rule empirical)' in out
+        assert 'of the void-free laminate (max_stress) ->' in out
         stem = tmp_path / 'porosity_progressive_tension_uniform_spherical_3pct'
         doc = _strict_json(stem.with_suffix('.json'))
         jsonschema.validate(instance=doc, schema=_results_schema())
@@ -1682,7 +1682,7 @@ class TestEnvelopeOption:
         block = doc['failure_envelope']
         assert block['plane'] == ['Nx', 'Ny'] and block['n_directions'] == 72
         assert block['criterion'] == 'tsai_wu' and block['region'] == 'interior'
-        assert block['strength_degradation'] == 'stiffness'
+        assert block['strength_degradation'] == 'empirical'
         assert set(block['axes']) == {'+Nx', '-Nx', '+Ny', '-Ny'}
         assert doc['in_plane']['plate_mm'] == [50.0, 20.0]
         assert not list(tmp_path.glob('porosity_envelope_*.png'))
@@ -1691,23 +1691,24 @@ class TestEnvelopeOption:
         assert self._main(
             small_material, tmp_path, '--quiet', '--envelope', 'Nx-Nxy',
             '--envelope-directions', '12', '--envelope-criterion', 'hashin',
-            '--strength-degradation', 'empirical', '--layup', '[0/90/90/0]') == 0
+            '--strength-degradation', 'stiffness', '--layup', '[0/90/90/0]') == 0
         capsys.readouterr()
         block = _strict_json(
             tmp_path / 'porosity_envelope_Nx_Nxy_uniform_spherical_3pct.json')[
             'failure_envelope']
         assert block['plane'] == ['Nx', 'Nxy'] and block['n_directions'] == 12
         assert block['criterion'] == 'hashin'
-        assert block['strength_degradation'] == 'empirical'
+        assert block['strength_degradation'] == 'stiffness'
         assert block['fixed'] == {'Ny': 0.0}
         assert block['governing_mode'][0] in ('fiber_t', 'matrix_t')
-        assert all(0.5 < r < 1.0 for r in block['retention'])
+        assert all(0.9 < r < 1.1 for r in block['retention'])
         default = tmp_path / 'default'
         assert self._main(small_material, default, '--quiet', '--envelope', 'Nx-Nxy',
                           '--layup', '[0/90/90/0]') == 0
         other = _strict_json(
             default / 'porosity_envelope_Nx_Nxy_uniform_spherical_3pct.json')
-        assert other['failure_envelope']['strength_degradation'] == 'stiffness'
+        assert other['failure_envelope']['strength_degradation'] == 'empirical'
+        assert all(0.5 < r < 0.95 for r in other['failure_envelope']['retention'])
         assert other['in_plane'] == _strict_json(
             tmp_path / 'porosity_envelope_Nx_Nxy_uniform_spherical_3pct.json')['in_plane']
 
@@ -1743,8 +1744,8 @@ class TestEnvelopeOption:
             {'plane': 'Nx-Ny', 'n_directions': 12, 'criterion': 'max_stress'}, mat,
             [0.0, 90.0, 90.0, 0.0], 'uniform', {'distribution': 'uniform'}, 0.02,
             tmp_path / 'r.json', porosity_degradation='isotropic',
-            strength_degradation='empirical')
-        assert '(max_stress, interior elements, strength rule empirical)' in rule
+            strength_degradation='stiffness')
+        assert '(max_stress, interior elements, strength rule stiffness)' in rule
 
     @pytest.mark.parametrize('exc, rc, message', [
         (ValueError('bad'), 2, 'envelope for Vp=0.03, uniform_spherical: bad'),

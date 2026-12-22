@@ -56,8 +56,8 @@ _NASTRAN_VOIGT = (0, 1, 2, 5, 3, 4)
 
 _STRENGTH_NOTES = {
     'degraded': (
-        "Strengths: scaled by sqrt(stiffness retention), the heuristic of the "
-        "PorosityFE finite-element path. It is not calibrated against coupon "
+        "Strengths: scaled by sqrt(stiffness retention), the 'stiffness' rule of "
+        "the PorosityFE finite-element path. It is not calibrated against coupon "
         "data and loses less strength than the tests show; apply your own "
         "knockdown for an allowable."),
     'pristine': "Strengths: pristine (not degraded by the porosity).",
@@ -66,7 +66,7 @@ _STRENGTH_NOTES = {
 #: The 'degraded' note under ``strength_degradation='empirical'``.
 _STRENGTH_NOTE_EMPIRICAL = (
     "Strengths: each scaled by the calibrated Judd-Wright law of its mode, "
-    "exp(-alpha Vp), the opt-in 'empirical' rule of the PorosityFE "
+    "exp(-alpha Vp), the 'empirical' rule (the default) of the PorosityFE "
     "finite-element path. The coefficients are fitted to laminate coupons up "
     "to 5 % voids; they are no allowables.")
 
@@ -117,11 +117,11 @@ class DegradedPly:
     stiffness : numpy.ndarray
         The 6 x 6 stiffness in MPa the constants are read from, in the Voigt
         order ``[11, 22, 33, 23, 13, 12]`` with engineering shear strains.
-    strength_degradation : {'stiffness', 'empirical'}
-        The rule behind ``'degraded'`` strengths: ``'stiffness'``, the
-        ``sqrt(stiffness retention)`` heuristic (default), or
-        ``'empirical'``, the calibrated Judd-Wright law of each strength's
-        mode (:data:`~porosity_fe.StrengthDegradation`).
+    strength_degradation : {'empirical', 'stiffness'}
+        The rule behind ``'degraded'`` strengths: ``'empirical'`` (default),
+        the calibrated Judd-Wright law of each strength's mode, or
+        ``'stiffness'``, the ``sqrt(stiffness retention)`` heuristic
+        (:data:`~porosity_fe.StrengthDegradation`).
     """
 
     Vp: float
@@ -187,16 +187,15 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
     porosity_degradation : {'isotropic', 'directional'}
         See :data:`~porosity_fe.PorosityDegradation`.
     strengths : {'degraded', 'pristine'}
-        ``'degraded'`` (default) scales the strengths by the square root of
-        the stiffness retention, as the FE failure criteria do. That
-        heuristic is not calibrated: over the validation datasets the FE
-        strengths lose less than the coupons. ``'pristine'`` keeps the
+        ``'degraded'`` (default) scales the strengths as the FE failure
+        criteria do, by ``strength_degradation``. ``'pristine'`` keeps the
         material's strengths.
-    strength_degradation : {'stiffness', 'empirical'}
+    strength_degradation : {'empirical', 'stiffness'}
         The rule of the ``'degraded'`` strengths, as in the FE path
-        (:data:`~porosity_fe.StrengthDegradation`): ``'stiffness'``
-        (default), the heuristic above, or ``'empirical'``, the calibrated
-        Judd-Wright law of each strength's mode.
+        (:data:`~porosity_fe.StrengthDegradation`): ``'empirical'``
+        (default), the calibrated Judd-Wright law of each strength's mode, or
+        ``'stiffness'``, the square root of its stiffness retention, which
+        is not calibrated and loses less than the coupons do.
 
     Raises
     ------
@@ -673,17 +672,17 @@ def material_cards(material: MaterialProperties,
         CONSTANTS``, or ``MAT9`` (the 6 x 6 stiffness in the ply axes),
         with the strengths as comments.
     strengths : {'degraded', 'pristine', 'none'}
-        ``'degraded'`` (default): scaled by ``sqrt(stiffness retention)``
-        like the FE failure criteria, an uncalibrated heuristic that loses
-        less strength than coupon tests show. ``'pristine'``: the
-        material's own. ``'none'``: not written.
+        ``'degraded'`` (default): scaled like the FE failure criteria, by
+        ``strength_degradation``. ``'pristine'``: the material's own.
+        ``'none'``: not written.
     porosity_degradation : {'isotropic', 'directional'}
         See :data:`~porosity_fe.PorosityDegradation`.
-    strength_degradation : {'stiffness', 'empirical'}
+    strength_degradation : {'empirical', 'stiffness'}
         The rule of the ``'degraded'`` strengths
-        (:data:`~porosity_fe.StrengthDegradation`): ``'stiffness'``
-        (default), the heuristic above, or ``'empirical'``, the calibrated
-        Judd-Wright law of each strength's mode; the header says which.
+        (:data:`~porosity_fe.StrengthDegradation`): ``'empirical'``
+        (default), the calibrated Judd-Wright law of each strength's mode, or
+        ``'stiffness'``, the uncalibrated ``sqrt(stiffness retention)``
+        heuristic; the header says which.
     void_shape : str or three floats, optional
         The void shape. ``None`` (default) takes the field's, or
         ``'spherical'`` for a void fraction.

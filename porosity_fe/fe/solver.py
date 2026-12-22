@@ -238,19 +238,19 @@ class FESolver:
         the coupons and the ILSS specimen and 1.2-1.7 times on the flexure
         and fracture specimens. ``solver='cg'`` factorizes nothing. See the
         theory page, "Linear solvers and memory".
-    strength_degradation : {'stiffness', 'empirical'}, optional
+    strength_degradation : {'empirical', 'stiffness'}, optional
         Keyword-only. The rule that degrades the ply strengths with the
         local porosity (see :data:`StrengthDegradation` and
-        :func:`porosity_fe.fe.failure.degraded_strengths`). ``'stiffness'``
-        (default) scales each strength by the square root of its stiffness
-        retention, an uncalibrated heuristic that loses too little: every
-        existing result uses it. ``'empirical'`` scales each ply strength by
-        the calibrated Judd-Wright law of its mode at the element's own void
-        content, ``exp(-alpha Vp)`` (fibre tension, fibre compression,
-        transverse tension, in-plane shear, interlaminar shear; transverse
-        compression takes the shear coefficient). On the validation
-        database it brings the FE first-ply-failure strengths from a 21.7 %
-        mean absolute error to 6.7 %. The coefficients are fitted to
+        :func:`porosity_fe.fe.failure.degraded_strengths`). ``'empirical'``
+        (default) scales each ply strength by the calibrated Judd-Wright law
+        of its mode at the element's own void content, ``exp(-alpha Vp)``
+        (fibre tension, fibre compression, transverse tension, in-plane
+        shear, interlaminar shear; transverse compression takes the shear
+        coefficient). ``'stiffness'``, the default before 1.3.0, scales each
+        strength by the square root of its stiffness retention, an
+        uncalibrated heuristic that loses too little: over the validation
+        database the FE first-ply-failure strengths are off by 21.7 % on
+        average with it and by 6.7 % with ``'empirical'``. The coefficients are fitted to
         laminate coupons up to 5 % voids; a solve logs a warning when an
         element is beyond that. The stiffness, the stresses and the
         knockdown do not depend on it, so no cache does; :meth:`solve`
@@ -592,7 +592,7 @@ class FESolver:
             toughness is the pristine one whatever the law. No effect
             without a delaminated pair or without toughness data; an
             invalid value raises before anything is assembled.
-        strength_degradation : {'stiffness', 'empirical'}, optional
+        strength_degradation : {'empirical', 'stiffness'}, optional
             Keyword-only. The rule of the degraded ply strengths for this
             call; ``None`` (default) uses the solver's
             :attr:`strength_degradation`. Only the failure indices and the
@@ -916,7 +916,7 @@ class FESolver:
         >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
         >>> pf = PorosityField(mat, 0.03)
         >>> mesh = CompositeMesh(pf, mat, nx=4, ny=2, nz=8)
-        >>> fe = FESolver(mesh, mat, pf, strength_degradation='empirical')
+        >>> fe = FESolver(mesh, mat, pf)
         >>> r = fe.progressive_failure(resultants=(1, 0, 0))
         >>> round(r.first_ply_stress), round(r.ultimate_stress), round(r.retention, 2)
         (372, 831, 0.89)

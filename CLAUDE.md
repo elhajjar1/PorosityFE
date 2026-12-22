@@ -104,15 +104,18 @@ different numerical answers for the same inputs**, not the same answer:
   80 % of RAM or of a container's cgroup limit; `fe/_memory.py`, the model
   `refinement_study` plans with),
   and the knockdown's pristine reference follows `solver`, so `'cg'`
-  factorizes nothing. Strength degradation uses a
-  heuristic `strength ~ sqrt(stiffness_retention)` scaling (see
-  `degraded_strengths` in `fe/failure.py`); the opt-in
-  `strength_degradation='empirical'` (constructor, or `solve()` for one
-  call) puts each ply strength on the calibrated Judd-Wright law of its
-  mode at the element's `Vp` instead (`EMPIRICAL_STRENGTH_MODES`; `Z_t`
-  and `S_13` take their own mode's coefficient even when a stand-in fills
-  them). Only the failure quantities read the rule, so no cache is keyed on
-  it, and it must never become the default without the owner's decision.
+  factorizes nothing. Each ply strength follows the calibrated Judd-Wright
+  law of its mode at the element's `Vp` (`strength_degradation='empirical'`,
+  the default by the owner's decision of 2026-12-22;
+  `EMPIRICAL_STRENGTH_MODES`; `Z_t` and `S_13` take their own mode's
+  coefficient even when a stand-in fills them). `'stiffness'` (constructor,
+  or `solve()` for one call) is the uncalibrated heuristic
+  `strength ~ sqrt(stiffness_retention)` it replaced (`degraded_strengths` in
+  `fe/failure.py`), and the only rule under which
+  `porosity_degradation='directional'` touches the strengths. Only the failure
+  quantities read the rule, so no cache is keyed on it. A result or scenario
+  that records no rule used `'stiffness'`
+  (`_types._UNRECORDED_STRENGTH_DEGRADATION`): never read it as the default.
   `failure_criterion='larc04'` (`fe/larc.py`, NASA/TM-2005-213530, linear
   shear) takes fibre compression as kinking: `phi_0`, the friction
   coefficients and `g` are the *pristine* ply's (`larc04_constants`),
@@ -336,11 +339,10 @@ marks the normalization anchors the MAE and the figures leave out; the README
 copy in `screenshots/` is rendered at `savefig.dpi` 110).
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
 against the strength and modulus datasets, one solve per data point, and
-reports its MAE apart from the headline: the FE moduli match the data, the
-FE first-ply-failure strengths (the uncalibrated `sqrt` heuristic) do not.
-`--fe-strength empirical` runs the opt-in strength rule instead (6.67 %
-against 21.71 % on the strengths; its coefficients were fitted to these
-data). The full-database numbers of both are pinned by tests behind
+reports its MAE apart from the headline: 7.20 % on the moduli and 6.67 % on
+the first-ply-failure strengths (whose coefficients were fitted to these
+data). `--fe-strength stiffness` runs the old heuristic (21.71 %), and
+`--fe-ultimate` the ultimate loads. The full-database numbers of both are pinned by tests behind
 `POROSITY_FE_VALIDATION=1` (about a minute each).
 
 ### Streamlit app bootstrap
