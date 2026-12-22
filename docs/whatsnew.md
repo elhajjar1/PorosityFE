@@ -149,7 +149,9 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   `FESolver.ultimate_envelope` does it around a plane of in-plane loads. Over
   the seven tension datasets the FE error falls from 4.3 to 2.3 %. `porosity-analyze
   --progressive`, `validate_porosity --fe-ultimate` and a Results-tab panel run
-  it. See {doc}`theory/failure`, "Progressive failure", for what it assumes.
+  it. By default the stiffness a cracked ply keeps is an assumption;
+  `matrix_cracking='density'` works it out from the crack density. See
+  {doc}`theory/failure`, "Progressive failure".
 - **Fibre kinking (FE, opt-in)**: `failure_criterion='larc04'` runs the
   NASA LaRC04 criteria, in which the compressive strength of a porous ply
   follows from its shear strength and stiffness. From the calibrated shear

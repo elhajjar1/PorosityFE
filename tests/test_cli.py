@@ -1643,11 +1643,23 @@ class TestProgressiveOption:
             '--layup', '[0/90]_s', '--porosity-degradation', 'directional']) == 0
         assert 'compression, uniform_spherical: first ply fails at' in capsys.readouterr().out
 
+    def test_crack_density(self, small_material, tmp_path, capsys):
+        assert self._run(small_material, tmp_path, '--progressive', 'tension', '--plots',
+                         '--progressive-cracking', 'density') == 0
+        assert 'matrix cracks per mm' in capsys.readouterr().out
+        doc = json.loads((tmp_path / 'porosity_progressive_tension_uniform_spherical_3pct.json'
+                          ).read_text())
+        path = doc['progressive_failure']
+        assert path['matrix_cracking'] == 'density' and path['max_crack_density'] > 0
+
     @pytest.mark.parametrize('argv, message', [
         (['--progressive-matrix', '0.2'], '--progressive-matrix needs --progressive'),
         (['--progressive-criterion', 'hashin', '--progressive-matrix', '0.2'],
          'need --progressive'),
         (['--progressive', 'tension', '--progressive-matrix', '0.5'], 'must be in [1e-9, 0.5)'),
+        (['--progressive-cracking', 'density'], '--progressive-cracking needs --progressive'),
+        (['--progressive', 'tension', '--progressive-cracking', 'density',
+          '--progressive-matrix', '0.2'], 'leave out --progressive-matrix'),
         (['--progressive', 'bending'], "invalid choice: 'bending'"),
         (['--progressive', 'tension', '--progressive-criterion', 'tsai_wu'],
          "invalid choice: 'tsai_wu'")])

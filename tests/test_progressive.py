@@ -242,7 +242,8 @@ class TestAttribution:
         state = np.zeros((n, 3), dtype=bool)
         if damage is not None:
             state[0, damage] = True
-        hit, kind, _, mode = progressive._failures(model, field, state, criterion)
+        damage = dataclasses.replace(progressive._Damage.none(n), failed=state)
+        hit, kind, _, mode = progressive._failures(model, field, damage, criterion)
         assert hit[0] and not hit[1:].any()
         return progressive.DAMAGE_MODES[kind[0]], mode[0]
 
@@ -278,7 +279,7 @@ class TestAttribution:
         # A little fibre compression, or fibre tension would see the shear.
         field[0] = -1.0, -0.2 * m.sigma_2c, 0.0, 0.0, 0.0, 1.01 * m.tau_12
         hit = progressive._failures(
-            model, field, np.zeros((fe.mesh.n_elements, 3), bool), 'hashin')[0]
+            model, field, progressive._Damage.none(fe.mesh.n_elements), 'hashin')[0]
         assert not hit.any()
 
     def test_what_is_left_after_a_matrix_failure(self):

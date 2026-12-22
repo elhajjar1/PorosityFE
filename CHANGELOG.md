@@ -12,6 +12,36 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Crack density in progressive failure (FE, opt-in).**
+  `progressive_failure(matrix_cracking='density')`, also on
+  `ultimate_envelope`, works out the stiffness a cracked ply keeps instead of
+  assuming it (`porosity_fe.fe.ply_cracking`).
+  - **Method.** The one-dimensional stress transfer between cracks of NASA
+    CR-4472 (Nairn, 1992), with the next crack where the stress midway reaches
+    the ply's strength. The stiffness kept is then a function of the strain
+    alone, with no constant to choose; the material's stress-transfer constant
+    only gives the density itself (`ProgressiveFailure.crack_density`, cracks
+    per mm). Sliding cracks cost the shear stiffness, closed ones not the
+    transverse one.
+  - **What it changes.** A cracked ply holds about 0.7 of its strength. The
+    ultimate tension load of a quasi-isotropic coupon with free edges, 643 to
+    826 MPa by the assumed fraction, becomes 855 MPa. With gripped edges it
+    goes from 831 to 872 MPa. The tension validation error is the same (2.3 %):
+    those data do not tell the two apart.
+  - **How it was checked.** Against finite-element cells with explicit cracks
+    (fraction kept within 0.03 for opening and 0.04 for shear), the measured
+    crack densities of three AS4/3501-6 laminates (load about 6 % off, given
+    each laminate's own cracking strength), a measured glass/epoxy modulus (8 %
+    too high) and lamination theory with the continuous law.
+  - **Limits.** Failure from a free edge or a hole still depends on the
+    element size: that coupon gives 855, 833 and 784 MPa on ever finer
+    meshes, and an open-hole coupon 487 and 376. No in-situ strength, so thin
+    plies crack too early; no delamination from the crack tips; several times
+    the solves.
+  - **Where.** `porosity-analyze --progressive-cracking density` and the app's
+    progressive-failure panel; `matrix_cracking` and `max_crack_density` in the
+    export and the results schema.
+  - **Not changed:** the default, `'discount'`, bit for bit.
 - **Progressive failure: the ultimate load of a laminate (FE).**
   `FESolver.progressive_failure` follows the ply failures after the first one
   (`porosity_fe.fe.progressive`), and `FESolver.ultimate_envelope` does it
@@ -33,7 +63,7 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   - **What it assumes.** The stiffness a cracked ply keeps (`PlyDiscount`, a
     thousandth by default) is not fitted to data. With gripped edges the
     ultimate load hardly depends on it; for a quasi-isotropic coupon with free
-    edges it goes from 632 to 826 MPa between 0.001 and 0.2.
+    edges it goes from 643 to 826 MPa between 0.001 and 0.2.
   - **Criterion.** Maximum stress by default, or Hashin or LaRC04. Tsai-Wu
     does not say which mode fails and is refused.
   - **Where.** `porosity-analyze --progressive` (`--progressive-criterion`,

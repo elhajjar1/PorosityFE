@@ -39,6 +39,7 @@ from ..runners import (
     GROWTH_MAX_STEPS,
     OPEN_HOLE_DEFAULT_DIAMETER,
     OPEN_HOLE_DEFAULT_WIDTH,
+    PLY_CRACKING_LABELS,
     PROGRESSIVE_LOADS,
     buckling_unavailable_reason,
     envelope_unavailable_reason,
@@ -217,19 +218,27 @@ def _build_progressive_expander(result: dict) -> None:
         load = st.selectbox("Load", options=list(PROGRESSIVE_LOADS),
                             format_func=lambda k: PROGRESSIVE_LOADS[k][0],
                             key="progressive_load")
+        cracking = st.selectbox(
+            "Cracked plies keep", options=list(PLY_CRACKING_LABELS),
+            format_func=PLY_CRACKING_LABELS.__getitem__, key="progressive_cracking",
+            help="A fixed fraction is lost at the first crack (ply discount). With the "
+                 "crack density a ply keeps carrying load between its cracks and cracks "
+                 "further as the strain grows, with no fraction to choose.")
         matrix = st.number_input(
             "Stiffness a cracked ply keeps (fraction)", min_value=0.001, max_value=0.4,
             value=0.001, step=0.05, format="%.3f", key="progressive_matrix",
+            disabled=cracking != "discount",
             help="Of its transverse and shear moduli. 0.001 all but removes them "
                  "(ply discount, the conservative end). No value is fitted to data.")
-        params = (_config_to_key(result["config"]), load, float(matrix))
+        params = (_config_to_key(result["config"]), load,
+                  float(matrix) if cracking == "discount" else 0.001, cracking)
         if st.button("Run progressive failure", key="progressive_run"):
             st.session_state["progressive_params"] = params
         if st.session_state.get("progressive_params") != params:
             return
         with st.spinner("Following the ply failures..."):
             try:
-                out = run_progressive_cached(*params, result)
+                out = run_progressive_cached(*params[:3], result, params[3])
             except (ValueError, RuntimeError) as exc:
                 st.error(f"Progressive failure did not run: {exc}")
                 return

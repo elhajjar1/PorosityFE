@@ -43,10 +43,12 @@ _CRITERION_NAMES = {'tsai_wu': 'Tsai-Wu', 'hashin': 'Hashin',
 
 def _progressive_note(result) -> str:
     """What a progressive-failure figure rests on: criterion, strength rule
-    and the stiffness a failed ply keeps."""
+    and what a failed ply keeps."""
     note = _CRITERION_NAMES[result.failure_criterion]
     if result.strength_degradation != _DEFAULT_STRENGTH_DEGRADATION:
         note += f", {result.strength_degradation} strength rule"
+    if result.matrix_cracking == 'density':
+        return f"{note}; matrix cracking by crack density"
     keep = result.discount
     kept = f"{keep.matrix:g}" if keep.matrix == keep.fiber else \
         f"{keep.matrix:g} (matrix), {keep.fiber:g} (fibre)"

@@ -76,14 +76,17 @@ point at that tree). What has landed since, by pull request:
 | #253 | The LaRC04 criterion with fibre kinking (`failure_criterion='larc04'`): the compressive strength of a porous ply from its shear strength and stiffness, 9.0 % on the four compression datasets with nothing fitted to compression data |
 | #254 | Progressive failure (`FESolver.progressive_failure`, `ultimate_envelope`): ply discount after NASA/TP-1999-209107, checked step for step against lamination theory; the FE tension error falls from 4.3 % to 2.3 % at the ultimate load |
 | #255 | The calibrated strength rule is the FE default (owner's decision, 2026-12-22): FE strengths 6.7 % off over the validation database instead of 21.7 %; `strength_degradation='stiffness'` gives the old results exactly |
+| #256 | Crack density in progressive failure (`matrix_cracking='density'`, opt-in): the stiffness a cracked ply keeps from the stress transfer between its cracks (NASA CR-4472) instead of an assumed fraction, checked against explicit-crack cells and measured densities |
 
 Still open:
 
-- **Smaller FE follow-ups** (work): the stiffness a cracked ply keeps from a
-  crack-density model instead of an assumption (it moves the ultimate load of
-  a coupon with free edges by a third); a thermal residual stress in the
-  envelopes and in progressive failure; non-linear shear and in-situ strengths
-  in LaRC04.
+- **Smaller FE follow-ups** (work): in-situ strengths (a thin ply between
+  others cracks later than its own strength says, in progressive failure and
+  in LaRC04); a thermal residual stress in the envelopes and in progressive
+  failure; non-linear shear in LaRC04; a fracture energy for the fibres in
+  progressive failure, without which the ultimate load of a coupon with a hole
+  or free edges depends on the element size (487 against 376 MPa on two
+  open-hole meshes).
 - The toughness law's placeholder coefficients (#222), the power-law
   exponents, the contact reformulation under a thermal prestress, and the
   1.3.0 release (#217).
