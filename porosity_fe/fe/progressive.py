@@ -79,6 +79,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
+from ..homogenization import _degraded_composite_stiffness
 from ..io import (
     _UNITS_PROGRESSIVE_FAILURE,
     FORMAT_PROGRESSIVE_FAILURE,
@@ -86,10 +87,12 @@ from ..io import (
     _write_json,
 )
 from ..mesh import CompositeMesh
+from ..ply_stack import element_materials
 from . import _knockdown, _postprocess, failure
 from ._constrained_solve import free_dof_system, solve_constrained
 from ._load_cases import apply_boundary_conditions
 from .assembler import BoundaryHandler, GlobalAssembler, _mesh_ties
+from .fiber_fracture import FRACTURE_LOADINGS, FiberBand
 from .in_plane import _MIN_DIRECTIONS, IN_PLANE_RESULTANTS, _plane
 from .ply_cracking import N_LEVELS, PlyCracks, next_level
 
@@ -233,6 +236,8 @@ class ProgressiveFailure:
     crack_density : np.ndarray or None
         ``(n_elem,)`` matrix cracks per mm across the fibres of each ply at
         the highest load, with ``matrix_cracking='density'``.
+    fiber_fracture_energy : float or None
+        N/mm, as given.
     failure_criterion, strength_degradation, porosity_degradation : str
         As in :class:`~porosity_fe.FESolver`.
     thickness : float
@@ -267,6 +272,7 @@ class ProgressiveFailure:
     pristine: ProgressiveFailure | None = field(default=None, repr=False)
     matrix_cracking: str = 'discount'
     crack_density: np.ndarray | None = field(default=None, repr=False)
+    fiber_fracture_energy: float | None = None
 
     @property
     def n_steps(self) -> int:
@@ -342,6 +348,7 @@ class ProgressiveFailure:
             'matrix_cracking': self.matrix_cracking,
             'max_crack_density': None if self.crack_density is None
             else float(self.crack_density.max()),
+            'fiber_fracture_energy': self.fiber_fracture_energy,
             'collapse': self.collapse, 'load_tolerance': self.load_tolerance,
             'thickness': self.thickness,
             'n_steps': self.n_steps, 'stop': self.stop,
@@ -370,17 +377,19 @@ class ProgressiveFailure:
 @dataclass(frozen=True, eq=False)
 class _Damage:
     """``failed`` is ``(n_elem, 3)`` by :data:`DAMAGE_MODES`; ``level`` the
-    crack level of each element (:class:`PlyCracks`, 0 with ply discount) and
-    ``closed`` whether its cracks are held closed."""
+    crack level of each element (:class:`PlyCracks`, 0 with ply discount),
+    ``closed`` whether its cracks are held closed, and ``fiber`` the softening
+    level of its fibres (:class:`FiberBand`, 0 without a fracture energy)."""
 
     failed: np.ndarray
     level: np.ndarray
     closed: np.ndarray
+    fiber: np.ndarray
 
     @classmethod
     def none(cls, n: int) -> _Damage:
         return cls(np.zeros((n, 3), dtype=bool), np.zeros(n, dtype=np.intp),
-                   np.zeros(n, dtype=bool))
+                   np.zeros(n, dtype=bool), np.zeros(n, dtype=np.intp))
 
     @property
     def lost(self) -> np.ndarray:
@@ -389,9 +398,11 @@ class _Damage:
 
     @property
     def modes(self) -> np.ndarray:
-        """``(n_elem, 3)`` failures, a cracked matrix among them."""
+        """``(n_elem, 3)`` failures, a cracked matrix and softened fibres
+        among them."""
         modes = self.failed.copy()
         modes[:, _MATRIX] |= self.level > 0
+        modes[:, _FIBER] |= self.fiber > 0
         return modes
 
 
@@ -400,7 +411,8 @@ class _DamagedModel:
 
     def __init__(self, fe_solver: FESolver, mesh: CompositeMesh, discount: PlyDiscount,
                  solver: Literal['direct', 'cg', 'minres'], rtol: float,
-                 matrix_cracking: str = 'discount') -> None:
+                 matrix_cracking: str = 'discount', loading: str | None = None,
+                 fiber_fracture_energy: float | None = None) -> None:
         self.mesh = mesh
         self.cracks = PlyCracks(mesh, fe_solver._laminate) \
             if matrix_cracking == 'density' else None
@@ -421,11 +433,34 @@ class _DamagedModel:
             evictable=(fe_solver._lu_cache, fe_solver._contact_lu_cache))
         self._solve = functools.partial(solve_constrained, system=system,
                                         ties=_mesh_ties(mesh), solver=solver, rtol=rtol)
+        self.band = None if fiber_fracture_energy is None else FiberBand(
+            mesh, fiber_fracture_energy, *self._along_the_fibers(  # type: ignore[arg-type]
+                -1.0 if loading == 'compression' else 1.0), float(discount.fiber))
+
+    def _along_the_fibers(self, sign: float) -> tuple[np.ndarray, np.ndarray]:
+        """Strength (tensile, or compressive for ``sign=-1``) and modulus of
+        every element along its fibres, at its porosity."""
+        mesh = self.mesh
+        unit = np.zeros((mesh.n_elements, 1, 6))
+        unit[..., 0] = sign
+        index = self.indices(unit, 'max_stress')['fiber_t' if sign > 0 else 'fiber_c']
+        # A void element has no index and nothing to break.
+        strength = 1.0 / np.where(index > 0.0, index, index.max())
+        materials, ids = element_materials(mesh, self.laminate)
+        porosity = np.mean(np.asarray(mesh.porosity, dtype=float)[mesh.elements], axis=1)
+        cases, inverse = np.unique(np.column_stack((ids, porosity)), axis=0, return_inverse=True)
+        modulus = np.array([1.0 / np.linalg.inv(_degraded_composite_stiffness(
+            float(Vp), self.radii, materials[int(k)],
+            porosity_degradation=self.porosity_degradation))[0, 0] for k, Vp in cases])
+        return strength, modulus[inverse.reshape(-1)]
 
     def _apply(self, damage: _Damage) -> None:
         kept = np.ones((self.mesh.n_elements, 6))
         if self.cracks is not None:
             kept = self.cracks.state(damage.level, damage.closed)[0]
+        if self.band is not None:
+            kept[:, _LOST[_FIBER]] *= self.band.state(damage.fiber)[0][:, None]
+            kept = np.maximum(kept, 1e-9)
         for k, factor in enumerate(self._factors):
             cut = damage.failed[:, k, None] & _LOST[k]
             kept[cut] = np.minimum(kept[cut], factor)
@@ -433,10 +468,15 @@ class _DamagedModel:
 
     def carried(self, stress: np.ndarray, damage: _Damage) -> np.ndarray:
         """The ply stresses the criterion sees: none in the modes that have
-        failed, those midway between the cracks in a cracked ply."""
+        failed, those midway between the cracks in a cracked ply, and in the
+        fibres of the band the stress over what is left of their strength."""
         out = np.where(damage.lost[:, None, :], 0.0, stress)
         if self.cracks is not None:
             out *= self.cracks.state(damage.level, damage.closed)[1][:, None, :]
+        if self.band is not None:
+            # The law spreads one crack over the element: it sees the element's
+            # mean stress, not the highest at its integration points.
+            out[..., 0] = (out[..., 0].mean(axis=1) * self.band.state(damage.fiber)[1])[:, None]
         # Round-off in what carries no load would otherwise fail at some
         # astronomical strain.
         out[np.abs(out) < 1e-9 * np.abs(stress).max()] = 0.0
@@ -535,7 +575,20 @@ def _advance(model: _DamagedModel, damage: _Damage, stress: np.ndarray,
     neighbour to load it again, or is out of levels. One that splits the ply
     from the next is an interlaminar failure.
     """
-    failed, level, closed = damage.failed.copy(), damage.level, damage.closed
+    failed, level, closed, fiber = (damage.failed.copy(), damage.level, damage.closed,
+                                    damage.fiber)
+    if model.band is not None and np.any(hit & (kind == _FIBER)):
+        # The two elements of a pair are one crack: the further one leads.
+        band, along = model.band, model.ratios(stress, [0])
+        breaks = hit & (kind == _FIBER)
+        wanted = np.where(breaks, next_level(
+            fiber, np.maximum(along['fiber_t'], along['fiber_c']), len(band.levels)), fiber)
+        on = band.elements
+        wanted[on] = np.maximum(wanted[on], wanted[band.partner[on]])
+        gone = wanted > band.last
+        failed[gone, _FIBER] = True
+        fiber = np.minimum(wanted, band.last)
+        hit = hit & ~breaks
     if model.cracks is not None and np.any(hit & (kind == _MATRIX)):
         across, through = model.ratios(stress, _ACROSS), model.ratios(stress, _THROUGH)
         cracking = np.maximum(across['matrix_t'], across['shear'])
@@ -552,7 +605,7 @@ def _advance(model: _DamagedModel, damage: _Damage, stress: np.ndarray,
         hit = hit & ~cracks
     where = np.flatnonzero(hit)
     failed[where, kind[where]] = True
-    return _Damage(failed, level, closed), kind
+    return _Damage(failed, level, closed, fiber), kind
 
 
 def _solve_state(state: _State, damage: _Damage) -> tuple[np.ndarray, float, _Damage]:
@@ -612,8 +665,9 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
         damage, kind = _advance(model, damage, level * carried, hit, kind)
         # Name the step after a failure that is final, if there is one, not
         # after a ply that cracks a little further.
-        if model.cracks is not None:
-            final = np.flatnonzero((damage.failed & ~before.failed).any(axis=1))
+        if model.cracks is not None or model.band is not None:
+            final = np.flatnonzero((damage.failed & ~before.failed).any(axis=1)
+                                   | (damage.fiber > before.fiber) & hit)
             if final.size and first not in final:
                 first = int(final[np.argmax(index[final])])
         rows['strain'].append(strain)
@@ -683,6 +737,26 @@ def _check_options(fe_solver: FESolver, criterion: str, discount: PlyDiscount | 
     return discount
 
 
+def _check_fiber_fracture(mesh: CompositeMesh, energy: float | None, loading: str | None,
+                          criterion: str) -> None:
+    """Refuse a fibre fracture energy where there is no net section to break."""
+    if energy is None:
+        return
+    if isinstance(energy, bool) or not isinstance(energy, (int, float, np.number)) \
+            or not math.isfinite(float(energy)) or float(energy) <= 0.0:
+        raise ValueError(f"fiber_fracture_energy must be a positive energy per area in "
+                         f"N/mm (kJ/m2), got {energy!r}.")
+    if not hasattr(mesh, 'net_section_nodes') or loading not in FRACTURE_LOADINGS:
+        raise ValueError(
+            f"fiber_fracture_energy breaks the fibres across the net section of an open-hole "
+            f"coupon: build the mesh with CompositeMesh.for_open_hole and give "
+            f"loading={' or '.join(map(repr, FRACTURE_LOADINGS))}. Without a hole the strength "
+            f"of the fibres decides, not their energy.")
+    if criterion != 'max_stress':
+        raise ValueError(f"fiber_fracture_energy needs failure_criterion='max_stress', whose "
+                         f"fibre modes hold no shear, got {criterion!r}.")
+
+
 def _column(mesh: CompositeMesh) -> CompositeMesh | None:
     """One column of elements that stands for ``mesh`` under in-plane
     resultants, or ``None`` where porosity, voids or plies vary in the plane.
@@ -730,6 +804,7 @@ def progressive_failure(
         failure_criterion: Literal['max_stress', 'hashin', 'larc04'] = 'max_stress',
         discount: PlyDiscount | None = None,
         matrix_cracking: Literal['discount', 'density'] = 'discount',
+        fiber_fracture_energy: float | None = None,
         reference: bool = True, collapse: float = 0.5, load_tolerance: float = 0.02,
         max_steps: int = 300,
         solver: Literal['direct', 'cg', 'minres'] = 'direct', rtol: float = 1e-9,
@@ -767,6 +842,14 @@ def progressive_failure(
         ``discount`` is then left for the plies that are crushed, split from
         the next, or have no neighbour of another angle. Takes several times
         the solves.
+    fiber_fracture_energy : float, optional
+        Energy to break the fibres (N/mm, which is kJ/m2), in the sense of
+        the load: the notched strength of an open-hole coupon in tension or
+        compression that does not fall with the element size
+        (:mod:`porosity_fe.fe.fiber_fracture`). The fibres then break only
+        across the net section, and soften instead of letting go. It is a
+        measured property and has no default: 81.5 in tension and 106.3 in
+        compression for IM7/8552 (Camanho, Maimi and Davila, 2007).
     reference : bool
         Follow the pristine laminate too, for
         :attr:`ProgressiveFailure.retention` (doubles the work).
@@ -796,6 +879,7 @@ def progressive_failure(
             f"Progressive failure follows the load cases {list(_COUPON_LOADINGS)}, "
             f"got {loading!r}.")
     direction = None if resultants is None else _checked_direction(resultants)
+    _check_fiber_fracture(fe_solver.mesh, fiber_fracture_energy, loading, failure_criterion)
     discount = _check_options(fe_solver, failure_criterion, discount, matrix_cracking,
                               collapse, load_tolerance, max_steps)
     mesh = fe_solver.mesh
@@ -804,7 +888,8 @@ def progressive_failure(
     mesh = mesh if column is None else column
 
     def path(on: CompositeMesh, pristine: ProgressiveFailure | None) -> ProgressiveFailure:
-        model = _DamagedModel(fe_solver, on, discount, solver, rtol, matrix_cracking)
+        model = _DamagedModel(fe_solver, on, discount, solver, rtol, matrix_cracking,
+                              loading, fiber_fracture_energy)
         thickness = float(on.L_z)
 
         def state(damage: _Damage) -> tuple[np.ndarray, float]:
@@ -832,6 +917,8 @@ def progressive_failure(
                 float(direction[0]), float(direction[1]), float(direction[2])),
             collapse=float(collapse), load_tolerance=float(load_tolerance),
             discount=discount, matrix_cracking=matrix_cracking,
+            fiber_fracture_energy=None if fiber_fracture_energy is None
+            else float(fiber_fracture_energy),
             failure_criterion=failure_criterion,
             strength_degradation=fe_solver.strength_degradation,
             porosity_degradation=fe_solver.porosity_degradation,

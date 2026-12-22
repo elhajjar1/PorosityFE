@@ -259,6 +259,14 @@ reported density. The criterion then sees the stress midway between cracks
 (`_DamagedModel.carried`), never the average; crushed plies, plies split from
 the next and blocks without a neighbour of another angle still take the
 discount. The default path must stay bit-identical to ply discount.
+`fiber_fracture_energy=` (`fe/fiber_fracture.py`, open-hole meshes and
+`max_stress` only) softens the fibres of one band of elements across the net
+section (`FiberBand`, `_Damage.fiber`; the two columns of a pair share their
+level) and lets no other fibres break: without the band the 0 degree softening
+spreads and nothing converges. The staircase's peaks must lie on the law (an
+energy-averaged step hardens on fine meshes) and the band reads the element
+mean of the fibre stress. The energy has no default. The published open-hole
+strengths are behind `POROSITY_FE_NOTCH_BENCH=1` (`tests/test_fiber_fracture.py`).
 
 ### Hybrid laminates
 

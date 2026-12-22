@@ -207,7 +207,12 @@ and the summary line gives the stress concentration against Lekhnitskii's
 orthotropic plate with Tan's finite-width correction. With
 ``--point-stress-distance D0`` (mm, the material's, no default) the block and
 the line add the Whitney-Nuismer point-stress factor (see :doc:`theory/fe`,
-"Open-hole coupons").
+"Open-hole coupons"). ``--fiber-fracture-energy G`` (N/mm, in the sense of the
+load; measured, no default) adds the strength of the coupon with its hole
+beside the void-free one's, by progressive failure with crack densities, in
+``porosity_open_hole_strength_<load>_<config>_<Vp>.json``. It takes minutes for
+a few plies: give one repeat of a repeated layup (see :doc:`theory/failure`,
+"Strength of a coupon with a hole").
 
 .. code-block:: bash
 

@@ -127,14 +127,15 @@ def group_half_thickness(mesh: CompositeMesh) -> np.ndarray:
     return np.where(bottom & top, np.inf, half).ravel()
 
 
-def next_level(level: np.ndarray, ratio: np.ndarray) -> np.ndarray:
-    """The crack level of plies at ``level`` whose stress midway between the
-    cracks is ``ratio`` (>= 1) times the strength: that of the strain they are
-    at, which is ``ratio`` times the one their level lasts to."""
+def next_level(level: np.ndarray, ratio: np.ndarray, last: int = N_LEVELS) -> np.ndarray:
+    """The crack level (at most ``last``) of plies at ``level`` whose stress
+    midway between the cracks is ``ratio`` (>= 1) times the strength: that of
+    the strain they are at, which is ``ratio`` times the one their level lasts
+    to."""
     beyond = np.log(np.maximum(ratio, 1.0)) / np.log(LEVEL_RATIO)
     # Just past the end of a level is the next one.
     up = np.maximum(np.ceil(beyond - 1e-9), 1.0)
-    return np.minimum(level + up, N_LEVELS).astype(np.intp)
+    return np.minimum(level + up, last).astype(np.intp)
 
 
 class PlyCracks:

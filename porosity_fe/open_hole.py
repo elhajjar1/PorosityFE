@@ -80,6 +80,10 @@ class OpenHoleGeometry:
     end_cap : float
         Longest end-block element (mm): 18 element-layer thicknesses, or the
         square's side elements if longer.
+    band_width : float or None
+        Width (mm) of a band of two element columns across the net section,
+        straight from the hole to the edge; ``None`` where the columns fan out
+        from the hole like the others.
     """
 
     hole_diameter: float
@@ -91,6 +95,7 @@ class OpenHoleGeometry:
     radial_growth: float
     n_end: int
     end_cap: float = math.inf
+    band_width: float | None = None
 
     @property
     def radius(self) -> float:
@@ -157,8 +162,10 @@ def _open_hole_quads(g: OpenHoleGeometry) -> tuple[np.ndarray, np.ndarray]:
     The ring: node ``(r, c)`` is ``r * 4 n_c + c``, ``c`` around the hole
     from -45 degrees (counter-clockwise, periodic) and ``r`` outward, on the
     straight line from the hole point at its angle to the point of the
-    square's side at the same fraction of the side. Then the right and left
-    end blocks, which share the ring's outer nodes on the square's sides.
+    square's side at the same fraction of the side. With a ``band_width`` the
+    lines next to the net section run straight across at half of it, and the
+    others share what is left of their quarter. Then the right and left end
+    blocks, which share the ring's outer nodes on the square's sides.
     """
     nc, nr, ne = g.n_circumferential, g.n_radial, g.n_end
     m = 4 * nc
@@ -177,6 +184,24 @@ def _open_hole_quads(g: OpenHoleGeometry) -> tuple[np.ndarray, np.ndarray]:
                                         yc + a - 2.0 * a * s[side == 2]))
     outer[side == 3] = np.column_stack((xc - a + 2.0 * a * s[side == 3],
                                         np.full((side == 3).sum(), yc - a)))
+    if g.band_width is not None:
+        h = 0.5 * g.band_width
+        # Columns 1 to nc / 2 from the net section, the last at the corner.
+        j = np.arange(1, nc // 2 + 1)
+        part = (j - 1) / (nc // 2 - 1)
+        lean = np.arcsin(h / R)
+        lean = lean + (0.25 * np.pi - lean) * part
+        shift = h + (a - h) * part
+        for middle, up in ((3 * nc // 2, 1.0), (7 * nc // 2, -1.0)):
+            for way in (-1, 1):
+                k = (middle + way * j) % m
+                # Counter-clockwise from the top is towards -x, from the
+                # bottom towards +x.
+                x_sign = -up * way
+                inner[k] = np.column_stack((xc + x_sign * R * np.sin(lean),
+                                            yc + up * R * np.cos(lean)))
+                outer[k] = np.column_stack((xc + x_sign * shift,
+                                            np.full(len(j), yc + up * a)))
     q = g.radial_growth
     r = np.arange(nr + 1, dtype=float)
     t = r / nr if q == 1.0 else (q ** r - 1.0) / (q ** nr - 1.0)
@@ -566,12 +591,27 @@ def open_hole_analysis(results: FieldResults, mesh: OpenHoleMesh) -> OpenHoleAna
         laminate_constants={'E_x': E_x, 'E_y': E_y, 'G_xy': G_xy, 'nu_xy': nu})
 
 
+def notched_strength_mesh(porosity_field: PorosityField,
+                          material: MaterialProperties | PlyStack, *,
+                          hole_diameter: float = _ASTM_HOLE, width: float = _ASTM_WIDTH,
+                          ply_angles: list[float] | str | None = 'QI') -> OpenHoleMesh:
+    """The open-hole coupon as :func:`~porosity_fe.progressive_failure` with a
+    ``fiber_fracture_energy`` is best run: a narrow band across the net
+    section, coarse elsewhere, two widths long, at a fraction of the default
+    mesh's work."""
+    return build_open_hole_mesh(
+        porosity_field, material, hole_diameter=hole_diameter, width=width, length=2.0 * width,
+        n_circumferential=8, n_radial=8, ply_angles=ply_angles,
+        band_width=min(1.0, 0.25 * hole_diameter))
+
+
 def build_open_hole_mesh(porosity_field: PorosityField, material: MaterialProperties | PlyStack, *,
                          hole_diameter: float = _ASTM_HOLE, width: float = _ASTM_WIDTH,
                          length: float | None = None, n_circumferential: int = 12,
                          n_radial: int = 16, radial_growth: float | None = None,
                          nz: int | None = None,
-                         ply_angles: list[float] | str | None = 'QI') -> OpenHoleMesh:
+                         ply_angles: list[float] | str | None = 'QI',
+                         band_width: float | None = None) -> OpenHoleMesh:
     """The mesh of :meth:`CompositeMesh.for_open_hole`; see there."""
     D, W = _positive('hole_diameter', hole_diameter), _positive('width', width)
     if D / W > _MAX_D_OVER_W:
@@ -594,6 +634,13 @@ def build_open_hole_mesh(porosity_field: PorosityField, material: MaterialProper
         if not (math.isfinite(growth) and growth >= 1.0):
             raise ValueError(f"radial_growth must be a finite number >= 1, got "
                              f"{radial_growth!r}.")
+    if band_width is not None:
+        band_width = _positive('band_width', band_width)
+        # Narrower than the two fanned columns it replaces, at the corner too.
+        widest = 2.0 * R * math.sin(math.pi / nc)
+        if band_width > widest:
+            raise ValueError(f"band_width must be at most {widest:.3g} mm with this hole and "
+                             f"n_circumferential={nc}, got {band_width:g}.")
     if nz is None:
         from .pipeline import _default_mesh_resolution
         nz = _default_mesh_resolution(material.n_plies, ply_angles)[2]
@@ -602,6 +649,6 @@ def build_open_hole_mesh(porosity_field: PorosityField, material: MaterialProper
     geometry = OpenHoleGeometry(
         hole_diameter=D, width=W, length=L, center=(0.5 * L, 0.5 * W),
         n_circumferential=nc, n_radial=nr, radial_growth=growth, n_end=n_end,
-        end_cap=cap)
+        end_cap=cap, band_width=band_width)
     return OpenHoleMesh(porosity_field, material, geometry=geometry, nz=nz,
                         ply_angles=ply_angles)

@@ -54,7 +54,9 @@ cohesive zone or R-curve; in the app's Results tab and
 D6484 coupon around its hole, and `open_hole_analysis` gives the stress
 concentration against Lekhnitskii's orthotropic plate and the Whitney-Nuismer
 notched-strength factors (`porosity-analyze --open-hole`, an app panel; see
-{doc}`theory/fe`).
+{doc}`theory/fe`). `progressive_failure(fiber_fracture_energy=...)` predicts the
+strength of the coupon from ply properties, with no distance to fit
+({doc}`theory/failure`, "Strength of a coupon with a hole").
 
 **Hybrid laminates.** A `PlyStack` gives every ply its own material and
 thickness and stands in for the material of the FE path: each element takes
