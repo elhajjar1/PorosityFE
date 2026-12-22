@@ -1212,7 +1212,7 @@ class TestFEFailureSummary:
         fe = ilss_by_criterion["tsai_wu"]["fe_field"]
         assert values["Max FI (domain)"] == f"{fe.max_failure_index:.4g}"
         assert modes == []
-        assert "Pick Hashin" in caption
+        assert "Pick Hashin or LaRC04" in caption
 
     def test_hashin_shows_delamination_onset(self, ilss_by_criterion):
         result = ilss_by_criterion["hashin"]

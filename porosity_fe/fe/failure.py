@@ -22,15 +22,18 @@ from ..empirical import _VP_CALIBRATION_MAX, Calibration, _kd_judd_wright
 from ..homogenization import (
     _DEFAULT_POROSITY_DEGRADATION,
     _check_porosity_degradation,
+    _degraded_composite_stiffness,
     _mt_effective_stiffness,
 )
 from ..materials import MaterialProperties
 from ..ply_stack import PlyStack
+from . import larc
 from .element import VOID_VP_THRESHOLD
 
 #: Failure criteria accepted by :func:`evaluate_failure` and
 #: :meth:`FESolver.solve <porosity_fe.fe.solver.FESolver.solve>`.
-SUPPORTED_FAILURE_CRITERIA: tuple[str, ...] = ('tsai_wu', 'hashin', 'max_stress')
+SUPPORTED_FAILURE_CRITERIA: tuple[str, ...] = (
+    'tsai_wu', 'hashin', 'max_stress', 'larc04')
 
 # STRENGTH_DEGRADATIONS (imported above): the rules that degrade the ply
 # strengths with porosity, ``FESolver(..., strength_degradation=...)``; see
@@ -61,6 +64,16 @@ EMPIRICAL_STRENGTH_MODES: dict[str, str] = {
 #: Void content up to which the empirical coefficients are calibrated
 #: (``Vp <= 0.05``); beyond it ``'empirical'`` strengths are extrapolated.
 EMPIRICAL_STRENGTH_VP_MAX: float = _VP_CALIBRATION_MAX
+
+
+def _check_criterion_material(criterion: str,
+                              material: MaterialProperties | PlyStack) -> None:
+    """Raise ``ValueError`` for a ply ``criterion`` cannot describe: with
+    ``'larc04'``, one whose compressive strength is not a kinking load
+    (:func:`~porosity_fe.fe.larc.larc04_constants`)."""
+    if criterion == 'larc04':
+        for m in (material.materials if isinstance(material, PlyStack) else (material,)):
+            larc.larc04_constants(m)
 
 
 def _check_strength_degradation(strength_degradation: str) -> str:
@@ -182,6 +195,7 @@ _S13_STAND_IN: dict[str, str] = {
     'tsai_wu': 'tau_12',
     'max_stress': 'tau_12',
     'hashin': 'tau_ilss',
+    'larc04': 'tau_ilss',
     'brewer_lagace': 'tau_ilss',
     'ye': 'tau_ilss',
 }
@@ -622,6 +636,32 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
             'delamination': float('nan'),
         }
 
+    if criterion == 'larc04':
+        active = np.flatnonzero(~skip)
+        if not active.size:
+            return 0.0, per_elem_fi, best_mode_indices
+        ply = _larc04_point_ply(material, void_shape_radii, elem_Vp_all[active],
+                                stress_local.shape[1], porosity_degradation,
+                                strength_degradation)
+        modes = larc.larc04_modes(stress_local[active].reshape(-1, 6), ply)
+        by_point = {k: v.reshape(active.size, -1) for k, v in modes.items()}
+        if not np.all(np.isfinite(by_point['max_fi'])):
+            bad = active[int(np.argmax(~np.isfinite(by_point['max_fi']).all(axis=1)))]
+            raise ValueError(
+                f"larc04 failure index is non-finite at element {bad} "
+                f"(Vp={float(elem_Vp_all[bad]):.4f}).")
+        per_elem_fi[active] = by_point['max_fi'].max(axis=1)
+        if per_mode is not None:
+            for k in MODE_KEYS:
+                per_mode[k][active] = by_point[k].max(axis=1)
+        worst = np.unravel_index(int(np.argmax(by_point['max_fi'])),
+                                 by_point['max_fi'].shape)
+        max_fi = float(by_point['max_fi'][worst])
+        if max_fi > 0.0:
+            best_mode_indices = {'max_fi': max_fi,
+                                 **{k: float(by_point[k][worst]) for k in MODE_KEYS}}
+        return max_fi, per_elem_fi, best_mode_indices
+
     # The optional interlaminar strengths reach the criteria only when the
     # material sets one, or when the directional degradation or the
     # empirical strength rule supplies them with their own ratios, so the
@@ -693,6 +733,59 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
                 }
 
     return float(max_fi), per_elem_fi, best_mode_indices
+
+
+
+def _larc04_point_ply(material: MaterialProperties, void_shape_radii: tuple,
+                      elem_Vp: np.ndarray, n_gp: int,
+                      porosity_degradation: PorosityDegradation,
+                      strength_degradation: StrengthDegradation) -> larc.Larc04Ply:
+    """The LaRC04 properties at every Gauss point of the elements with the
+    void contents ``elem_Vp``: the pristine ply's constants, and each
+    element's degraded strengths and ``G_12`` (that of its stiffness)."""
+    constants = larc.larc04_constants(material)
+    vps, inverse = np.unique(elem_Vp, return_inverse=True)
+    rows = []
+    for v in vps:
+        vp = float(v)
+        G12 = _degraded_composite_stiffness(
+            vp, void_shape_radii, material,
+            porosity_degradation=porosity_degradation)[5, 5]
+        rows.append(larc.larc04_ply(
+            constants,
+            degraded_strengths(material, void_shape_radii, vp,
+                               porosity_degradation=porosity_degradation,
+                               strength_degradation=strength_degradation),
+            G12,
+            degraded_interlaminar_strengths(
+                material, void_shape_radii, vp,
+                porosity_degradation=porosity_degradation, criterion='larc04',
+                strength_degradation=strength_degradation)))
+    table = np.array(rows, dtype=float)[np.asarray(inverse).reshape(-1)]
+    return larc.Larc04Ply(*np.repeat(table, n_gp, axis=0).T)
+
+
+def _larc04_point_load_factors(prestress: np.ndarray, stress: np.ndarray,
+                               ply: larc.Larc04Ply, *, minimum_only: bool = False
+                               ) -> np.ndarray:
+    """LaRC04 load factor of ``(n, 6)`` stresses on a fixed pre-stress: the
+    modes with a closed form (fibre tension, matrix tension, delamination)
+    by :func:`_piece_load_factor`, then the others below that."""
+    shear = 1.0 / ply.SL ** 2
+    inter, inter13 = 1.0 / ply.S23 ** 2, 1.0 / ply.S13 ** 2
+    pieces: list[tuple[tuple[int, bool], dict, dict]] = [
+        ((0, True), {}, {0: 1.0 / ply.Xt}),                                  # fiber_t
+        ((1, True), {1: ply.g / ply.Yt ** 2, 3: ply.k23 * shear, 5: shear},  # matrix_t
+         {1: (1.0 - ply.g) / ply.Yt}),
+        ((2, True), {2: 1.0 / ply.Zt ** 2, 3: inter, 4: inter13}, {}),       # delamination
+        ((2, False), {3: inter, 4: inter13}, {}),
+    ]
+    closed = np.minimum.reduce([
+        _piece_load_factor(prestress, stress, cond, quad, lin)
+        for cond, quad, lin in pieces])
+    return larc.larc04_load_factors(prestress, stress, ply, closed,
+                                    minimum_only=minimum_only)
+
 
 def _evaluate_failure_by_material(
         stress_local: np.ndarray, porosity: np.ndarray, elements: np.ndarray,
@@ -1243,10 +1336,15 @@ def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
                           element_material_ids: np.ndarray | None = None,
                           strength_degradation: StrengthDegradation =
                           _DEFAULT_STRENGTH_DEGRADATION,
+                          minimum_only: bool = False,
                           ) -> np.ndarray:
     """Per-element first-failure load factor ``(n_elem,)``, ``inf`` where skipped.
 
     See :func:`first_ply_failure_load_factor`, which returns the minimum.
+    ``minimum_only`` lets a criterion solved numerically (LaRC04) stop once
+    the smallest entry and its element are known: every other entry is then
+    an upper bound of that element's own load factor. The closed-form
+    criteria ignore it.
     """
     if criterion not in SUPPORTED_FAILURE_CRITERIA:
         raise ValueError(
@@ -1264,13 +1362,34 @@ def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
                     stress_local, porosity, elements, mat, void_shape_radii,
                     criterion, voids, prestress_local=prestress_local,
                     porosity_degradation=porosity_degradation,
-                    strength_degradation=strength_degradation)
+                    strength_degradation=strength_degradation,
+                    minimum_only=minimum_only)
                 for mat, voids in groups])
         material = groups[0][0]
     assert isinstance(material, MaterialProperties)
     elem_Vp_all, skip = _element_porosity_and_skip(porosity, elements, void_elements)
     lam_e = np.full(stress_local.shape[0], np.inf)
     active = np.flatnonzero(~skip)
+    if criterion == 'larc04':
+        if not active.size:
+            return lam_e
+        n_gp = stress_local.shape[1]
+        ply = _larc04_point_ply(material, void_shape_radii, elem_Vp_all[active], n_gp,
+                                porosity_degradation, strength_degradation)
+        load = np.asarray(stress_local, dtype=float)[active].reshape(-1, 6)
+        if prestress_local is None:
+            pre = np.zeros_like(load)
+        else:
+            fixed = np.asarray(prestress_local, dtype=float)
+            if fixed.shape != stress_local.shape:
+                raise ValueError(
+                    f"prestress_local has shape {fixed.shape}, expected "
+                    f"{stress_local.shape} (the shape of stress_local).")
+            pre = fixed[active].reshape(-1, 6)
+        lam_e[active] = _larc04_point_load_factors(
+            pre, load, ply, minimum_only=minimum_only).reshape(
+            active.size, n_gp).min(axis=1)
+        return lam_e
     strengths_by_vp: dict[float, tuple[float, float, float, float, float, float]] = {}
 
     def strengths_of(vp: float) -> tuple[float, float, float, float, float, float]:
@@ -1392,5 +1511,5 @@ def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray
         criterion, void_elements, prestress_local=prestress_local,
         porosity_degradation=porosity_degradation,
         element_material_ids=element_material_ids,
-        strength_degradation=strength_degradation)
+        strength_degradation=strength_degradation, minimum_only=True)
     return float(lam_e.min()) if lam_e.size else float('inf')

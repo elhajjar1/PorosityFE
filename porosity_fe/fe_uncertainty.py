@@ -114,6 +114,9 @@ class FEUncertainty:
         The rule of the ply strengths behind every failure index and load
         factor (:data:`~porosity_fe.StrengthDegradation`): ``'stiffness'``
         unless the study was run with ``strength_degradation='empirical'``.
+    failure_criterion : str
+        The failure criterion behind them (``'tsai_wu'`` unless the study
+        was run with another ``failure_criterion=``).
     """
 
     loading: str
@@ -132,6 +135,7 @@ class FEUncertainty:
     mesh: tuple[int, int, int] = (0, 0, 0)
     open_hole: dict[str, float] | None = None
     strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
+    failure_criterion: str = 'tsai_wu'
 
     @property
     def outputs(self) -> tuple[str, ...]:
@@ -214,6 +218,7 @@ class FEUncertainty:
             'mesh': list(self.mesh),
             'open_hole': None if self.open_hole is None else dict(self.open_hole),
             'strength_degradation': self.strength_degradation,
+            'failure_criterion': self.failure_criterion,
             'percentiles': list(self.percentiles),
             'nominal': {k: finite_or_none(v) for k, v in self.nominal.items()},
             'statistics': {k: self.statistics(k) for k in self.samples},
@@ -504,7 +509,8 @@ def fe_porosity_uncertainty(
         nominal={k: nominal[k] for k in recorded}, samples=samples, inputs=inputs,
         mesh=(int(nx), int(ny), int(nz)), open_hole=hole_record if hole is not None else None,
         strength_degradation=str(solve_kwargs.get(
-            'strength_degradation', _DEFAULT_STRENGTH_DEGRADATION)))
+            'strength_degradation', _DEFAULT_STRENGTH_DEGRADATION)),
+        failure_criterion=str(solve_kwargs.get('failure_criterion') or 'tsai_wu'))
 
 
 def save_fe_uncertainty_to_json(study: FEUncertainty, filename: str | os.PathLike, *,

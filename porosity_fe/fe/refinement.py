@@ -816,7 +816,7 @@ def refinement_study(
     refine: RefineMode = 'in_plane',
     formulation: FEFormulation | None = None,
     porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
-    failure_criterion: Literal['tsai_wu', 'hashin', 'max_stress'] = 'tsai_wu',
+    failure_criterion: Literal['tsai_wu', 'hashin', 'max_stress', 'larc04'] = 'tsai_wu',
     applied_strain: float | None = None,
     applied_load: float = -10.0,
     delta_T: float | None = None,
@@ -915,7 +915,7 @@ def refinement_study(
         :class:`~porosity_fe.FESolver`; default ``'stiffness'``. Recorded
         like ``porosity_degradation``; only the failure quantities depend
         on it.
-    failure_criterion : {'tsai_wu', 'hashin', 'max_stress'}
+    failure_criterion : {'tsai_wu', 'hashin', 'max_stress', 'larc04'}
         Criterion of the failure quantities.
     applied_strain, applied_load, delta_T : float, optional
         Passed to :meth:`FESolver.solve`. ``delta_T`` (K) is required for

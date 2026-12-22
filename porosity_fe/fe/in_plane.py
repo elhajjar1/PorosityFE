@@ -440,6 +440,7 @@ class InPlaneResponse:
             raise ValueError(
                 f"Unknown failure_criterion {criterion!r}. "
                 f"Use one of {list(failure.SUPPORTED_FAILURE_CRITERIA)}.")
+        failure._check_criterion_material(criterion, self._model.laminate)
         rule = failure._check_strength_degradation(
             self.strength_degradation if strength_degradation is None
             else strength_degradation)
@@ -535,6 +536,10 @@ class InPlaneResponse:
         inverse = np.linalg.inv(self._matrix(pristine))
         ids = getattr(mesh, 'elem_material_ids', None)
         prestress = np.tensordot(inverse @ fixed, units.stress_local, axes=1)
+        # Only the first failure of each ray matters: leave out the elements
+        # outside the region.
+        outside = np.union1d(np.asarray(mesh.void_elements, dtype=np.intp),
+                             np.flatnonzero(~mask))
         lam = np.empty(len(directions))
         element = np.empty(len(directions), dtype=np.intp)
         states: list[np.ndarray] = []
@@ -542,8 +547,8 @@ class InPlaneResponse:
             stress = np.tensordot(inverse @ direction, units.stress_local, axes=1)
             lam_e = failure._element_load_factors(
                 stress, mesh.porosity, mesh.elements, model.laminate,
-                model.void_shape_radii, criterion, mesh.void_elements,
-                prestress_local=prestress,
+                model.void_shape_radii, criterion, outside,
+                prestress_local=prestress, minimum_only=True,
                 porosity_degradation=self.porosity_degradation,  # type: ignore[arg-type]
                 element_material_ids=ids, strength_degradation=rule)
             lam_e = np.where(mask, lam_e, np.inf)

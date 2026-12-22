@@ -122,6 +122,7 @@ _CRITERION_LABELS = {
     "tsai_wu": "Tsai-Wu (one interactive index)",
     "hashin": "Hashin (separate modes, incl. delamination onset)",
     "max_stress": "Maximum stress (separate modes)",
+    "larc04": "LaRC04 (fibre kinking, matrix fracture plane)",
 }
 
 

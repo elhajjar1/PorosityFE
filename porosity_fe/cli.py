@@ -52,8 +52,8 @@ _DELAM_DEFAULT_DEGRADATION = _DEFAULT_POROSITY_DEGRADATION
 _BUCKLING_LOADINGS = ('compression', 'shear')
 #: Planes of ``--envelope`` (``fe.in_plane.ENVELOPE_PLANES``, as text).
 _ENVELOPE_PLANES = ('Nx-Ny', 'Nx-Nxy', 'Ny-Nxy')
-#: Failure criteria of ``--envelope-criterion``.
-_ENVELOPE_CRITERIA = ('tsai_wu', 'hashin', 'max_stress')
+#: Failure criteria of ``--fe-criterion`` and ``--envelope-criterion``.
+_FE_CRITERIA = ('tsai_wu', 'hashin', 'max_stress', 'larc04')
 #: Directions of an ``--envelope`` without ``--envelope-directions``.
 _ENVELOPE_DEFAULT_DIRECTIONS = 72
 
@@ -369,6 +369,16 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             "Recorded in the JSON."
         ),
     )
+    fe.add_argument(
+        "--fe-criterion", choices=_FE_CRITERIA, default=None, metavar="CRITERION",
+        help=(
+            f"With --fe or --fe-uq: the FE failure criterion, "
+            f"{', '.join(_FE_CRITERIA)} (default tsai_wu). 'larc04' takes "
+            "fibre compression as kinking: the compressive strength of a "
+            "porous ply follows from its shear strength and stiffness. "
+            "Recorded in the JSON."
+        ),
+    )
     hole = parser.add_argument_group(
         "open-hole coupon (FE)",
         "Opt-in: run --fe compression / tension (and --fe-uq) on the open-hole "
@@ -421,10 +431,10 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help=(f"Load directions around the plane, the four uniaxial ones "
               f"included (default {_ENVELOPE_DEFAULT_DIRECTIONS}, at least 8)."))
     env.add_argument(
-        "--envelope-criterion", choices=_ENVELOPE_CRITERIA, default=None,
+        "--envelope-criterion", choices=_FE_CRITERIA, default=None,
         metavar="CRITERION",
         help=(f"Failure criterion of the envelope: "
-              f"{', '.join(_ENVELOPE_CRITERIA)} (default tsai_wu)."))
+              f"{', '.join(_FE_CRITERIA)} (default tsai_wu)."))
     dur = parser.add_argument_group(
         "fatigue and environment (empirical)",
         "Opt-in: the knockdown of every strength mode and law after load "
@@ -630,6 +640,15 @@ def _strength_option(args) -> str | None:
     return str(args.strength_degradation)
 
 
+def _criterion_option(args) -> str | None:
+    """``--fe-criterion``, or ``None`` when not given; ``ValueError``
+    without one of the options it applies to."""
+    if args.fe_criterion is not None and args.fe is None and args.fe_uq is None:
+        raise ValueError("--fe-criterion needs --fe or --fe-uq (an envelope "
+                         "takes --envelope-criterion).")
+    return args.fe_criterion
+
+
 def _envelope_options(args) -> dict:
     """The ``--envelope`` options (empty without it); ``ValueError`` when one
     is given without it or is invalid."""
@@ -714,7 +733,8 @@ def _run_fe_uq(options: dict, material, ply_angles, name: str, config: dict,
                Vp: float, out_path: Path, *, porosity_degradation: str,
                seed: int | None, quiet_solver: bool = True,
                open_hole: dict | None = None,
-               strength_degradation: str | None = None) -> str:
+               strength_degradation: str | None = None,
+               failure_criterion: str | None = None) -> str:
     """The FE uncertainty study of a configuration (``--fe-uq``), written to
     ``out_path``; returns a one-line summary."""
     from .fe_uncertainty import fe_porosity_uncertainty, save_fe_uncertainty_to_json
@@ -731,7 +751,9 @@ def _run_fe_uq(options: dict, material, ply_angles, name: str, config: dict,
             **({'open_hole': {'hole_diameter': open_hole['hole_diameter']},
                 'width': open_hole['width']} if open_hole else {}),
             **({} if strength_degradation is None
-               else {'strength_degradation': strength_degradation}))
+               else {'strength_degradation': strength_degradation}),
+            **({} if failure_criterion is None
+               else {'failure_criterion': failure_criterion}))
         save_fe_uncertainty_to_json(study, out_path)
     finally:
         logger.setLevel(level)
@@ -904,7 +926,8 @@ def _ply_stack_option(args: argparse.Namespace, materials: dict, custom_material
 def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
             Vp: float, out_path: Path, *, porosity_degradation: str,
             quiet_solver: bool = True, open_hole: dict | None = None,
-            strength_degradation: str | None = None) -> str:
+            strength_degradation: str | None = None,
+            failure_criterion: str | None = None) -> str:
     """One FE solve of a configuration (``--fe``), written to ``out_path``.
 
     The coupon modes solve the production mesh; ``'ilss'`` and the flexure
@@ -939,7 +962,9 @@ def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
             mesh, material, pf, ply_angles=ply_angles,
             porosity_degradation=porosity_degradation,
             **({} if strength_degradation is None
-               else {'strength_degradation': strength_degradation})).solve(loading)
+               else {'strength_degradation': strength_degradation}),
+            **({} if failure_criterion is None
+               else {'failure_criterion': failure_criterion})).solve(loading)
         notch = None
         if open_hole:
             from .open_hole import open_hole_analysis
@@ -962,6 +987,8 @@ def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
     modulus = result.effective_modulus
     return (f"  {loading}, {name}: stiffness knockdown {result.knockdown:.4f}"
             + ("" if modulus is None else f", effective modulus {modulus:.0f} MPa")
+            + ("" if result.failure_criterion == 'tsai_wu'
+               else f", criterion {result.failure_criterion}")
             + f", max failure index {result.max_failure_index:.3g}, "
               f"first-ply-failure load factor "
               f"{result.first_ply_failure_load_factor:.4g}"
@@ -1554,6 +1581,7 @@ def main(argv: list[str] | None = None) -> int:
         fe_uq = _fe_uq_options(args)
         open_hole = _open_hole_options(args)
         strength_rule = _strength_option(args)
+        fe_criterion = _criterion_option(args)
         envelope = _envelope_options(args)
         stack = _ply_stack_option(args, materials, custom_material,
                                   explicit_material=explicit_material,
@@ -1753,6 +1781,7 @@ def main(argv: list[str] | None = None) -> int:
                         porosity_degradation=degradation,
                         quiet_solver=not args.verbose,
                         **({'strength_degradation': strength_rule} if strength_rule else {}),
+                        **({'failure_criterion': fe_criterion} if fe_criterion else {}),
                         **({'open_hole': open_hole} if open_hole else {})))
                 except (ValueError, OSError) as exc:
                     print(f"ERROR: FE solve for Vp={Vp}, {name}: {exc}",
@@ -1779,6 +1808,7 @@ def main(argv: list[str] | None = None) -> int:
                         porosity_degradation=degradation, seed=args.seed,
                         quiet_solver=not args.verbose,
                         **({'strength_degradation': strength_rule} if strength_rule else {}),
+                        **({'failure_criterion': fe_criterion} if fe_criterion else {}),
                         **({'open_hole': open_hole} if open_hole else {})))
                 except (ValueError, OSError) as exc:
                     print(f"ERROR: FE uncertainty for Vp={Vp}, {name}: {exc}",
