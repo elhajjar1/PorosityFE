@@ -23,7 +23,7 @@ import scipy.sparse
 import scipy.sparse.linalg
 
 from porosity_fe import MATERIALS, CompositeMesh, FESolver, PorosityField
-from porosity_fe.fe import failure
+from porosity_fe.fe import failure, larc
 from porosity_fe.fe.batch import (
     assemble_load_vector,
     build_element_batch,
@@ -584,8 +584,25 @@ class TestCombinedLoading:
 STRENGTHS = failure.degraded_strengths(MATERIALS['T800_epoxy'], (1, 1, 1), 0.02)
 
 
+def _larc04_ply(n, Vp=0.02):
+    """The LaRC04 properties behind ``STRENGTHS``, for ``n`` points."""
+    return failure._larc04_point_ply(MATERIALS['T800_epoxy'], (1, 1, 1),
+                                     np.full(n, Vp), 1, 'isotropic', 'stiffness')
+
+
+def _load_factors(criterion, s_th, s_m):
+    """Load factors of ``(n, 6)`` stresses ``s_m`` on the pre-stress
+    ``s_th`` by the solver's own routine of ``criterion``: the closed form,
+    or the numerical search of LaRC04."""
+    if criterion == 'larc04':
+        return failure._larc04_point_load_factors(s_th, s_m, _larc04_ply(len(s_m)))
+    return failure._point_load_factors_prestressed(s_th, s_m, STRENGTHS, criterion, None)
+
+
 def _fi(criterion, s, strengths=STRENGTHS, F12=None):
     s = np.atleast_2d(s)
+    if criterion == 'larc04':
+        return larc.larc04_modes(s, _larc04_ply(len(s)))['max_fi']
     if criterion == 'tsai_wu':
         return failure.evaluate_tsai_wu(s, strengths, 0, 0.0, F12)
     if criterion == 'hashin':
@@ -594,25 +611,25 @@ def _fi(criterion, s, strengths=STRENGTHS, F12=None):
 
 
 def _bisect_first_failure(criterion, s_th, s_m, lam_hi, n_scan=4000):
-    """Smallest lam in [0, lam_hi] with FI(s_th + lam s_m) >= 1, by scan + bisection."""
-    def f(L):
-        return _fi(criterion, s_th + L * s_m)[0]
-    if f(0.0) >= 1.0:
-        return 0.0
+    """Smallest lam in [0, lam_hi] with FI(s_th + lam s_m) >= 1, by scan +
+    bisection (64 intervals at a time, so that a round is one call)."""
+    def first_hit(grid):
+        hit = np.flatnonzero(_fi(criterion, s_th + grid[:, None] * s_m) >= 1.0)
+        return hit[0] if hit.size else None
     grid = np.linspace(0.0, lam_hi, n_scan + 1)
-    vals = _fi(criterion, s_th[None, :] + grid[:, None] * s_m[None, :])
-    hit = np.flatnonzero(vals >= 1.0)
-    if hit.size == 0:
+    k = first_hit(grid)
+    if k is None:
         return np.inf
-    lo, hi = grid[hit[0] - 1], grid[hit[0]]
-    for _ in range(200):
-        mid = 0.5 * (lo + hi)
-        if f(mid) >= 1.0:
-            hi = mid
-        else:
-            lo = mid
-        if hi - lo <= 1e-15 * max(hi, 1.0):
+    if k == 0:
+        return 0.0
+    lo, hi = grid[k - 1], grid[k]
+    while hi - lo > 1e-15 * max(hi, 1.0):
+        grid = np.linspace(lo, hi, 65)
+        k = first_hit(grid[1:-1])
+        new = (grid[63], hi) if k is None else (grid[k], grid[k + 1])
+        if new == (lo, hi):
             break
+        lo, hi = new
     return hi
 
 
@@ -628,8 +645,7 @@ class TestPrestressedLoadFactor:
         checked = 0
         for _ in range(300):
             s_th, s_m = _random_pair(rng)
-            lam = float(failure._point_load_factors_prestressed(
-                s_th[None], s_m[None], STRENGTHS, criterion, None)[0])
+            lam = float(_load_factors(criterion, s_th[None], s_m[None])[0])
             hi = 3.0 * lam if np.isfinite(lam) and lam > 0 else 50.0
             ref = _bisect_first_failure(criterion, s_th, s_m, hi)
             if lam == 0.0:
@@ -643,18 +659,20 @@ class TestPrestressedLoadFactor:
     def test_zero_prestress_reduces_to_existing_factor(self, criterion):
         rng = np.random.default_rng(7)
         s = rng.normal(size=(50, 6)) * np.array([800, 40, 40, 30, 40, 40])
+        new = _load_factors(criterion, np.zeros_like(s), s)
+        if criterion == 'larc04':
+            # One routine serves both cases: check it against the criterion.
+            fi = _fi(criterion, new[:, None] * s)
+            np.testing.assert_allclose(fi, 1.0, atol=1e-7)
+            return
         old = failure._point_load_factors(s, STRENGTHS, criterion, None)
-        new = failure._point_load_factors_prestressed(
-            np.zeros_like(s), s, STRENGTHS, criterion, None)
         np.testing.assert_allclose(new, old, rtol=1e-12)
 
     @pytest.mark.parametrize('criterion', failure.SUPPORTED_FAILURE_CRITERIA)
     def test_failed_prestress_gives_zero(self, criterion):
         s_th = np.array([0.0, 2.0 * STRENGTHS[2], 0, 0, 0, 0])
         s_m = np.array([100.0, 1.0, 0, 0, 0, 1.0])
-        lam = failure._point_load_factors_prestressed(
-            s_th[None], s_m[None], STRENGTHS, criterion, None)
-        assert lam[0] == 0.0
+        assert _load_factors(criterion, s_th[None], s_m[None])[0] == 0.0
 
     def test_tsai_wu_closed_form_matches_quadratic(self):
         rng = np.random.default_rng(3)
@@ -721,9 +739,7 @@ class TestPrestressedLoadFactor:
         s_th = np.zeros(6)
         s_m = np.zeros(6)
         for criterion in failure.SUPPORTED_FAILURE_CRITERIA:
-            lam = failure._point_load_factors_prestressed(
-                s_th[None], s_m[None], STRENGTHS, criterion, None)
-            assert np.isinf(lam[0])
+            assert np.isinf(_load_factors(criterion, s_th[None], s_m[None])[0])
 
     def test_public_function_validates_prestress_shape(self):
         solver = _solver(CROSS_PLY, 4, 2, formulation='hex8')

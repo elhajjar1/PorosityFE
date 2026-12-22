@@ -18,12 +18,15 @@ from porosity_fe._layup import _membrane_energy_partition
 from porosity_fe.empirical import _KNOCKDOWN_LAWS, Calibration, _layup_scales
 from porosity_fe.fe.failure import (
     SUPPORTED_FAILURE_CRITERIA,
+    _larc04_point_load_factors,
+    _larc04_point_ply,
     _point_load_factors_prestressed,
     degraded_strengths,
     evaluate_hashin,
     evaluate_max_stress,
     evaluate_tsai_wu,
 )
+from porosity_fe.fe.larc import larc04_modes
 from porosity_fe.transforms import (
     rotate_stiffness_3d,
     strain_transformation_3d,
@@ -96,7 +99,14 @@ class TestPrestressedFirstPlyFailure:
     strengths = degraded_strengths(MAT, (1.0, 1.0, 1.0), 0.02)
 
     @staticmethod
-    def _fi(criterion, s, strengths):
+    def _larc04_ply(n):
+        return _larc04_point_ply(MAT, (1.0, 1.0, 1.0), np.full(n, 0.02), 1,
+                                 'isotropic', 'stiffness')
+
+    @classmethod
+    def _fi(cls, criterion, s, strengths):
+        if criterion == 'larc04':
+            return larc04_modes(s, cls._larc04_ply(len(s)))['max_fi']
         if criterion == 'tsai_wu':
             return evaluate_tsai_wu(s, strengths, 0, 0.02)
         if criterion == 'hashin':
@@ -108,9 +118,18 @@ class TestPrestressedFirstPlyFailure:
     @given(s_th=voigt, s_m=voigt)
     def test_closed_form_is_the_first_crossing(self, criterion, s_th, s_m):
         s_th = 0.2 * s_th
-        lam = float(_point_load_factors_prestressed(
-            s_th[None], s_m[None], self.strengths, criterion, None)[0])
+        if criterion == 'larc04':
+            lam = float(_larc04_point_load_factors(
+                s_th[None], s_m[None], self._larc04_ply(1))[0])
+        else:
+            lam = float(_point_load_factors_prestressed(
+                s_th[None], s_m[None], self.strengths, criterion, None)[0])
         fi_th = self._fi(criterion, s_th[None], self.strengths)[0]
+        if criterion == 'larc04' and lam == 0.0:
+            # Or a mode the smallest load switches on: its fracture-plane
+            # criterion does not meet the tensile one at sigma_22 = 0.
+            fi_th = max(fi_th, self._fi(criterion, (s_th + 1e-12 * s_m)[None],
+                                        self.strengths)[0])
         if lam == 0.0:
             assert fi_th >= 1.0
             return

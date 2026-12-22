@@ -312,7 +312,7 @@ such as delamination onset in a compression solve, is still visible. The
 VTK and VTU exports write each mode's per-element maximum as
 `failure_index_<mode>` next to `failure_index`, and the JSON export writes
 `failure.mode_maxima`. Both are `None` (`null`) for Tsai-Wu. The web app's
-Results tab shows the governing mode and, for Hashin and maximum stress,
+Results tab shows the governing mode and, for every criterion but Tsai-Wu,
 the per-mode maxima.
 
 ## Maximum stress
@@ -326,12 +326,113 @@ $\lvert\tau_{23}\rvert$ against $S_{23}$. The index is the largest ratio.
 The interlaminar components fall into the matrix and shear modes, so the
 `delamination` entry is always 0.
 
+## LaRC04 (fibre kinking)
+
+`failure_criterion='larc04'` uses the criteria of Pinho, Dávila, Camanho,
+Iannucci and Robinson (NASA/TM-2005-213530, 2005), which build on Dávila
+and Camanho (NASA/TM-2003-212663, 2003), with a linear shear law.
+Implementation: `porosity_fe.fe.larc`.
+
+**Fibre compression is kinking.** The other criteria compare $\sigma_1$
+with a compressive strength $X_c$ that porosity has to be told to lower.
+Here the fibres have a small initial misalignment $\varphi_0$. Under
+compression they rotate further, which puts shear on the matrix between
+them, and the ply kinks when that shear reaches the matrix's strength. In
+the frame $m$ of the rotated fibres:
+
+$$
+\varphi = \frac{\varphi_0 G_{12} + |\tau_{12}|}{G_{12} + \sigma_1 - \sigma_2},
+\qquad
+\left( \frac{\tau_{12}^m}{S_{12} - \eta_L \min(\sigma_2^m, 0)} \right)^2 = 1 .
+$$
+
+The friction coefficient $\eta_L$ follows from $S_{12}$, $Y_c$ and the
+53° fracture plane of transverse compression. $\varphi_0$ is the
+misalignment at which the *pristine* ply kinks at its own $X_c$ (2° to 6°
+for the presets).
+
+**What porosity does.** $\varphi_0$ and $\eta_L$ stay those of the pristine
+ply. $S_{12}$ and $G_{12}$ are the porous element's: a weaker matrix kinks at
+less shear, and a softer one lets the fibres rotate more. The compressive
+strength of the porous ply is then a result, not an input. The degraded
+$X_c$ is not used, so no coefficient fitted to compression data enters. With
+$S_{12}$ on the calibrated in-plane shear law (`strength_degradation=
+'empirical'`, $\alpha = 8.0$), at 3 % spherical voids:
+
+| Ply | $\varphi_0$ | $G_{12}$ kept | Compressive strength kept | Equivalent $\alpha$ |
+|---|---|---|---|---|
+| T800/epoxy | 2.8° | 0.948 | 0.827 | 6.4 |
+| IM7/8552 | 2.1° | 0.948 | 0.833 | 6.1 |
+| AS4/3501-6 | 2.3° | 0.948 | 0.814 | 6.9 |
+| Glass/epoxy | 6.3° | 0.952 | 0.801 | 7.4 |
+
+Most of the loss comes from $S_{12}$ (0.787 kept); the softer $G_{12}$
+alone would cost 0.5 to 2 %. The coefficient fitted separately to
+compression coupons is 6.9, which keeps 0.813. Over the four compression datasets (`validate_porosity --fe
+--fe-strength empirical --fe-criterion larc04`), where kinking governs the
+first failure in all four, the mean absolute error is:
+
+| FE criterion and strength rule | Coefficient fitted to compression data | Error |
+|---|---|---|
+| LaRC04, calibrated shear law | none | 9.0 % |
+| Tsai-Wu, calibrated laws | yes (6.9) | 9.9 % |
+| Empirical solver | yes (6.9) | 9.0 % |
+| LaRC04, default strength heuristic | none | 13.8 % |
+| Tsai-Wu, default strength heuristic | none | 19.6 % |
+
+So the compressive loss in these data is what the loss in shear implies.
+That is a prediction across failure modes, unlike the other comparisons on
+this page. It still rests on four datasets and on a shear coefficient
+calibrated at the laminate level, and most of the error is one dataset
+(`cinquin_2007_qi`, 20.7 %), whose three high-void points lose less strength
+than every calibrated model predicts.
+
+**The other modes**, reported under the same names as Hashin's:
+
+- `matrix_c`: transverse compression on the plane parallel to the fibres
+  where a Mohr-Coulomb index is largest,
+  $(\tau_T / (S_T - \eta_T \sigma_n))^2 + (\tau_L / (S_{12} - \eta_L
+  \sigma_n))^2$. Compression on the plane raises its shear strength, an
+  effect Hashin's criterion captures only in part. Beyond $\sigma_1 < -Y_c$ the same check
+  runs in the frame of the misaligned fibres too.
+- `matrix_t`: $(1 - g)\,\sigma_2/Y_t + g\,(\sigma_2/Y_t)^2 + (\Lambda
+  G_{12} \tau_{23}^2 + \tau_{12}^2)/S_{12}^2$ with the toughness ratio $g$
+  of the ply.
+- `fiber_t`: $\sigma_1 / X_t$.
+- `delamination`: Hashin's interlaminar mode above. The report's
+  matrix-tension criterion has no $\sigma_3$ or $\tau_{13}$.
+
+**Verification.** The constants of the 2003 report's worked example
+($\eta_L = 0.304$, $\varphi_C = 5.3°$, $k = 1.07$) and the
+biaxial-compression envelope of the 2005 report's Fig. 12(a), read off the
+figure, to 1.5 %. Every preset fails at its own uniaxial strengths.
+
+**Choices and limits.**
+
+- The report puts the kink plane at a principal direction of the transverse
+  stresses, which is undefined when there are none. Every direction is tried
+  instead and the worst one governs, so transverse compression does not
+  strengthen a ply that can kink the other way.
+- The report drops $\tau_{23}$ once the rotation turns the transverse stress
+  in the fibre frame from tension to compression, so its index would fall
+  while the load grows. The shear stays in here.
+- Shear is linear. Real plies soften in shear, which the report shows
+  matters most under combined compression and shear.
+- The strengths are the ply's as given. The report's in-situ strengths of
+  embedded plies are not computed.
+- A ply whose $X_c$ is not below its $G_{12}$ (or whose $S_{12}$ is too
+  large a part of $X_c$) cannot kink at $X_c$ and is refused.
+- The load factor has no closed form and is searched numerically: a second
+  or two per solve on the production mesh.
+
 ## First-ply-failure load factor
 
 The analysis is linear, so scaling the applied load by $\lambda$ scales
 every stress by $\lambda$. At each Gauss point the failure index becomes a
 polynomial in $\lambda$: linear for maximum stress, quadratic for Tsai-Wu
-and the Hashin modes. `first_ply_failure_load_factor` is the smallest
+and the Hashin modes. (LaRC04's kinking and fracture-plane modes are not
+polynomials; their first crossing is searched numerically.)
+`first_ply_failure_load_factor` is the smallest
 positive $\lambda$ at which any checked point reaches an index of 1. The
 margin of safety is $\lambda - 1$.
 
@@ -486,7 +587,7 @@ before:
 |---|---|---|---|
 | Tsai-Wu | `sigma_3t`, else `sigma_2t` | `tau_13`, else `tau_12` | `tau_ilss` |
 | Maximum stress | `sigma_3t`, else `sigma_2t` | `tau_13`, else `tau_12` | `tau_ilss` |
-| Hashin delamination mode | `sigma_3t`, else `sigma_2t` | `tau_13`, else `tau_ilss` | `tau_ilss` |
+| Hashin and LaRC04 delamination mode | `sigma_3t`, else `sigma_2t` | `tau_13`, else `tau_ilss` | `tau_ilss` |
 | Interface (Brewer-Lagace, Ye) | `sigma_3t`, else `sigma_2t` | `tau_13`, else `tau_ilss` | `tau_ilss` |
 
 The defaults are inconsistent: Tsai-Wu and maximum stress check $\tau_{13}$

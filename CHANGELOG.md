@@ -12,6 +12,38 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **LaRC04 failure criterion, with fibre kinking (FE, opt-in).**
+  `FESolver(failure_criterion='larc04')`, also per `solve()`, from
+  NASA/TM-2005-213530 with a linear shear law (`porosity_fe.fe.larc`).
+  - **Compression from shear.** Fibres with a small initial misalignment
+    rotate under compression until the shear on the matrix between them
+    reaches its strength. The pristine `sigma_1c` fixes the misalignment;
+    the compressive strength of a porous ply follows from its shear strength
+    and shear modulus, and its degraded `sigma_1c` is not used.
+  - **What it predicts.** With the calibrated shear coefficient (8.0) alone
+    the compression slope is 6.1 to 7.4 across the presets, where the
+    coefficient fitted to compression coupons is 6.9. Over the four
+    compression datasets the error is 9.0 % with nothing fitted to
+    compression data, against 9.9 % with the fitted coefficient (Tsai-Wu)
+    and 9.0 % for the empirical solver. Use it with
+    `strength_degradation='empirical'`: with the default heuristic the shear
+    strength hardly falls and the error is 13.8 %.
+  - **Matrix compression** is checked on the worst plane along the fibres,
+    with friction; `delamination` is the Hashin mode. The modes are reported
+    under the same names as Hashin's.
+  - **Verification.** The worked example of NASA/TM-2003-212663 (`eta_L`
+    0.304, `phi_C` 5.3 degrees, `k` 1.07), the biaxial-compression envelope
+    of NASA/TM-2005-213530 Fig. 12(a) to 1.5 %, the uniaxial strengths of
+    every preset, and brute-force scans of the load factor.
+  - **Limits.** Linear shear and no in-situ strengths; a ply whose
+    compressive strength is not below its shear modulus is refused; a second
+    or two per solve on the production mesh.
+  - **Where.** `solve`, `failure_envelope`, `refinement_study` and
+    `fe_porosity_uncertainty` (which now records its `failure_criterion`),
+    `porosity-analyze --fe-criterion` (new, for `--fe` and `--fe-uq`) and
+    `--envelope-criterion`, `validate_porosity --fe --fe-criterion`, and the
+    app's "FE failure criterion".
+  - **Not changed:** the other criteria and every default result.
 - **Combined in-plane loading and first-ply-failure envelopes (FE).**
   `FESolver.solve` loaded the coupon one way at a time.
   `FESolver.in_plane()` (also `in_plane_response`) grips all four edges,

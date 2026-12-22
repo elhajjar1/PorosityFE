@@ -71,7 +71,7 @@ class FieldResults:
     failure_criterion : str
         Which failure criterion was used to produce ``max_failure_index`` and
         ``per_element_failure_index``. One of ``'tsai_wu'`` (default for
-        back-compat), ``'hashin'``, or ``'max_stress'``.
+        back-compat), ``'hashin'``, ``'max_stress'``, or ``'larc04'``.
     failure_mode_indices : dict or None
         Per-mode breakdown **at the Gauss point of the maximum failure
         index** (not each mode's own maximum, see
@@ -188,7 +188,7 @@ class FieldResults:
         is the material's own).
     failure_mode_maxima : dict or None
         Maximum over the whole model of each separate mode of the
-        ``'hashin'`` and ``'max_stress'`` criteria (keys as
+        ``'hashin'``, ``'max_stress'`` and ``'larc04'`` criteria (keys as
         :attr:`failure_mode_indices` without ``'max_fi'``), so a mode that
         does not govern is still visible. The ``'delamination'`` entry is
         the stress-based delamination-initiation index: Hashin's
@@ -641,7 +641,7 @@ class FieldResults:
         - ``failure_index`` (max-over-GP per element of the solve's
           criterion, if available) and its legacy alias ``tsai_wu_index``
           (the same array whatever the criterion),
-        - for ``'hashin'`` and ``'max_stress'``, ``failure_index_<mode>``
+        - for every criterion but Tsai-Wu, ``failure_index_<mode>``
           per mode (``fiber_t``, ``fiber_c``, ``matrix_t``, ``matrix_c``,
           ``shear``, ``delamination``),
         - ``Vp_elem`` (mean nodal porosity over the 8 corners),

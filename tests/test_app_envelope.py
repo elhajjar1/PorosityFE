@@ -66,6 +66,20 @@ def test_the_criterion_and_the_strength_rule_carry_over():
     assert "Hashin criterion" in caption and "calibrated empirical law" in caption
 
 
+def test_larc04_carries_over():
+    """The criterion of the analysis: the FE failure table names its modes
+    and says what kinking is, and the envelope is drawn with it."""
+    result = app_runners.run_analysis(_cfg(loading_mode="compression",
+                                           failure_criterion="larc04"))
+    rows, modes, caption = app_summaries.fe_failure_summary(result)
+    values = {label: value for label, value, _ in rows}
+    assert values["Criterion"] == "LaRC04"
+    assert len(modes) == 6 and "Fibre compression is kinking" in caption
+    out = app_runners.run_envelope(result, "Nx-Ny")
+    assert out["envelope"].criterion == "larc04"
+    assert "LaRC04 criterion" in app_summaries.envelope_summary(out)[2]
+
+
 @pytest.mark.parametrize("mode", ["ilss", "flexure_3pt"])
 def test_unavailable_for_a_specimen(mode):
     reason = app_runners.envelope_unavailable_reason(

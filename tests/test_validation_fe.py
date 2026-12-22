@@ -20,6 +20,7 @@ from validation.validate_all import (
     _FE_PROPERTY_LOADING,
     _MODULUS_PROPS,
     _run_one_dataset_fe,
+    fe_failure_criterion,
     fe_strength_degradation,
     generate_master_report,
     load_dataset,
@@ -129,7 +130,9 @@ class TestRunOneDatasetFe:
         ilss = results['ilss']
         assert set(ilss) == {'vp_pcts', 'experimental', 'predicted', 'mae',
                              'n_points', 'n_baseline_points', 'baseline', 'loading',
-                             'quantity', 'strength_degradation'}
+                             'quantity', 'strength_degradation',
+                             'failure_criterion'}
+        assert ilss['failure_criterion'] == 'tsai_wu'
         assert ilss['strength_degradation'] == 'stiffness'
         assert ilss['baseline'] == [True, False, False]
         assert ilss['loading'] == 'ilss' and ilss['quantity'] == 'first_ply_failure'
@@ -488,6 +491,74 @@ class TestEmpiricalStrengthRule:
             'tensile_strength': 4.3, 'transverse_tensile_strength': 8.3}
         assert not any('error' in entry for ds in fe_results.values()
                        for entry in ds.values())
+
+
+class TestLarc04Criterion:
+    """``failure_criterion='larc04'`` through the validation runner
+    (``validate_porosity --fe-criterion``)."""
+
+    def test_compression_is_a_prediction_from_the_shear_law(self, monkeypatch):
+        """On a UD laminate the predicted compressive strength does not
+        move with the coefficient fitted to compression data."""
+        from porosity_fe import Calibration
+        ds = _dataset()
+        before = predict_fe(ds, 'compression_strength', VP, 'empirical', 'larc04')
+        tsai_wu = predict_fe(ds, 'compression_strength', VP, 'empirical')
+        assert before[0] == 1.0 and before[2] == pytest.approx(tsai_wu[2], rel=0.05)
+        monkeypatch.setitem(Calibration.JUDD_WRIGHT_ALPHA_QI, 'compression', 1.0)
+        assert predict_fe(ds, 'compression_strength', VP, 'empirical', 'larc04') == \
+            pytest.approx(before, rel=1e-9)
+        assert predict_fe(ds, 'compression_strength', VP, 'empirical')[2] > 1.1 * tsai_wu[2]
+
+    def test_runner_records_it(self, synthetic_runs):
+        folder, _, default = synthetic_runs
+        run = run_all_datasets_fe(folder, strength_degradation='empirical',
+                                  failure_criterion='larc04')
+        assert fe_failure_criterion(run) == 'larc04'
+        assert fe_strength_degradation(run) == 'empirical'
+        assert fe_failure_criterion(default) == 'tsai_wu'
+        assert fe_failure_criterion({}) == 'tsai_wu'
+        assert run['alpha']['shear_modulus']['predicted'] == \
+            default['alpha']['shear_modulus']['predicted']
+        with pytest.raises(ValueError, match="Unknown failure_criterion 'puck'"):
+            run_all_datasets_fe(folder, failure_criterion='puck')
+
+    def test_report_and_cli(self, synthetic_runs, tmp_path, capsys):
+        from validate_porosity_cli import main
+        folder, _, _ = synthetic_runs
+        assert main(['--datasets', folder, '--output-dir', str(tmp_path), '--fe',
+                     '--fe-strength', 'empirical', '--fe-criterion', 'larc04']) == 0
+        assert "opt-in empirical rule; criterion larc04):" in capsys.readouterr().out
+        text = (tmp_path / 'validation_detail_report.md').read_text(encoding='utf-8')
+        assert "(LaRC04, interior elements)" in text and "Tsai-Wu" not in text
+        assert "no coefficient fitted to compression data enters it" in text
+        assert main(['--datasets', folder, '--output-dir', str(tmp_path), '--fe',
+                     '--fe-criterion', 'hashin']) == 0
+        text = (tmp_path / 'validation_detail_report.md').read_text(encoding='utf-8')
+        assert "(Hashin, interior elements)" in text and "kinking" not in text
+        with pytest.raises(SystemExit) as exc:
+            main(['--datasets', folder, '--fe-criterion', 'larc04'])
+        assert exc.value.code == 2
+        assert "--fe-criterion sets the failure criterion of the FE run: give --fe." \
+            in capsys.readouterr().err
+
+    @pytest.mark.skipif(
+        os.environ.get("POROSITY_FE_VALIDATION") != "1",
+        reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over the "
+               "bundled compression datasets")
+    def test_compression_datasets_pinned(self):
+        """The number the docs quote: 9.0 % over the four compression
+        datasets with no coefficient fitted to compression data, where the
+        fitted one gives 9.9 % in the FE path (Tsai-Wu) and 9.0 % in the
+        empirical solver."""
+        errors = {}
+        for name in ('cinquin_2007_qi', 'elhajjar_2025', 'uhl_1988', 'wen_2023'):
+            _, entries = _run_one_dataset_fe(
+                os.path.join(DATASETS, f'{name}.json'), 'empirical', 'larc04')
+            errors[name] = entries['compression_strength']['mae']
+        assert {k: round(v, 1) for k, v in errors.items()} == {
+            'cinquin_2007_qi': 20.7, 'elhajjar_2025': 1.5, 'uhl_1988': 8.6, 'wen_2023': 5.4}
+        assert round(sum(errors.values()) / 4, 1) == 9.0
 
 
 class TestBundledDatasets:

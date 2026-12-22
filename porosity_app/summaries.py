@@ -112,7 +112,8 @@ def fe_failure_summary(result: dict) -> tuple[list[tuple[str, str, str]],
          f"element is that far in."),
         ("Governing mode", governing,
          "Mode with the largest index over the model (Hashin, maximum "
-         "stress). Tsai-Wu's single polynomial does not separate modes."),
+         "stress, LaRC04). Tsai-Wu's single polynomial does not separate "
+         "modes."),
     ]
     if not result.get("fe_thermal"):
         rows.append((
@@ -143,11 +144,19 @@ def fe_failure_summary(result: dict) -> tuple[list[tuple[str, str, str]],
             "degraded transverse tensile strength and interlaminar shear "
             "strength. The model has no explicit delamination, so it "
             "screens initiation only.")
+    elif crit == "larc04":
+        parts.append(
+            "Fibre compression is kinking: the fibres' small misalignment, "
+            "fixed by the pristine compressive strength, puts shear on the "
+            "matrix, so porosity lowers the compressive strength through the "
+            "ply's shear strength and stiffness. Matrix compression is checked "
+            "on the worst plane along the fibres; delamination is Hashin's "
+            "interlaminar mode.")
     elif crit == "max_stress":
         parts.append("Maximum stress has no delamination mode; σ33 and the "
                      "transverse shears enter its matrix and shear modes.")
     else:
-        parts.append("Pick Hashin in the sidebar to see the failure modes, "
+        parts.append("Pick Hashin or LaRC04 in the sidebar to see the failure modes, "
                      "including delamination onset.")
     return rows, mode_rows, " ".join(parts)
 
@@ -1026,7 +1035,7 @@ def fe_uq_summary(study) -> tuple[list, str]:
 # ----------------------------------------------------------------------
 
 _ENVELOPE_CRITERION_NAMES = {"tsai_wu": "Tsai-Wu", "hashin": "Hashin",
-                             "max_stress": "maximum-stress"}
+                             "max_stress": "maximum-stress", "larc04": "LaRC04"}
 
 
 def envelope_summary(out: dict) -> tuple[list, list[dict], str]:

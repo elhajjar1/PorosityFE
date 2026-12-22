@@ -932,7 +932,11 @@ def _build_sidebar_inputs() -> dict | None:
                 "and shear stress at the ply Gauss points against the "
                 "porosity-degraded transverse tensile and interlaminar "
                 "shear strengths). It screens initiation inside the plies; "
-                "an explicit delamination is the Delamination input below."
+                "an explicit delamination is the Delamination input below. "
+                "LaRC04 separates the modes too and takes fibre compression "
+                "as kinking: the compressive strength of the porous ply "
+                "follows from its shear strength and stiffness (theory page: "
+                "Failure)."
             ),
         )
         porosity_degradation = _build_porosity_degradation_input(void_shape)

@@ -1559,6 +1559,47 @@ class TestStrengthDegradationOption:
             assert message in capsys.readouterr().err
 
 
+class TestFECriterionOption:
+    """``--fe-criterion``: the FE failure criterion."""
+
+    def _doc(self, small_material, out_dir, *extra):
+        assert porosity_fe_analysis.main([
+            '--material', small_material, '--vp', '0.03', '--output-dir', str(out_dir),
+            '--fe', 'compression', *extra]) == 0
+        return _strict_json(out_dir / 'porosity_fe_compression_uniform_spherical_3pct.json')
+
+    def test_reaches_the_fe_solve(self, small_material, tmp_path, capsys):
+        import jsonschema
+        default = self._doc(small_material, tmp_path / 'default')
+        assert 'criterion' not in capsys.readouterr().out
+        larc = self._doc(small_material, tmp_path / 'larc', '--fe-criterion', 'larc04',
+                         '--strength-degradation', 'empirical')
+        assert ', criterion larc04, max failure index' in capsys.readouterr().out
+        jsonschema.validate(instance=larc, schema=_results_schema())
+        assert default['failure']['criterion'] == 'tsai_wu'
+        assert larc['failure']['criterion'] == 'larc04'
+        assert larc['stress_global'] == default['stress_global']
+
+    def test_reaches_the_uncertainty_study(self, small_material, tmp_path):
+        assert porosity_fe_analysis.main([
+            '--material', small_material, '--vp', '0.03', '--output-dir', str(tmp_path),
+            '--quiet', '--fe-uq', 'compression', '--fe-uq-samples', '2', '--porosity-cov',
+            '0.4', '--correlation-length', '5', '--seed', '1',
+            '--fe-criterion', 'hashin']) == 0
+        doc = _strict_json(tmp_path / 'porosity_fe_uq_compression_uniform_spherical_3pct.json')
+        assert doc['fe_uq']['failure_criterion'] == 'hashin'
+
+    def test_usage_errors(self, small_material, tmp_path, capsys):
+        for argv, message in (
+                (['--fe-criterion', 'larc04'], '--fe-criterion needs --fe or --fe-uq'),
+                (['--fe', 'tension', '--fe-criterion', 'puck'], "invalid choice: 'puck'")):
+            with pytest.raises(SystemExit) as exc:
+                porosity_fe_analysis.main(['--material', small_material, '--vp', '0.03',
+                                           '--output-dir', str(tmp_path), *argv])
+            assert exc.value.code == 2
+            assert message in capsys.readouterr().err
+
+
 class TestEnvelopeOption:
     """``--envelope``: the first-ply-failure envelope under combined
     in-plane loading."""

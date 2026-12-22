@@ -145,7 +145,7 @@ class FESolver:
         per-element transformations used during solve. Passing ``None``
         is deprecated and resolved to ``'QI'`` with a
         :class:`DeprecationWarning` (#44 item 2).
-    failure_criterion : {'tsai_wu', 'hashin', 'max_stress'}, optional
+    failure_criterion : {'tsai_wu', 'hashin', 'max_stress', 'larc04'}, optional
         Default failure criterion used by :meth:`solve` when no per-call
         override is supplied. ``'tsai_wu'`` (default) applies the
         quadratic Tsai-Wu interaction polynomial and preserves the
@@ -158,7 +158,15 @@ class FESolver:
         2D criterion with separate fiber/matrix tension/compression
         modes, plus a Brewer-Lagace delamination mode for the
         interlaminar stresses. ``'max_stress'`` uses an uncoupled maximum-stress check
-        against each lamina strength. Validated against
+        against each lamina strength. ``'larc04'`` uses the LaRC04 criteria
+        of NASA/TM-2005-213530 (:mod:`porosity_fe.fe.larc`): fibre
+        compression as kinking of slightly misaligned fibres, so the
+        compressive strength of a porous ply follows from its shear strength
+        and shear modulus instead of from a degraded ``sigma_1c``, and
+        matrix compression on a fracture plane, with Hashin's delamination
+        mode beside them. It takes a second or two per solve on the
+        production mesh, and refuses a ply whose ``sigma_1c`` is not below
+        its ``G12``. Validated against
         :attr:`SUPPORTED_FAILURE_CRITERIA`; an unknown value raises
         :class:`ValueError`.
     formulation : {'hex8i', 'hex8'}, optional
@@ -290,7 +298,7 @@ class FESolver:
                  porosity_field: PorosityField,
                  ply_angles: list[float] | str | None = 'QI',
                  failure_criterion: Literal[
-                     'tsai_wu', 'hashin', 'max_stress'] = 'tsai_wu',
+                     'tsai_wu', 'hashin', 'max_stress', 'larc04'] = 'tsai_wu',
                  *, formulation: FEFormulation = _DEFAULT_FORMULATION,
                  porosity_degradation: PorosityDegradation =
                  _DEFAULT_POROSITY_DEGRADATION,
@@ -376,7 +384,8 @@ class FESolver:
               applied_strain: float | None = None,
               applied_load: float = -10.0,
               verbose: bool = False,
-              failure_criterion: Literal['tsai_wu', 'hashin', 'max_stress'] | None = None,
+              failure_criterion: Literal[
+                  'tsai_wu', 'hashin', 'max_stress', 'larc04'] | None = None,
               solver: Literal['direct', 'cg', 'minres'] = 'direct',
               rtol: float = 1e-9,
               diag_scale: bool | None = None,
@@ -451,12 +460,12 @@ class FESolver:
             arms are always pulled apart. Ignored for the other modes.
         verbose : bool
             Print progress information.
-        failure_criterion : {'tsai_wu', 'hashin', 'max_stress'}, optional
+        failure_criterion : {'tsai_wu', 'hashin', 'max_stress', 'larc04'}, optional
             Per-call override for the failure criterion. Defaults to the
             value passed to :meth:`__init__` (``'tsai_wu'`` if unset). When
             ``'tsai_wu'`` the result is bit-identical to the historical
-            behavior; ``'hashin'`` and ``'max_stress'`` populate the
-            per-mode breakdown on :class:`FieldResults`.
+            behavior; ``'hashin'``, ``'max_stress'`` and ``'larc04'``
+            populate the per-mode breakdown on :class:`FieldResults`.
         solver : {'direct', 'cg', 'minres'}
             Linear solver for the reduced system ``K_ff u_f = F_f - K_fc u_c``
             left after the prescribed DOFs are eliminated. ``'direct'``
@@ -597,8 +606,10 @@ class FESolver:
         ------
         ValueError
             If ``failure_criterion`` is not one of ``'tsai_wu'``,
-            ``'hashin'``, ``'max_stress'`` (validated against
-            :attr:`SUPPORTED_FAILURE_CRITERIA`), or if ``solver`` is not
+            ``'hashin'``, ``'max_stress'``, ``'larc04'`` (validated against
+            :attr:`SUPPORTED_FAILURE_CRITERIA`), or is ``'larc04'`` for a
+            ply that cannot kink at its ``sigma_1c``
+            (:func:`~porosity_fe.fe.larc.larc04_constants`), or if ``solver`` is not
             one of ``'direct'``, ``'cg'``, ``'minres'``. With thermal load:
             if ``loading='thermal'`` has no ``delta_T``, ``delta_T`` is not
             a finite number, the material has no CTEs, or the mesh does not
@@ -624,6 +635,7 @@ class FESolver:
         check_solve_arguments(loading, criterion, solver,
                               supported_criteria=self.SUPPORTED_FAILURE_CRITERIA,
                               penalty_factor=penalty_factor, diag_scale=diag_scale)
+        failure._check_criterion_material(criterion, self._laminate)
         self.mesh._require_current()
         thermal_only = loading == 'thermal'
         knockdown_law = _resolve_toughness_knockdown(toughness_knockdown)

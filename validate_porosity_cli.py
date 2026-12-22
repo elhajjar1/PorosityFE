@@ -160,6 +160,14 @@ def _build_arg_parser() -> argparse.ArgumentParser:
              'FE moduli do not depend on it.',
     )
     parser.add_argument(
+        '--fe-criterion', choices=('tsai_wu', 'hashin', 'max_stress', 'larc04'),
+        default=None, metavar='CRITERION',
+        help='With --fe: the FE failure criterion, tsai_wu (default), hashin, '
+             'max_stress or larc04. With larc04 the compressive strength of '
+             'a porous ply is a fibre-kinking prediction from its shear '
+             'strength and stiffness.',
+    )
+    parser.add_argument(
         '--no-parity-plots', action='store_true',
         help='Skip the parity figures (predicted against measured, a panel '
              'per property with the 1:1 line): validation_parity_'
@@ -178,6 +186,8 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.fe_strength is not None and not args.fe:
         parser.error("--fe-strength sets the strength rule of the FE run: give --fe.")
+    if args.fe_criterion is not None and not args.fe:
+        parser.error("--fe-criterion sets the failure criterion of the FE run: give --fe.")
     # Resolved here, not as the argparse default, so the help text (and the
     # docs built from it) does not embed whatever directory built them.
     if args.output_dir is None:
@@ -228,7 +238,9 @@ def main(argv=None) -> int:
         fe_results = run_all_datasets_fe(
             datasets_dir=datasets_dir, n_jobs=args.jobs,
             **({} if args.fe_strength is None
-               else {'strength_degradation': args.fe_strength}))
+               else {'strength_degradation': args.fe_strength}),
+            **({} if args.fe_criterion is None
+               else {'failure_criterion': args.fe_criterion}))
 
     if not args.quiet:
         print(f"Loaded {len(results)} datasets. Generating report...")
@@ -322,7 +334,9 @@ def main(argv=None) -> int:
             print("FE path (stiffness and first-ply failure; not in the "
                   "overall MAE" + (
                       "; ply strengths by the opt-in empirical rule"
-                      if args.fe_strength == 'empirical' else "") + "):")
+                      if args.fe_strength == 'empirical' else "")
+                  + (f"; criterion {args.fe_criterion}"
+                     if args.fe_criterion not in (None, 'tsai_wu') else "") + "):")
             print(
                 f"  FE MAE (property-weighted): "
                 f"{fe['overall']['property_weighted_mae']:.2f}%  "

@@ -73,6 +73,7 @@ point at that tree). What has landed since, by pull request:
 | #250 | Parity plots in the validation report (`generate_parity_plots`); the cloud-session start hook no longer breaks the run-time NumPy; hybrid stacks tested through the specimen load cases |
 | #251 | The opt-in calibrated FE strength rule (`FESolver(strength_degradation='empirical')`): each ply strength on the Judd-Wright law of its mode at the element's void content; the default unchanged |
 | #252 | 3.6 combined in-plane loading (`FESolver.in_plane`, any N_x, N_y, N_xy from three solves) and first-ply-failure envelopes (`failure_envelope`, `--envelope`, the app panel) |
+| #253 | The LaRC04 criterion with fibre kinking (`failure_criterion='larc04'`): the compressive strength of a porous ply from its shear strength and stiffness, 9.0 % on the four compression datasets with nothing fitted to compression data |
 
 Still open:
 
@@ -84,13 +85,14 @@ Still open:
   cube of the matrix stiffness retention with the fibre compressive strength
   following the matrix: 9.3 %). Making it the default would change every FE
   strength result, so it stays the owner's call.
-- **A fibre-kinking compression criterion with progressive failure**
-  (work). It reads the FE strengths, which now have a calibrated rule to
-  read, and would turn the first-ply-failure envelopes of #252 into
-  last-ply ones. The tension numbers show why it matters: first-ply failure
-  of a multidirectional laminate is the transverse plies', well below its
-  strength (4.3 % MAE with the opt-in rule against the empirical path's
-  2.3 %). A thermal residual stress in the envelopes is a smaller follow-up.
+- **Progressive failure** (work). It would turn the first-ply-failure
+  envelopes of #252 into last-ply ones, and the LaRC04 modes of #253 say
+  which stiffness each failure takes away. The tension numbers show why it
+  matters: first-ply failure of a multidirectional laminate is the
+  transverse plies', well below its strength (4.3 % MAE with the opt-in rule
+  against the empirical path's 2.3 %). Smaller follow-ups: a thermal
+  residual stress in the envelopes, and non-linear shear and in-situ
+  strengths in LaRC04.
 - The toughness law's placeholder coefficients (#222), the power-law
   exponents, the contact reformulation under a thermal prestress, and the
   1.3.0 release (#217).

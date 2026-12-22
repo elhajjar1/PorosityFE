@@ -418,7 +418,7 @@ class FEVisualizer:
                   handlelength=2.6, borderaxespad=0.0, ncol=2, columnspacing=2.0)
         ax.set_title("First-ply-failure envelope", loc='left', pad=20)
         criterion = {'tsai_wu': 'Tsai-Wu', 'hashin': 'Hashin',
-                     'max_stress': 'maximum stress'}[envelope.criterion]
+                     'max_stress': 'maximum stress', 'larc04': 'LaRC04'}[envelope.criterion]
         note = f"{criterion}, {envelope.region} elements"
         if envelope.strength_degradation != 'stiffness':
             note += f", {envelope.strength_degradation} strength rule"

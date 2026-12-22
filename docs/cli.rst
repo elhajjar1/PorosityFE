@@ -50,6 +50,13 @@ The laminate and the scope of a run are options:
   indices, the first-ply-failure load factors and the strengths on a card
   change; the JSON records the rule (``solver.strength_degradation``, or
   ``fe_uq.strength_degradation``), and the summary line names it.
+- ``--fe-criterion CRITERION`` sets the failure criterion of ``--fe`` and
+  ``--fe-uq``: ``tsai_wu`` (default), ``hashin``, ``max_stress`` or
+  ``larc04``. ``larc04`` takes fibre compression as kinking, so the
+  compressive strength of a porous ply follows from its shear strength and
+  stiffness (:doc:`theory/failure`, "LaRC04"); use it with
+  ``--strength-degradation empirical``. The JSON records it
+  (``failure.criterion``, or ``fe_uq.failure_criterion``).
 - ``--required-knockdown R`` adds the allowable porosity of the laminate:
   the largest void content at which each strength mode still retains the
   fraction ``R`` of its pristine strength, for the three laws, with the
@@ -75,7 +82,8 @@ The laminate and the scope of a run are options:
   uniaxial points and the in-plane stiffness) and, with ``--plots``, a
   ``.png`` of the two outlines. ``--envelope-directions N`` sets the number
   of load directions (default 72) and ``--envelope-criterion`` the failure
-  criterion (default ``tsai_wu``); ``--porosity-degradation``,
+  criterion (``tsai_wu`` by default, ``hashin``, ``max_stress`` or
+  ``larc04``); ``--porosity-degradation``,
   ``--strength-degradation``, ``--layup`` and ``--plies`` apply. The summary
   line gives the four uniaxial loads in N/mm with their retention. First-ply
   failure is not the strength of a multidirectional laminate; see
@@ -265,6 +273,11 @@ opt-in strength rule instead
 pipeline; the moduli do not change. The coefficients of that rule were
 fitted to these datasets, so this shows that the FE path reproduces them
 and is not an independent check; the report says so.
+
+``--fe-criterion`` (with ``--fe``) sets the failure criterion of those
+solves. ``--fe-strength empirical --fe-criterion larc04`` predicts the four
+compression datasets to 9.0 % from the shear law, with no coefficient
+fitted to compression data (:doc:`theory/failure`, "LaRC04").
 
 Exit codes: ``0`` when the report was written (datasets that failed to
 load are listed as ``[ERROR]`` in the summary), ``2`` when the datasets
