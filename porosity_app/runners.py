@@ -885,6 +885,10 @@ def run_envelope_cached(cfg_key: tuple, plane: str, _result: dict) -> dict:
     return run_envelope(_result, plane)
 
 
+#: What the progressive-failure panel says of ``matrix_cracking``.
+PLY_CRACKING_LABELS = {"discount": "A fixed fraction of their stiffness",
+                       "density": "What their crack density leaves"}
+
 #: Loads the progressive-failure panel offers: key -> (label, direction
 #: ``(N_x, N_y, N_xy)`` or ``None`` for an envelope over the plane ``key``).
 PROGRESSIVE_LOADS = {
@@ -895,12 +899,14 @@ PROGRESSIVE_LOADS = {
 }
 
 
-def run_progressive(result: dict, load: str, matrix: float = 0.001):
+def run_progressive(result: dict, load: str, matrix: float = 0.001,
+                    cracking: str = "discount"):
     """Progressive failure of an analysis' laminate under ``load`` (a key of
     :data:`PROGRESSIVE_LOADS`), its edges following the laminate strain: a
     ``ProgressiveFailure``, or an ``UltimateEnvelope`` for a plane. Uses the
     analysis' strength rule and its criterion, maximum stress in place of
-    Tsai-Wu; ``matrix`` is the stiffness fraction a cracked ply keeps."""
+    Tsai-Wu; ``matrix`` is the stiffness fraction a cracked ply keeps with
+    ``cracking="discount"``, and is not read with ``"density"``."""
     cfg = result["config"]
     solver = FESolver(result["mesh"], result["material"], result["porosity_field"],
                       ply_angles=cfg["angles"],
@@ -909,7 +915,9 @@ def run_progressive(result: dict, load: str, matrix: float = 0.001):
                       **_strength_rule(cfg))
     criterion = cfg.get("failure_criterion", "tsai_wu")
     options = {"failure_criterion": "max_stress" if criterion == "tsai_wu" else criterion,
-               "discount": PlyDiscount(matrix=matrix)}
+               "matrix_cracking": cracking}
+    if cracking == "discount":
+        options["discount"] = PlyDiscount(matrix=matrix)
     direction = PROGRESSIVE_LOADS[load][1]
     if direction is None:
         return solver.ultimate_envelope(load, **options)
@@ -917,9 +925,10 @@ def run_progressive(result: dict, load: str, matrix: float = 0.001):
 
 
 @st.cache_data(show_spinner=False, max_entries=6)
-def run_progressive_cached(cfg_key: tuple, load: str, matrix: float, _result: dict):
+def run_progressive_cached(cfg_key: tuple, load: str, matrix: float, _result: dict,
+                           cracking: str = "discount"):
     """Cached :func:`run_progressive`; ``_result`` is the analysis of ``cfg_key``."""
-    return run_progressive(_result, load, matrix)
+    return run_progressive(_result, load, matrix, cracking)
 
 
 def open_hole_unavailable_reason(result: dict) -> str | None:

@@ -49,15 +49,19 @@ measured strength of two open-hole laminates in tension, where Hashin's is
 break its fibres. LaRC04 has no shear in fibre tension either, and agrees
 with maximum stress to about 2 % where tension leads.
 
-**What it is not.** A failed ply here loses its stiffness at once and
-everywhere in the element. A real cracked ply between intact neighbours
-keeps carrying load between its cracks, and the neighbours keep it from
-cracking early (the in-situ effect); there is no crack density, no
-delamination growing from the cracks and no fracture energy. Failure that
-starts at a stress concentration (a free edge, a hole) therefore depends on
-the element size, and a coupon with free edges on the stiffness a cracked
-ply is assumed to keep (:class:`PlyDiscount`). For the strength of an
-unnotched laminate use in-plane ``resultants``, which have neither.
+**What a cracked ply keeps.** By default the fraction of
+:class:`PlyDiscount`, from the first crack on. A real cracked ply between
+intact neighbours keeps carrying load between its cracks and cracks further
+as the strain grows; ``matrix_cracking='density'`` follows that
+(:mod:`porosity_fe.fe.ply_cracking`), and needs no fraction.
+
+**What it is not.** Neighbours also keep a thin ply from cracking early (the
+in-situ effect), which is in neither. There is no delamination growing from
+the cracks and no fracture energy, so failure that starts at a stress
+concentration (a free edge, a hole) depends on the element size, and a
+coupon with free edges on the stiffness a cracked ply is assumed to keep,
+which is what the crack density is for. For the strength of an unnotched
+laminate use in-plane ``resultants``, which have neither problem.
 """
 
 from __future__ import annotations
@@ -87,6 +91,7 @@ from ._constrained_solve import free_dof_system, solve_constrained
 from ._load_cases import apply_boundary_conditions
 from .assembler import BoundaryHandler, GlobalAssembler, _mesh_ties
 from .in_plane import _MIN_DIRECTIONS, IN_PLANE_RESULTANTS, _plane
+from .ply_cracking import N_LEVELS, PlyCracks, next_level
 
 if TYPE_CHECKING:
     from .solver import FESolver
@@ -116,6 +121,19 @@ _FIBER_SHARE = {'max_stress': 0.0, 'hashin': math.sqrt(0.5), 'larc04': 0.5}
 
 _COUPON_LOADINGS = ('tension', 'compression', 'shear')
 
+#: What matrix cracks cost a ply, the default first.
+MATRIX_CRACKING: tuple[str, ...] = ('discount', 'density')
+
+#: Places of the ply stresses (s11, s22, s33, t23, t13, t12) that open or
+#: slide cracks across the ply, and of those that split it from the next.
+_ACROSS, _THROUGH = [1, 3, 5], [2, 4]
+
+#: Extra solves per step to find which cracks the load holds closed (more
+#: move the ultimate load of an open-hole coupon by 1 %), and the stress
+#: across a crack, over the highest in the model, that is too small to say.
+_MAX_CLOSURE = 1
+_NEITHER = 0.01
+
 
 @dataclass(frozen=True)
 class PlyDiscount:
@@ -138,10 +156,11 @@ class PlyDiscount:
     With in-plane ``resultants`` (gripped edges) the ultimate load of a
     laminate with fibres along the load hardly depends on it: 831, 836 and
     854 MPa for a T800 quasi-isotropic laminate in tension that keeps 0.001,
-    0.05 and 0.2. A coupon with free edges depends on it strongly, 632, 778
-    and 825 MPa, because fibres that end at a free edge are loaded through
+    0.05 and 0.2. A coupon with free edges depends on it strongly, 643, 781
+    and 826 MPa, because fibres that end at a free edge are loaded through
     the matrix. Run a second value (``PlyDiscount(matrix=0.2)``) to see how
-    much a result rests on it.
+    much a result rests on it, or ``matrix_cracking='density'``, which works
+    the fraction out.
     """
 
     fiber: float = 1e-3
@@ -188,9 +207,11 @@ class ProgressiveFailure:
         already reached.
     n_failed : np.ndarray
         ``(n_steps, 3)`` elements that fail in each step, by
-        :data:`DAMAGE_MODES`.
+        :data:`DAMAGE_MODES`. With ``matrix_cracking='density'`` a ply
+        counts again each time it cracks further.
     mode : tuple of str
-        Governing mode of the first element to fail in each step.
+        Governing mode of the first element to fail in each step, other than
+        by cracking further.
     element : np.ndarray
         ``(n_steps,)`` that element.
     ply_angle : np.ndarray
@@ -207,6 +228,11 @@ class ProgressiveFailure:
         As given to :func:`progressive_failure`.
     discount : PlyDiscount
         The stiffness a failed ply keeps.
+    matrix_cracking : str
+        ``'discount'`` or ``'density'``, as given.
+    crack_density : np.ndarray or None
+        ``(n_elem,)`` matrix cracks per mm across the fibres of each ply at
+        the highest load, with ``matrix_cracking='density'``.
     failure_criterion, strength_degradation, porosity_degradation : str
         As in :class:`~porosity_fe.FESolver`.
     thickness : float
@@ -239,6 +265,8 @@ class ProgressiveFailure:
     thickness: float
     residual_modulus: float
     pristine: ProgressiveFailure | None = field(default=None, repr=False)
+    matrix_cracking: str = 'discount'
+    crack_density: np.ndarray | None = field(default=None, repr=False)
 
     @property
     def n_steps(self) -> int:
@@ -311,6 +339,9 @@ class ProgressiveFailure:
             'strength_degradation': self.strength_degradation,
             'porosity_degradation': self.porosity_degradation,
             'discount': self.discount.to_dict(),
+            'matrix_cracking': self.matrix_cracking,
+            'max_crack_density': None if self.crack_density is None
+            else float(self.crack_density.max()),
             'collapse': self.collapse, 'load_tolerance': self.load_tolerance,
             'thickness': self.thickness,
             'n_steps': self.n_steps, 'stop': self.stop,
@@ -336,12 +367,43 @@ class ProgressiveFailure:
 # The model with failed plies
 # ----------------------------------------------------------------------
 
+@dataclass(frozen=True, eq=False)
+class _Damage:
+    """``failed`` is ``(n_elem, 3)`` by :data:`DAMAGE_MODES`; ``level`` the
+    crack level of each element (:class:`PlyCracks`, 0 with ply discount) and
+    ``closed`` whether its cracks are held closed."""
+
+    failed: np.ndarray
+    level: np.ndarray
+    closed: np.ndarray
+
+    @classmethod
+    def none(cls, n: int) -> _Damage:
+        return cls(np.zeros((n, 3), dtype=bool), np.zeros(n, dtype=np.intp),
+                   np.zeros(n, dtype=bool))
+
+    @property
+    def lost(self) -> np.ndarray:
+        """``(n_elem, 6)`` ply stresses the failed modes carried."""
+        return (self.failed[:, :, None] & _LOST[None]).any(axis=1)
+
+    @property
+    def modes(self) -> np.ndarray:
+        """``(n_elem, 3)`` failures, a cracked matrix among them."""
+        modes = self.failed.copy()
+        modes[:, _MATRIX] |= self.level > 0
+        return modes
+
+
 class _DamagedModel:
     """Solves a mesh with failed plies, one factorization alive at a time."""
 
     def __init__(self, fe_solver: FESolver, mesh: CompositeMesh, discount: PlyDiscount,
-                 solver: Literal['direct', 'cg', 'minres'], rtol: float) -> None:
+                 solver: Literal['direct', 'cg', 'minres'], rtol: float,
+                 matrix_cracking: str = 'discount') -> None:
         self.mesh = mesh
+        self.cracks = PlyCracks(mesh, fe_solver._laminate) \
+            if matrix_cracking == 'density' else None
         self.laminate = fe_solver._laminate
         self.radii = fe_solver.porosity_field.void_shape_radii
         self.porosity_degradation = fe_solver.porosity_degradation
@@ -360,12 +422,42 @@ class _DamagedModel:
         self._solve = functools.partial(solve_constrained, system=system,
                                         ties=_mesh_ties(mesh), solver=solver, rtol=rtol)
 
-    def _apply(self, damage: np.ndarray) -> None:
+    def _apply(self, damage: _Damage) -> None:
         kept = np.ones((self.mesh.n_elements, 6))
+        if self.cracks is not None:
+            kept = self.cracks.state(damage.level, damage.closed)[0]
         for k, factor in enumerate(self._factors):
-            cut = damage[:, k, None] & _LOST[k]
+            cut = damage.failed[:, k, None] & _LOST[k]
             kept[cut] = np.minimum(kept[cut], factor)
-        self._assembler._ply_retention = kept if damage.any() else None
+        self._assembler._ply_retention = kept if damage.modes.any() else None
+
+    def carried(self, stress: np.ndarray, damage: _Damage) -> np.ndarray:
+        """The ply stresses the criterion sees: none in the modes that have
+        failed, those midway between the cracks in a cracked ply."""
+        out = np.where(damage.lost[:, None, :], 0.0, stress)
+        if self.cracks is not None:
+            out *= self.cracks.state(damage.level, damage.closed)[1][:, None, :]
+        # Round-off in what carries no load would otherwise fail at some
+        # astronomical strain.
+        out[np.abs(out) < 1e-9 * np.abs(stress).max()] = 0.0
+        return out
+
+    def indices(self, stress: np.ndarray, criterion: str) -> dict[str, np.ndarray]:
+        """Failure index of each mode of ``criterion`` in every element."""
+        mesh = self.mesh
+        out: dict[str, np.ndarray] = {}
+        failure.evaluate_failure(
+            stress, mesh.porosity, mesh.elements, self.laminate, self.radii, criterion,
+            mesh.void_elements, out, porosity_degradation=self.porosity_degradation,
+            element_material_ids=getattr(mesh, 'elem_material_ids', None),
+            strength_degradation=self.strength_degradation)
+        return out
+
+    def ratios(self, stress: np.ndarray, places: list[int]) -> dict[str, np.ndarray]:
+        """Maximum-stress ratios with only the ply stresses at ``places``."""
+        only = np.zeros_like(stress)
+        only[..., places] = stress[..., places]
+        return self.indices(only, 'max_stress')
 
     def _field(self, constrained: dict[int, float], F: np.ndarray
                ) -> tuple[np.ndarray, np.ndarray]:
@@ -375,7 +467,7 @@ class _DamagedModel:
                                                self.mesh, u)[1]
         return u, stress
 
-    def coupon(self, loading: str, damage: np.ndarray) -> tuple[np.ndarray, float]:
+    def coupon(self, loading: str, damage: _Damage) -> tuple[np.ndarray, float]:
         """Ply stresses at a unit applied strain, and the modulus."""
         self._apply(damage)
         strain = -1.0 if loading == 'compression' else 1.0
@@ -384,7 +476,7 @@ class _DamagedModel:
         volume = float(self.mesh.L_x * self.mesh.L_y * self.mesh.L_z)
         return stress, float(u @ (self._assembler.stiffness() @ u)) / volume
 
-    def in_plane(self, damage: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    def in_plane(self, damage: _Damage) -> tuple[np.ndarray, np.ndarray]:
         """Ply stresses of the three unit laminate strains, and ``A``."""
         self._apply(damage)
         u, stress = [], []
@@ -398,24 +490,17 @@ class _DamagedModel:
         return np.stack(stress), 0.5 * (A + A.T)
 
 
-#: Ply stresses for a unit strain along the load, and the modulus, of the
-#: failures given as an ``(n_elem, 3)`` boolean array.
-_State = Callable[[np.ndarray], tuple[np.ndarray, float]]
+#: Ply stresses for a unit strain along the load, and the modulus, of a
+#: damaged model.
+_State = Callable[[_Damage], tuple[np.ndarray, float]]
 
 
-def _failures(model: _DamagedModel, stress: np.ndarray, damage: np.ndarray,
+def _failures(model: _DamagedModel, stress: np.ndarray, damage: _Damage,
               criterion: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[str]]:
     """Which elements reach the criterion at ``stress``, the failure each
     one has there (index into :data:`DAMAGE_MODES`), its index, and the
     names of the governing modes."""
-    mesh = model.mesh
-    options: dict[str, Any] = {
-        'porosity_degradation': model.porosity_degradation,
-        'element_material_ids': getattr(mesh, 'elem_material_ids', None),
-        'strength_degradation': model.strength_degradation}
-    args = (mesh.porosity, mesh.elements, model.laminate, model.radii)
-    fields: dict[str, np.ndarray] = {}
-    failure.evaluate_failure(stress, *args, criterion, mesh.void_elements, fields, **options)
+    fields = model.indices(stress, criterion)
     # Hashin's shear slot is reported for information and is not part of the
     # criterion.
     keys = [key for key in failure.MODE_KEYS
@@ -427,9 +512,7 @@ def _failures(model: _DamagedModel, stress: np.ndarray, damage: np.ndarray,
     share = _FIBER_SHARE[criterion]
     if share and np.any(hit & (kind == _FIBER)):
         # Shear alone can take a fibre mode to 1: that breaks the matrix.
-        ratio: dict[str, np.ndarray] = {}
-        failure.evaluate_failure(stress, *args, 'max_stress', mesh.void_elements,
-                                 ratio, **options)
+        ratio = model.ratios(stress, [0])
         fibre = np.maximum(ratio['fiber_t'], ratio['fiber_c'])
         # At the level the failure sits at, not beyond it.
         kind = np.where((kind == _FIBER) & (fibre < share * np.sqrt(index)), _MATRIX, kind)
@@ -437,8 +520,56 @@ def _failures(model: _DamagedModel, stress: np.ndarray, damage: np.ndarray,
     # matrix mode of maximum stress, so what is left is interlaminar.
     rows = np.arange(len(kind))
     for other in (_INTERLAMINAR, _MATRIX, _FIBER):
-        kind = np.where(damage[rows, kind], other, kind)
+        kind = np.where(damage.failed[rows, kind], other, kind)
     return hit, kind, index, [keys[k] for k in governing]
+
+
+def _advance(model: _DamagedModel, damage: _Damage, stress: np.ndarray,
+             hit: np.ndarray, kind: np.ndarray) -> tuple[_Damage, np.ndarray]:
+    """``damage`` with the failures of ``kind`` at the elements ``hit``, and
+    the kinds as they were booked.
+
+    With ply discount a failure is final. With crack densities a matrix
+    failure that opens or slides cracks takes the ply to the crack level of
+    the strain it is at; it is final where the ply is crushed, has no
+    neighbour to load it again, or is out of levels. One that splits the ply
+    from the next is an interlaminar failure.
+    """
+    failed, level, closed = damage.failed.copy(), damage.level, damage.closed
+    if model.cracks is not None and np.any(hit & (kind == _MATRIX)):
+        across, through = model.ratios(stress, _ACROSS), model.ratios(stress, _THROUGH)
+        cracking = np.maximum(across['matrix_t'], across['shear'])
+        crushing = across['matrix_c']
+        splitting = np.maximum.reduce([through[key] for key in
+                                       ('matrix_t', 'matrix_c', 'shear')])
+        splits = (kind == _MATRIX) & (splitting > np.maximum(cracking, crushing))
+        kind = np.where(splits, _INTERLAMINAR, kind)
+        cracks = hit & (kind == _MATRIX) & (cracking >= crushing) \
+            & model.cracks.supported & (level < N_LEVELS)
+        # The sign of s22 says whether a crack that has just formed is open.
+        closed = np.where(cracks & (level == 0), stress[:, :, 1].mean(axis=1) < 0.0, closed)
+        level = np.where(cracks, next_level(level, cracking), level)
+        hit = hit & ~cracks
+    where = np.flatnonzero(hit)
+    failed[where, kind[where]] = True
+    return _Damage(failed, level, closed), kind
+
+
+def _solve_state(state: _State, damage: _Damage) -> tuple[np.ndarray, float, _Damage]:
+    """Stresses and modulus of ``damage`` with the cracks closed that the
+    load holds closed."""
+    stress, modulus = state(damage)
+    if not damage.level.any():
+        return stress, modulus, damage
+    for _ in range(_MAX_CLOSURE):
+        across = stress[:, :, 1].mean(axis=1)
+        clear = (damage.level > 0) & (np.abs(across) > _NEITHER * np.abs(across).max())
+        closed = np.where(clear, across < 0.0, damage.closed)
+        if np.array_equal(closed, damage.closed):
+            break
+        damage = replace(damage, closed=closed)
+        stress, modulus = state(damage)
+    return stress, modulus, damage
 
 
 def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: float,
@@ -447,24 +578,20 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
     stiffness it takes, repeat."""
     mesh = model.mesh
     n = mesh.n_elements
-    damage = np.zeros((n, 3), dtype=bool)
+    damage = _Damage.none(n)
     rows: dict[str, list] = {key: [] for key in (
         'strain', 'stress', 'modulus', 'n_failed', 'mode', 'element')}
     held = peak = 0.0
     at_peak, best, stop = damage, 0, 'max_steps'
     modulus = float('nan')
     for step in range(max_steps + 1):
-        stress, modulus = state(damage)
+        stress, modulus, damage = _solve_state(state, damage)
         if step and held * modulus < collapse * peak:
             stop = 'collapsed'
             break
         if step == max_steps:
             break
-        lost = (damage[:, :, None] & _LOST[None]).any(axis=1)
-        carried = np.where(lost[:, None, :], 0.0, stress)
-        # Round-off in what carries no load would otherwise fail at some
-        # astronomical strain.
-        carried[np.abs(carried) < 1e-9 * np.abs(stress).max()] = 0.0
+        carried = model.carried(stress, damage)
         factors = failure._element_load_factors(
             carried, mesh.porosity, mesh.elements, model.laminate, model.radii,
             criterion, mesh.void_elements,
@@ -476,11 +603,19 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
             stop = 'no_more_failures'
             break
         if strain * modulus > peak:
-            peak, best, at_peak = strain * modulus, step, damage.copy()
+            peak, best, at_peak = strain * modulus, step, damage
         level = max(held, strain) * (1.0 + tolerance)
         hit, kind, index, modes = _failures(model, level * carried, damage, criterion)
         first = int(np.argmin(factors))
         hit[first] = True
+        before = damage
+        damage, kind = _advance(model, damage, level * carried, hit, kind)
+        # Name the step after a failure that is final, if there is one, not
+        # after a ply that cracks a little further.
+        if model.cracks is not None:
+            final = np.flatnonzero((damage.failed & ~before.failed).any(axis=1))
+            if final.size and first not in final:
+                first = int(final[np.argmax(index[final])])
         rows['strain'].append(strain)
         rows['stress'].append(strain * modulus)
         rows['modulus'].append(modulus)
@@ -488,13 +623,10 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
                                  for k in range(3)])
         rows['mode'].append(modes[first])
         rows['element'].append(first)
-        where = np.flatnonzero(hit)
-        damage = damage.copy()
-        damage[where, kind[where]] = True
         held = max(held, strain)
         logger.debug("Progressive failure step %d: strain %.4g, stress %.4g MPa, "
                      "%d element(s) fail (%s).", step, strain, strain * modulus,
-                     where.size, modes[first])
+                     np.count_nonzero(hit), modes[first])
     if not rows['strain']:
         raise ValueError(
             "Nothing in the model can fail under this load: every element is a "
@@ -511,13 +643,19 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
         'n_failed': np.array(rows['n_failed'], dtype=int),
         'mode': tuple(rows['mode']), 'element': element,
         'ply_angle': np.asarray(mesh.ply_angles, dtype=float)[element],
-        'ultimate_step': best, 'damage': at_peak, 'stop': stop,
+        'ultimate_step': best, 'damage': at_peak.modes, 'stop': stop,
+        'crack_density': None if model.cracks is None
+        else model.cracks.density(at_peak.level),
         'residual_modulus': float(modulus)}
 
 
 def _check_options(fe_solver: FESolver, criterion: str, discount: PlyDiscount | None,
-                   collapse: float, load_tolerance: float, max_steps: int) -> PlyDiscount:
+                   matrix_cracking: str, collapse: float, load_tolerance: float,
+                   max_steps: int) -> PlyDiscount:
     """Refuse options (or a model) the analysis cannot use; the discount."""
+    if matrix_cracking not in MATRIX_CRACKING:
+        raise ValueError(f"matrix_cracking must be one of {list(MATRIX_CRACKING)}, "
+                         f"got {matrix_cracking!r}.")
     if criterion not in PROGRESSIVE_CRITERIA:
         raise ValueError(
             f"Progressive failure needs a criterion that says which mode fails: "
@@ -590,8 +728,10 @@ def progressive_failure(
         fe_solver: FESolver, /, loading: str | None = None, *,
         resultants: Sequence[float] | None = None,
         failure_criterion: Literal['max_stress', 'hashin', 'larc04'] = 'max_stress',
-        discount: PlyDiscount | None = None, reference: bool = True,
-        collapse: float = 0.5, load_tolerance: float = 0.02, max_steps: int = 300,
+        discount: PlyDiscount | None = None,
+        matrix_cracking: Literal['discount', 'density'] = 'discount',
+        reference: bool = True, collapse: float = 0.5, load_tolerance: float = 0.02,
+        max_steps: int = 300,
         solver: Literal['direct', 'cg', 'minres'] = 'direct', rtol: float = 1e-9,
 ) -> ProgressiveFailure:
     """Follow the failures of ``fe_solver``'s model to its ultimate load.
@@ -618,6 +758,15 @@ def progressive_failure(
         docstring says why maximum stress is the default.
     discount : PlyDiscount, optional
         The stiffness a failed ply keeps (default: a thousandth).
+    matrix_cracking : {'discount', 'density'}
+        What matrix cracks cost a ply. ``'discount'`` (default): all its
+        transverse and shear stiffness but the ``discount`` fraction, at the
+        first crack. ``'density'``: the ply keeps carrying load between its
+        cracks and cracks further as the strain grows
+        (:mod:`porosity_fe.fe.ply_cracking`), with no fraction to choose;
+        ``discount`` is then left for the plies that are crushed, split from
+        the next, or have no neighbour of another angle. Takes several times
+        the solves.
     reference : bool
         Follow the pristine laminate too, for
         :attr:`ProgressiveFailure.retention` (doubles the work).
@@ -647,18 +796,18 @@ def progressive_failure(
             f"Progressive failure follows the load cases {list(_COUPON_LOADINGS)}, "
             f"got {loading!r}.")
     direction = None if resultants is None else _checked_direction(resultants)
-    discount = _check_options(fe_solver, failure_criterion, discount, collapse,
-                              load_tolerance, max_steps)
+    discount = _check_options(fe_solver, failure_criterion, discount, matrix_cracking,
+                              collapse, load_tolerance, max_steps)
     mesh = fe_solver.mesh
     column = _column(mesh) if direction is not None else None
     per_layer = 1 if column is None else int(mesh.nx) * int(mesh.ny)
     mesh = mesh if column is None else column
 
     def path(on: CompositeMesh, pristine: ProgressiveFailure | None) -> ProgressiveFailure:
-        model = _DamagedModel(fe_solver, on, discount, solver, rtol)
+        model = _DamagedModel(fe_solver, on, discount, solver, rtol, matrix_cracking)
         thickness = float(on.L_z)
 
-        def state(damage: np.ndarray) -> tuple[np.ndarray, float]:
+        def state(damage: _Damage) -> tuple[np.ndarray, float]:
             if direction is None:
                 assert loading is not None
                 return model.coupon(loading, damage)
@@ -674,13 +823,16 @@ def progressive_failure(
         # A column stands for every element of its layers.
         found['n_failed'] = found['n_failed'] * per_layer
         found['element'] = found['element'] * per_layer
-        found['damage'] = np.repeat(found['damage'], per_layer, axis=0)
+        for name in ('damage', 'crack_density'):
+            if found[name] is not None:
+                found[name] = np.repeat(found[name], per_layer, axis=0)
         return ProgressiveFailure(
             loading='in_plane' if loading is None else loading,
             direction=None if direction is None else (
                 float(direction[0]), float(direction[1]), float(direction[2])),
             collapse=float(collapse), load_tolerance=float(load_tolerance),
-            discount=discount, failure_criterion=failure_criterion,
+            discount=discount, matrix_cracking=matrix_cracking,
+            failure_criterion=failure_criterion,
             strength_degradation=fe_solver.strength_degradation,
             porosity_degradation=fe_solver.porosity_degradation,
             thickness=thickness, pristine=pristine, **found)
@@ -725,6 +877,8 @@ class UltimateEnvelope:
         How each path ended (:attr:`ProgressiveFailure.stop`).
     discount : PlyDiscount
         The stiffness a failed ply keeps.
+    matrix_cracking : str
+        ``'discount'`` or ``'density'``, as given.
     collapse, load_tolerance : float
         As given to :func:`ultimate_envelope`.
     failure_criterion, strength_degradation, porosity_degradation : str
@@ -748,6 +902,7 @@ class UltimateEnvelope:
     strength_degradation: str
     porosity_degradation: str
     thickness: float
+    matrix_cracking: str = 'discount'
 
     def _points(self, factors: np.ndarray) -> np.ndarray:
         return factors[:, None] * _unit(self.angles)
@@ -806,6 +961,7 @@ class UltimateEnvelope:
             'strength_degradation': self.strength_degradation,
             'porosity_degradation': self.porosity_degradation,
             'discount': self.discount.to_dict(),
+            'matrix_cracking': self.matrix_cracking,
             'collapse': self.collapse, 'load_tolerance': self.load_tolerance,
             'thickness': self.thickness,
             'angles_deg': np.degrees(self.angles).tolist(),
@@ -843,8 +999,9 @@ def ultimate_envelope(
         fe_solver: FESolver, /, plane: Sequence[str] | str = ('Nx', 'Ny'),
         n_directions: int = 36, *,
         failure_criterion: Literal['max_stress', 'hashin', 'larc04'] = 'max_stress',
-        discount: PlyDiscount | None = None, collapse: float = 0.5,
-        load_tolerance: float = 0.02, max_steps: int = 300,
+        discount: PlyDiscount | None = None,
+        matrix_cracking: Literal['discount', 'density'] = 'discount',
+        collapse: float = 0.5, load_tolerance: float = 0.02, max_steps: int = 300,
         solver: Literal['direct', 'cg', 'minres'] = 'direct', rtol: float = 1e-9,
 ) -> UltimateEnvelope:
     """:func:`progressive_failure` along every direction of a plane of
@@ -871,8 +1028,8 @@ def ultimate_envelope(
         n[columns] = _unit(np.array([angle]))[0]
         return progressive_failure(
             fe_solver, resultants=n, failure_criterion=failure_criterion,
-            discount=discount, collapse=collapse, load_tolerance=load_tolerance,
-            max_steps=max_steps, solver=solver, rtol=rtol)
+            discount=discount, matrix_cracking=matrix_cracking, collapse=collapse,
+            load_tolerance=load_tolerance, max_steps=max_steps, solver=solver, rtol=rtol)
 
     # Work in the plane scaled by the loads on the axes, in which the outline
     # is about as wide as it is high: a direction is its phase there.
@@ -914,4 +1071,5 @@ def ultimate_envelope(
         discount=found[0].discount, collapse=float(collapse),
         load_tolerance=float(load_tolerance), failure_criterion=failure_criterion,
         strength_degradation=fe_solver.strength_degradation,
-        porosity_degradation=fe_solver.porosity_degradation, thickness=thickness)
+        porosity_degradation=fe_solver.porosity_degradation, thickness=thickness,
+        matrix_cracking=matrix_cracking)

@@ -542,19 +542,83 @@ defaults to a thousandth, all but nothing, as in Sleight's analyses. A real
 cracked ply between intact neighbours keeps some. Ultimate tension of the
 quasi-isotropic laminate above, MPa (retention):
 
-| A cracked ply keeps | Gripped edges | Coupon, free edges (20 mm wide) |
+| A cracked ply keeps | Gripped edges | Coupon, free edges (20 mm wide, 8 x 4 elements) |
 |---|---|---|
-| 0.001 | 831 (0.890) | 632 (0.799) |
+| 0.001 | 831 (0.890) | 643 (0.813) |
 | 0.05 | 836 (0.889) | 781 (0.887) |
 | 0.2 | 854 (0.888) | 826 (0.887) |
+| what its crack density leaves (below) | 872 (0.871) | 855 (0.884) |
 
 With gripped edges the choice hardly matters. On the coupon it does, because
 ±45° fibres that end at a free edge are loaded through the matrix: with the
 matrix gone, the 0° plies are nearly alone. (A wider coupon comes closer to
-the gripped value: 760 MPa at 80 mm.) Run a second value before quoting a
-coupon's ultimate load. Fractions at or above `collapse` are refused, since
-the leftover stiffness would then carry a laminate without fibres along the
-load to any stress.
+the gripped value: 760 MPa at 80 mm.) For a coupon's ultimate load use the
+crack density below, or run a second value. Fractions at or above `collapse`
+are refused, since the leftover stiffness would then carry a laminate without
+fibres along the load to any stress.
+
+**Crack density instead of an assumption.** `matrix_cracking='density'`
+works out what a cracked ply keeps ({mod}`porosity_fe.fe.ply_cracking`). Its
+neighbours load it again over a short distance from every crack, so it goes
+on carrying load between the cracks, and cracks further as the strain grows.
+In the one-dimensional analyses reviewed in Nairn (NASA CR-4472, 1992) the
+stress between two cracks $2a$ apart is $s\,(1 - \cosh\phi x/\cosh\phi a)$.
+With $X = \phi a$ the ply keeps the fraction $1 - \tanh X / X$ of its modulus,
+and the stress midway, where the next crack forms, is $s\,(1 - 1/\cosh X)$.
+Setting that to the ply's strength ties $X$ to the strain, and the
+stress-transfer constant $\phi$ drops out:
+
+| Strain over the one at first cracking | Fraction of its stiffness kept | Average stress over its strength |
+|---|---|---|
+| 1 | 1 | 1 |
+| 1.1 | 0.68 | 0.75 |
+| 1.5 | 0.46 | 0.70 |
+| 2 | 0.34 | 0.68 |
+| 2.5 | 0.27 | 0.68 |
+
+So there is no fraction to choose, and the last column says why it matters: a
+cracked ply does not let go of its load, it holds about 0.7 of it. In shear
+the same law runs on its own, longer $X$. Cracks held closed carry
+compression but no shear. `PlyDiscount` is left for the plies that are
+crushed, split from the next, or have no neighbour of another angle.
+
+$\phi$ is needed only to turn $X$ into a density, `crack_density` in cracks per
+mm: $\phi / (2 X t)$, with $t$ half the thickness of the block of equal plies
+(all of it at a surface). It comes from the ply's own moduli, with one length
+(the depth to which the neighbour is sheared) chosen to match finite-element
+cells with explicit cracks.
+
+How it was checked:
+
+- **Cells with explicit cracks.** The fraction kept is within 0.03 for
+  opening and 0.04 for shear of a separate finite-element model, for carbon
+  and glass plies at spacings from 1.5 block thicknesses up.
+- **Measured crack densities.** For three AS4/3501-6 $[0/90_n]_s$ laminates
+  (the report's Fig. 2.10), the load at each density is about 6 % off on
+  average while the density rises 4 to 19 times, given the strength of the 90°
+  plies in each laminate. That strength is 97, 77 and 66 MPa for $n$ = 1, 2 and 4:
+  thin plies crack later than their own strength says (the in-situ effect),
+  which no strength rule predicts and this one does not either.
+- **Measured moduli.** For a glass $[0/90_3]_s$ laminate (Highsmith and
+  Reifsnider, the report's Fig. 2.9) the predicted laminate modulus is 8 % too
+  high on average. The explicit-crack cells are 7 % too high there too, so
+  the gap is in what they share, such as a perfect bond between the plies,
+  and not in this law.
+- **The load path** runs at most 3 % below lamination theory with the
+  continuous law, because the cracking is followed in steps of 10 % in strain.
+
+What it changes, for the laminate of the table above: 855 MPa on the coupon,
+where the assumed fractions gave anything from 643 to 826, and 872 MPa with
+gripped edges instead of 831. A cracked ply holds a share of its *transverse*
+strength, which porosity lowers more than the fibres', so the gripped
+laminate retains a little less (0.871 against 0.890). The seven tension
+datasets do not tell the two models apart (2.3 % with either). It takes
+several times the solves of ply discount on a coupon.
+
+**It does not remove the dependence on the element size**, below, and with a
+hole that is worse than with ply discount. Do not read an open-hole strength
+off either: use the notched-strength criteria of {doc}`fe`, "Open-hole
+coupons".
 
 **The criterion** has to say which mode fails, so Tsai-Wu is refused.
 Maximum stress is the default. Hashin's fibre-tension mode contains the
@@ -574,12 +638,20 @@ independent lamination-theory ply-discount calculation to $10^{-9}$.
 
 **Limits.**
 
-- A failed ply loses its stiffness at once and through the whole element.
-  There is no crack density, no in-situ strength, no delamination growing
-  from the cracks and no fracture energy, so failure that starts at a stress
-  concentration (a hole, a free edge) depends on the element size: the
-  coupon above gives 632, 611 and 597 MPa on 8 x 4, 16 x 6 and 30 x 10
-  elements in the plane.
+- By default a failed ply loses its stiffness at once and through the whole
+  element. With either model there is no in-situ strength, no delamination
+  growing from the cracks and no fracture energy, so failure that starts at a
+  stress concentration (a hole, a free edge) depends on the element size.
+  Ultimate tension, MPa:
+
+  | Model | Elements | Ply discount, 0.001 | Ply discount, 0.2 | Crack density |
+  |---|---|---|---|---|
+  | The coupon above | 8 x 4 x 8 | 643 | 826 | 855 |
+  | | 16 x 6 x 8 | 613 | | 833 |
+  | | 30 x 10 x 8 | 597 | | 784 |
+  | $[0/45/-45/90]$ with a 6 mm hole, no voids | 1024 | 408 | 458 | 487 |
+  | | 2304 | 412 | 371 | 376 |
+
 - With `strength_degradation='stiffness'` porosity hardly lowers the ply
   strengths, so the ultimate load hardly falls either.
 - No delamination (a mesh with one is refused), no thermal residual stress

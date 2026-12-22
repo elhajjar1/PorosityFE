@@ -44,6 +44,16 @@ def test_a_load_path(result):
     assert cached.discount.matrix == 0.2
 
 
+def test_crack_density(result):
+    plain = app_runners.run_progressive(result, "tension")
+    out = app_runners.run_progressive_cached(
+        ("progressive-density",), "tension", 0.001, result, "density")
+    assert out.matrix_cracking == "density" and out.ultimate_stress > plain.ultimate_stress
+    rows, _, caption = app_summaries.progressive_summary(out)
+    assert rows[-1][:2] == ("Matrix cracks", f"{out.crack_density.max():.2g} per mm")
+    assert "keeps carrying load between its cracks" in caption and "fraction" not in caption
+
+
 def test_an_envelope(result):
     out = app_runners.run_progressive(result, "Nx-Ny")
     rows, table, _ = app_summaries.progressive_summary(out)
@@ -83,6 +93,11 @@ class TestPanel:
         assert not panel.exception and not panel.error
         assert [m.label for m in panel.metric] == [
             "Ultimate stress", "First ply fails at", "Retention", "Fails by"]
+        assert not panel.number_input(key="progressive_matrix").disabled
+        panel.selectbox(key="progressive_cracking").set_value("density").run()
+        assert not panel.metric and panel.number_input(key="progressive_matrix").disabled
+        panel.button(key="progressive_run").click().run()
+        assert not panel.exception and panel.metric[-1].label == "Matrix cracks"
         panel.selectbox(key="progressive_load").set_value("Nx-Ny").run()
         assert not panel.metric                               # not run for this load yet
         panel.button(key="progressive_run").click().run()

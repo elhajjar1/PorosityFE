@@ -251,7 +251,14 @@ element size. The stresses a failed mode carried are left out of the criterion
 (`_LOST`); Hashin's `shear` slot is not a mode, and a fibre mode driven by
 shear counts as matrix failure (`_FIBER_SHARE`). The discount fractions and
 the criterion default (`max_stress`) rest on published work, not on a fit:
-do not tune them to the datasets.
+do not tune them to the datasets. `matrix_cracking='density'`
+(`fe/ply_cracking.py`, opt-in) replaces the matrix fraction by crack levels
+(`PlyCracks`, `_Damage.level`): the fraction kept depends on the strain over
+the one at first cracking alone, and the stress-transfer constant only on the
+reported density. The criterion then sees the stress midway between cracks
+(`_DamagedModel.carried`), never the average; crushed plies, plies split from
+the next and blocks without a neighbour of another angle still take the
+discount. The default path must stay bit-identical to ply discount.
 
 ### Hybrid laminates
 

@@ -96,8 +96,9 @@ The laminate and the scope of a run are options:
   ``porosity_progressive_<load>_<config>_<Vp>.json`` and, with ``--plots``, a
   ``.png``. ``--progressive-criterion`` is ``max_stress`` (default),
   ``hashin`` or ``larc04``; ``--progressive-matrix FRACTION`` is the stiffness
-  a cracked ply keeps (default 0.001, an assumption: try 0.2 as well). See
-  :doc:`theory/failure`, "Progressive failure".
+  a cracked ply keeps (default 0.001, an assumption: try 0.2 as well), and
+  ``--progressive-cracking density`` works it out from the crack density
+  instead. See :doc:`theory/failure`, "Progressive failure".
 - ``--cycles N`` adds the S-N fatigue factor and ``--service-temperature
   T`` / ``--moisture M`` the hygrothermal one (they need a dry
   glass-transition temperature: ``--tg-dry``, or a ``--material-file``

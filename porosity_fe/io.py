@@ -305,6 +305,7 @@ _UNITS_PROGRESSIVE_FAILURE = {
         "N/mm (length of the resultant vector)"),
     "retention, reserve": "dimensionless ratio",
     "discount": "fraction of its stiffness a failed ply keeps",
+    "max_crack_density": "matrix cracks per mm across the fibres",
     "ply_angle, angles_deg, angle_deg": "degrees",
     "thickness, thickness_mm": "mm",
 }

@@ -59,6 +59,7 @@ _FE_CRITERIA = ('tsai_wu', 'hashin', 'max_stress', 'larc04')
 _PROGRESSIVE_LOADS = {'tension': (1.0, 0.0, 0.0), 'compression': (-1.0, 0.0, 0.0),
                       'shear': (0.0, 0.0, 1.0)}
 _PROGRESSIVE_CRITERIA = ('max_stress', 'hashin', 'larc04')
+_PROGRESSIVE_CRACKING = ('discount', 'density')
 #: Directions of an ``--envelope`` without ``--envelope-directions``.
 _ENVELOPE_DEFAULT_DIRECTIONS = 72
 
@@ -454,8 +455,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help=(f"{', '.join(_PROGRESSIVE_LOADS)}: the load path to collapse; "
               f"{', '.join(_ENVELOPE_PLANES)}: the envelope of ultimate loads in "
               "that plane of stress resultants. A failed ply loses its stiffness "
-              "at once (ply discount). --porosity-degradation, "
-              "--strength-degradation, --layup and --plies apply."))
+              "at once (ply discount) unless --progressive-cracking says "
+              "otherwise. --porosity-degradation, --strength-degradation, "
+              "--layup and --plies apply."))
     pro.add_argument(
         "--progressive-criterion", choices=_PROGRESSIVE_CRITERIA, default=None,
         metavar="CRITERION",
@@ -467,6 +469,13 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "keeps (default 0.001, below 0.5). Not fitted to data: run a "
               "second value, such as 0.2, to see how much the result rests on "
               "it."))
+    pro.add_argument(
+        "--progressive-cracking", choices=_PROGRESSIVE_CRACKING, default=None,
+        metavar="MODEL",
+        help=("What matrix cracks cost a ply: discount (default), all but that "
+              "fraction at the first crack; density, the ply keeps carrying "
+              "load between its cracks and cracks further as the strain grows, "
+              "with no fraction to choose."))
     dur = parser.add_argument_group(
         "fatigue and environment (empirical)",
         "Opt-in: the knockdown of every strength mode and law after load "
@@ -690,7 +699,8 @@ def _progressive_options(args) -> dict:
     if args.progressive is None:
         given = [flag for flag, value in (
             ('--progressive-criterion', args.progressive_criterion),
-            ('--progressive-matrix', args.progressive_matrix)) if value is not None]
+            ('--progressive-matrix', args.progressive_matrix),
+            ('--progressive-cracking', args.progressive_cracking)) if value is not None]
         if given:
             raise ValueError(f"{', '.join(given)} need{'s' if len(given) == 1 else ''} "
                              f"--progressive.")
@@ -698,8 +708,12 @@ def _progressive_options(args) -> dict:
     kept = args.progressive_matrix
     if kept is not None and not 1e-9 <= kept < 0.5:
         raise ValueError(f"--progressive-matrix must be in [1e-9, 0.5), got {kept:g}.")
+    cracking = args.progressive_cracking or _PROGRESSIVE_CRACKING[0]
+    if cracking == 'density' and kept is not None:
+        raise ValueError("--progressive-cracking density works out the stiffness a cracked "
+                         "ply keeps: leave out --progressive-matrix.")
     return {'load': args.progressive, 'criterion': args.progressive_criterion or _PROGRESSIVE_CRITERIA[0],
-            'matrix': kept}
+            'matrix': kept, 'cracking': cracking}
 
 
 def _envelope_options(args) -> dict:
@@ -1124,6 +1138,7 @@ def _run_progressive(options: dict, material, ply_angles, name: str, config: dic
                else {'strength_degradation': strength_degradation}))
         how: dict = {
             'failure_criterion': options['criterion'],
+            'matrix_cracking': options['cracking'],
             'discount': PlyDiscount() if options['matrix'] is None
             else PlyDiscount(matrix=options['matrix'])}
         load = options['load']
@@ -1137,9 +1152,11 @@ def _run_progressive(options: dict, material, ply_angles, name: str, config: dic
             assert path.retention is not None
             bound = " (lower bound: the step limit was reached)" \
                 if path.stop == 'max_steps' else ""
+            density = "" if path.crack_density is None else \
+                f", up to {path.crack_density.max():.2g} matrix cracks per mm"
             text = (f"  {load}, {name}: first ply fails at {path.first_ply_stress:.4g} MPa, "
                     f"ultimate {path.ultimate_stress:.4g} MPa{bound} ({path.ultimate_mode}), "
-                    f"{path.retention:.3f} of the void-free laminate")
+                    f"{path.retention:.3f} of the void-free laminate{density}")
         else:
             env = solver.ultimate_envelope(load, **how)
             save_progressive_failure_to_json(env, out_path)

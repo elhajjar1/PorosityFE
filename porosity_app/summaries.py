@@ -1110,6 +1110,9 @@ def progressive_summary(out) -> tuple[list, list[dict], str]:
             ("Fails by", _MODE_LABELS.get(out.ultimate_mode, out.ultimate_mode),
              "The failure the laminate does not survive."),
         ]
+        if out.crack_density is not None:
+            rows.append(("Matrix cracks", f"{out.crack_density.max():.2g} per mm",
+                         "The highest crack density of any ply at the ultimate load."))
         table = [{
             "Strain (%)": f"{100.0 * out.strain[k]:.3f}",
             "Stress (MPa)": f"{out.stress[k]:.4g}",
@@ -1117,14 +1120,20 @@ def progressive_summary(out) -> tuple[list, list[dict], str]:
             "Failure": _MODE_LABELS.get(out.mode[k], out.mode[k]),
         } for k in range(out.n_steps)]
         limited = out.stop == "max_steps"
+    if out.matrix_cracking == "density":
+        kept = "a cracked ply keeps carrying load between its cracks"
+        note = ("A thin ply between others cracks later than its own strength says, "
+                "which is not in the model.")
+    else:
+        kept = (f"a failed ply keeps {out.discount.matrix:g} of its transverse and shear "
+                f"stiffness ({out.discount.fiber:g} of its fibre stiffness)")
+        note = "That fraction is an assumption, not a fit: try a second one."
     caption = (
-        f"Follows the ply failures after the first one: a failed ply keeps "
-        f"{out.discount.matrix:g} of its transverse and shear stiffness "
-        f"({out.discount.fiber:g} of its fibre stiffness), the rest is redistributed, "
-        f"and the highest load is the ultimate one "
+        f"Follows the ply failures after the first one: {kept}, the rest is "
+        f"redistributed, and the highest load is the ultimate one "
         f"({_ENVELOPE_CRITERION_NAMES[out.failure_criterion]} criterion, "
-        f"{_strength_rule_text(out)}). That fraction is an assumption, not a fit: "
-        f"try a second one. The edges are gripped, so there is no free edge.")
+        f"{_strength_rule_text(out)}). {note} The edges are gripped, so there is no "
+        f"free edge.")
     if out.strength_degradation == "stiffness":
         caption += (" The stiffness heuristic hardly lowers the ply strengths; pick the "
                     "calibrated law in the sidebar for the effect of porosity.")
