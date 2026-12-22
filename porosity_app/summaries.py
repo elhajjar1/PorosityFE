@@ -43,7 +43,7 @@ def _interior_region_text(fe_loading: str | None) -> str:
 def _strength_rule_text(fe) -> str:
     """The rule behind an FE solve's ply strengths, for a metric's help."""
     if getattr(fe, "strength_degradation", "stiffness") == "empirical":
-        return "ply strengths by the opt-in calibrated empirical law"
+        return "ply strengths by the calibrated empirical law"
     return "the uncalibrated FE strength heuristic"
 
 
@@ -1020,7 +1020,7 @@ def fe_uq_summary(study) -> tuple[list, str]:
         f"({field['kernel'].replace('_', ' ')} kernel), the specimen average kept at "
         f"{100.0 * study.Vp:.3g} %. The through-thickness distribution, layup, mesh "
         f"and load are the analysis'. "
-        + ("The FE ply strengths follow the opt-in calibrated empirical law at "
+        + ("The FE ply strengths follow the calibrated empirical law at "
            "each element's local void content: a first-ply-failure level, not "
            "an allowable. "
            if getattr(study, "strength_degradation", "stiffness") == "empirical" else
@@ -1126,8 +1126,8 @@ def progressive_summary(out) -> tuple[list, list[dict], str]:
         f"{_strength_rule_text(out)}). That fraction is an assumption, not a fit: "
         f"try a second one. The edges are gripped, so there is no free edge.")
     if out.strength_degradation == "stiffness":
-        caption += (" The default strength rule hardly lowers the ply strengths; pick the "
-                    "calibrated one in the sidebar for the effect of porosity.")
+        caption += (" The stiffness heuristic hardly lowers the ply strengths; pick the "
+                    "calibrated law in the sidebar for the effect of porosity.")
     if limited:
         caption += " The step limit was reached, so the load is a lower bound."
     return rows, table, caption

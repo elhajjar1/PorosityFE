@@ -84,7 +84,8 @@ def test_summary_plot_and_ranking_rows(study):
     labels = [r[0] for r in rows]
     assert labels == ["First-ply failure p5", "p50", "p95", "Nominal (uniform in-plane)",
                       "Stiffness knockdown mean"]
-    assert "CoV 0.6 from point to point" in caption and "uncalibrated" in caption
+    assert "CoV 0.6 from point to point" in caption
+    assert "calibrated empirical law" in caption and "not an allowable" in caption
     fig = app_plots.plot_fe_uq(study)
     assert len(fig.axes) == 3                      # histogram, map, colorbar
     ranking = study.ranking("first_ply_failure_load_factor")

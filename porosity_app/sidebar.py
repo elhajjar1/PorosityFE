@@ -321,23 +321,23 @@ def _build_fracture_specimen_inputs(loading_mode: str, material_name: str,
 
 def _build_strength_degradation_input() -> str:
     """Rule of the FE ply strengths (``FESolver(strength_degradation=)``);
-    return its key, ``"stiffness"`` (the default) or ``"empirical"``."""
+    return its key, ``"empirical"`` (the default) or ``"stiffness"``."""
     choice = st.selectbox(
         "FE strength rule",
         options=list(_STRENGTH_DEGRADATION_LABELS),
         format_func=_STRENGTH_DEGRADATION_LABELS.__getitem__,
         index=0, key="strength_degradation",
         help=("How the local porosity degrades the ply strengths in the FE "
-              "solve. Stiffness heuristic (default): each strength follows "
-              "the square root of its stiffness retention, which is not "
-              "fitted to tests and loses far less strength than the "
-              "validation data. Calibrated empirical law: each ply strength "
+              "solve. Calibrated empirical law (default): each ply strength "
               "follows the Judd-Wright law of its mode at the element's own "
-              "void content. Only the FE failure indices, load factors and "
+              "void content. Stiffness heuristic: each strength follows the "
+              "square root of its stiffness retention, which is not fitted "
+              "to tests and loses far less strength than the validation "
+              "data. Only the FE failure indices, load factors and "
               "onset check change; the stiffness, the knockdown and the "
               "empirical results do not (theory page: Failure)."),
     )
-    if choice != "stiffness":
+    if choice == "empirical":
         st.caption(
             "The empirical coefficients were fitted to laminate coupons up to "
             "5 % average void content; here each ply strength takes its "

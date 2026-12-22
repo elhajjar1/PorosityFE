@@ -581,7 +581,8 @@ class TestCombinedLoading:
 # First-ply failure with a pre-stress: closed form against bisection
 # --------------------------------------------------------------------------
 
-STRENGTHS = failure.degraded_strengths(MATERIALS['T800_epoxy'], (1, 1, 1), 0.02)
+STRENGTHS = failure.degraded_strengths(MATERIALS['T800_epoxy'], (1, 1, 1), 0.02,
+                                       strength_degradation='stiffness')
 
 
 def _larc04_ply(n, Vp=0.02):

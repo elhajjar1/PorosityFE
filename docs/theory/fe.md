@@ -923,15 +923,15 @@ the pristine laminate's is:
 
 | Void field, strength rule | $+N_x$ | $-N_x$ | $+N_{xy}$ |
 |---|---|---|---|
-| Uniform, default rule | 1.003 | 0.990 | 0.997 |
-| Uniform, `strength_degradation='empirical'` | 0.779 | 0.805 | 0.787 |
-| Clustered at the midplane, `'empirical'` | 0.590 | 0.969 | 0.729 |
+| Uniform, `strength_degradation='stiffness'` | 1.003 | 0.990 | 0.997 |
+| Uniform | 0.779 | 0.805 | 0.787 |
+| Clustered at the midplane | 0.590 | 0.969 | 0.729 |
 
-The first row shows the default strength heuristic for what it is
+The first row is the stiffness heuristic, the default before 1.3.0
 ({doc}`failure`): the matrix softens more than its strengths fall, so
 under a given load the transverse plies carry less and the first ply
-fails a little *later* than in the pristine laminate. Draw envelopes with
-the calibrated rule. The last row is the distribution at work: the
+fails a little *later* than in the pristine laminate. The other two use the
+default, calibrated rule. The last row is the distribution at work: the
 clustered voids sit in the 90° plies at the midplane, whose transverse
 cracking is the first failure in tension along $x$.
 
@@ -946,7 +946,7 @@ cracking is the first failure in tension along $x$.
   interlaminar stress and no curvature of a laminate that is not symmetric.
 - No delamination (a mesh with one is refused) and no thermal residual
   stress: the envelope is of the mechanical load alone.
-- Under the `'empirical'` strength rule its limits apply
+- The limits of the calibrated strength rule apply
   ({doc}`failure`, "Calibrated strengths"), the dependence on where the
   voids are above all.
 
@@ -1117,7 +1117,11 @@ Three levels cannot always tell a singularity from meshes still too
 coarse for the asymptotic trend; when the interior counterpart converges,
 the singular reading is the right one.
 
-**What converges and what does not.** T800/epoxy QI (24 plies,
+**What converges and what does not.** The failure indices and load factors
+of the tables below, and of the short-beam comparison above, were computed
+with `strength_degradation='stiffness'`, the default before 1.3.0
+({doc}`failure`). The default rule changes their level; the stiffness rows
+do not depend on it. T800/epoxy QI (24 plies,
 $h = 4.39$ mm), midplane-clustered $V_p = 0.03$, `'hex8i'`, Tsai-Wu,
 default study ($n_z = 24$, interior margin 4.39 mm; wall times on a 4-core
 Linux machine). Compression at

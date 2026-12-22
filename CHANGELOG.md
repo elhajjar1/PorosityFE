@@ -56,9 +56,9 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     coefficient fitted to compression coupons is 6.9. Over the four
     compression datasets the error is 9.0 % with nothing fitted to
     compression data, against 9.9 % with the fitted coefficient (Tsai-Wu)
-    and 9.0 % for the empirical solver. Use it with
-    `strength_degradation='empirical'`: with the default heuristic the shear
-    strength hardly falls and the error is 13.8 %.
+    and 9.0 % for the empirical solver. With
+    `strength_degradation='stiffness'` the shear strength hardly falls and
+    the error is 13.8 %.
   - **Matrix compression** is checked on the worst plane along the fibres,
     with friction; `delamination` is the Hashin mode. The modes are reported
     under the same names as Hashin's.
@@ -111,20 +111,19 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     (FE)". A hybrid `PlyStack` and the open-hole mesh are supported.
   - **Limits.** First-ply failure, not a multidirectional laminate's
     strength; gripped edges, so no free-edge stress and no curvature; no
-    delamination (refused) and no thermal residual stress. Under the
-    default strength heuristic the envelope barely moves with porosity and
-    can even grow in tension (retention 1.003 at 3 % voids on the QI
-    coupon): draw it with `strength_degradation='empirical'` (0.779 in
-    tension, 0.805 in compression).
+    delamination (refused) and no thermal residual stress. With
+    `strength_degradation='stiffness'` the envelope barely moves with
+    porosity and can even grow in tension (retention 1.003 at 3 % voids on
+    the QI coupon, against 0.779 with the default rule).
   - **Not changed:** `solve` and every existing result (the FE regression
     check passes with a deviation of 0).
-- **Calibrated FE strengths (opt-in).** `FESolver(...,
+- **Calibrated FE strengths** (the default, see Changed). `FESolver(...,
   strength_degradation='empirical')`, also a keyword of `solve()`, scales
   each ply strength by the calibrated Judd-Wright law of its mode at the
   element's own void content, `exp(-alpha Vp)` with the coefficients the
   empirical solver already uses (tension 3.9, compression 6.9, in-plane
   shear 8.0, interlaminar shear and transverse tension 10.0; transverse
-  compression takes the shear one). The default `'stiffness'` is the
+  compression takes the shear one). `'stiffness'` is the
   `sqrt(stiffness retention)` heuristic of before.
   - **Why.** The heuristic is not fitted to anything and loses too little:
     21.71 % mean absolute error of the FE first-ply-failure strengths over
@@ -145,8 +144,8 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     void content up to 5 %, and each element reads them at its own: a
     solve logs a warning when an element is beyond 5 % (a random-field or
     refinement study once for all its solves), and for a given average the
-    result depends on where the voids are, which no dataset tests. A first-ply failure is not a multidirectional laminate's
-    ultimate strength.
+    result depends on where the voids are, which no dataset tests. A
+    first-ply failure is not a multidirectional laminate's ultimate strength.
   - **Where.** `delamination_onset`, `material_cards` / `degraded_ply`,
     `refinement_study` and `fe_porosity_uncertainty` take the keyword;
     `failure.empirical_strength_factor` and `EMPIRICAL_STRENGTH_MODES` give
@@ -413,9 +412,8 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     Abaqus gets the compressive limits as negative numbers and the
     normalized Tsai-Wu coefficient, Nastran positive limits and the
     dimensional `F12`.
-  - `strengths='degraded'` (default) uses the FE path's
-    `sqrt(stiffness retention)` heuristic and says in the card header that
-    it is not calibrated; `'pristine'` and `'none'` are the alternatives.
+  - `strengths='degraded'` (default) uses the FE path's strength rule and
+    names it in the card header; `'pristine'` and `'none'` are the alternatives.
     `density=` is scaled by `1 - Vp`.
   - `write_material_cards(path, ...)` takes the format from the extension
     (`.inp`; `.bdf`, `.dat`, `.nas`, `.blk`). `porosity-analyze
@@ -2310,6 +2308,42 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   `porosity_fe/__init__.py` as the only literal to bump at release.
 
 ### Changed
+- **FE ply strengths follow the calibrated empirical law by default.**
+  `strength_degradation='empirical'` is now the default of `FESolver`,
+  `refinement_study`, `fe_porosity_uncertainty`, `material_cards` /
+  `degraded_ply`, the low-level functions of `fe.failure`, the CLI, the app
+  and `validate_porosity --fe`. It was the `'stiffness'` heuristic, the square
+  root of a stiffness retention, which stays selectable everywhere and gives
+  the earlier numbers exactly (the FE regression check with it forced passes
+  against the old baseline with a deviation of 0).
+  - **Why.** Over the 27 strength entries of the validation database the
+    heuristic is off by 21.7 % and the calibrated rule by 6.7 %, against
+    6.0 % for the empirical solver. Its coefficients were fitted to these
+    data, so that is consistency, not an independent check.
+  - **What moves.** Every failure index, first-ply-failure load factor,
+    interface onset, failure envelope, ultimate load and material-card
+    strength of a porous model. The interior first-ply-failure load of an
+    8-ply quasi-isotropic T800/epoxy coupon at 3 % uniform voids goes from
+    0.989 to 0.802 of the pristine one in compression, 1.003 to 0.777 in
+    tension and 0.997 to 0.787 in shear.
+  - **What does not.** Stiffness, displacements, stresses, the knockdown,
+    fracture and buckling results, pristine laminates and everything
+    empirical. In the regenerated FE regression baseline 3270 values moved,
+    all of them strength quantities, and the other 11861 are identical to
+    the last bit.
+  - **`porosity_degradation='directional'`** changes the stiffness only under
+    the new default, because the calibrated laws do not know the void shape.
+    Its direction-dependent interlaminar strengths need
+    `strength_degradation='stiffness'` as well.
+  - **The distribution now matters for strength.** Each element reads the law
+    at its own void content, which can exceed the 5 % the law is fitted to
+    even when the average does not; a solve logs a warning then.
+  - **Older files keep their meaning.** An FE-field JSON or a saved app
+    scenario without a recorded rule was made with `'stiffness'` and is read
+    as that, not as the new default (the app says so).
+  - `STRENGTH_DEGRADATIONS` lists the default first, and
+    `fe.failure.degraded_interlaminar_strengths` needs `criterion=` by
+    default when the material sets no `tau_13`.
 - **Docs: the directional porosity option compared with measured
   out-of-plane data** (`docs/theory/micromechanics.md`). Four studies are
   compared: ultrasonic C33 in Ishii 2016 and Jeong 1990, curved-beam Zt

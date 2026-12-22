@@ -604,8 +604,7 @@ def progressive_failure(
     fe_solver : FESolver
         The model, open-hole coupons and hybrid stacks included. Its
         ``strength_degradation`` sets the ply strengths of the porous
-        elements; its default hardly lowers them, so use
-        ``strength_degradation='empirical'`` for the effect of porosity.
+        elements (``'stiffness'`` hardly lowers them).
     loading : {'tension', 'compression', 'shear'}, optional
         A coupon load case of :meth:`~porosity_fe.FESolver.solve`, with its
         free edges. Give this or ``resultants``.

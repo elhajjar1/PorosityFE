@@ -53,6 +53,10 @@ from porosity_fe.fe.batch import _gauss_point_tables
 from porosity_fe.uq import _normalize_uq_spec
 
 T800 = MATERIALS['T800_epoxy']
+
+#: For the tests of the uncalibrated ``sqrt(stiffness retention)`` rule,
+#: which is not the default.
+HEURISTIC = {'strength_degradation': 'stiffness'}
 #: A thin 4-ply T800 laminate for the free-edge solves (h = 1 mm).
 MAT4 = dataclasses.replace(T800, n_plies=4, t_ply=0.25)
 
@@ -105,7 +109,7 @@ class TestInterlaminarStrengths:
 
     def test_defaults_none_everywhere(self):
         assert all(m.sigma_3t is None and m.tau_13 is None for m in MATERIALS.values())
-        assert failure.degraded_interlaminar_strengths(T800, (1, 1, 1), 0.02) == (None, None)
+        assert failure.degraded_interlaminar_strengths(T800, (1, 1, 1), 0.02, **HEURISTIC) == (None, None)
 
     def test_perturbable_only_when_set(self):
         for name in ('sigma_3t', 'tau_13'):
@@ -119,8 +123,8 @@ class TestInterlaminarStrengths:
     def test_degraded_by_the_matrix_ratio(self):
         mat = dataclasses.replace(T800, sigma_3t=60.0, tau_13=95.0)
         Vp = 0.03
-        st = failure.degraded_strengths(mat, (3, 3, 0.3), Vp)
-        Zt, S13 = failure.degraded_interlaminar_strengths(mat, (3, 3, 0.3), Vp)
+        st = failure.degraded_strengths(mat, (3, 3, 0.3), Vp, **HEURISTIC)
+        Zt, S13 = failure.degraded_interlaminar_strengths(mat, (3, 3, 0.3), Vp, **HEURISTIC)
         r_m = st[2] / mat.sigma_2t
         assert r_m < 1.0
         assert Zt == pytest.approx(60.0 * r_m, rel=1e-12)
@@ -187,8 +191,8 @@ class TestInterlaminarStrengths:
 
     def test_opt_in_reaches_every_criterion(self):
         mat = dataclasses.replace(T800, sigma_3t=40.0, tau_13=60.0)
-        st = failure.degraded_strengths(mat, (1, 1, 1), 0.0)
-        inter = failure.degraded_interlaminar_strengths(mat, (1, 1, 1), 0.0)
+        st = failure.degraded_strengths(mat, (1, 1, 1), 0.0, **HEURISTIC)
+        inter = failure.degraded_interlaminar_strengths(mat, (1, 1, 1), 0.0, **HEURISTIC)
         assert inter == (40.0, 60.0)
         Xt, Xc, Yt, Yc, S12, S23 = st
         s = np.zeros((2, 6))
@@ -213,7 +217,7 @@ class TestInterlaminarStrengths:
         assert tw0[1] == pytest.approx((30 / S12) ** 2, rel=1e-12)
 
     def test_tsai_wu_interactions_follow_Zt(self):
-        st = failure.degraded_strengths(T800, (1, 1, 1), 0.0)
+        st = failure.degraded_strengths(T800, (1, 1, 1), 0.0, **HEURISTIC)
         co = failure._tsai_wu_coefficients(st, None, (40.0, None))
         F11, F22, F33, F13, F23 = co[3], co[4], co[5], co[10], co[11]
         assert F13 == pytest.approx(-0.5 * math.sqrt(F11 * F33), rel=1e-12)
@@ -226,8 +230,8 @@ class TestInterlaminarStrengths:
         """The plain and the prestressed load factor reach index 1 with the
         opt-in strengths."""
         mat = dataclasses.replace(T800, sigma_3t=40.0, tau_13=60.0)
-        st = failure.degraded_strengths(mat, (1, 1, 1), 0.0)
-        inter = failure.degraded_interlaminar_strengths(mat, (1, 1, 1), 0.0)
+        st = failure.degraded_strengths(mat, (1, 1, 1), 0.0, **HEURISTIC)
+        inter = failure.degraded_interlaminar_strengths(mat, (1, 1, 1), 0.0, **HEURISTIC)
         s_m = np.array([[5.0, 3.0, 12.0, 4.0, 15.0, 2.0]])
         s_th = np.array([[-2.0, 6.0, -3.0, 1.0, 5.0, -1.0]])
 
@@ -647,7 +651,7 @@ class TestOnset:
         np.testing.assert_allclose(on_c.traction, on_t.traction + on_m.traction, atol=1e-8)
         ok = on_t.evaluated & np.isfinite(on_t.load_factor)
         np.testing.assert_allclose(on_t.load_factor[ok], 1 / np.sqrt(on_t.index[ok]), rtol=1e-12)
-        st = failure.degraded_strengths(mat, (1, 1, 1), 0.0)
+        st = failure.degraded_strengths(mat, (1, 1, 1), 0.0, **HEURISTIC)
         Zt, S = st[2], st[5]
         # Rows the load drives (in the interior of the cross-ply the
         # mechanical traction is round-off and its factor meaningless).

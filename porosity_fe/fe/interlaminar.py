@@ -39,7 +39,11 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from .._types import PorosityDegradation, StrengthDegradation
+from .._types import (
+    _UNRECORDED_STRENGTH_DEGRADATION,
+    PorosityDegradation,
+    StrengthDegradation,
+)
 from ..empirical import Calibration
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION, _check_porosity_degradation
 from ..materials import MaterialProperties
@@ -930,7 +934,7 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
         :func:`porosity_fe.fe.failure._interlaminar_strength_ratios`
         instead of ``r_m``, so flat voids weaken the interface more; for
         spherical voids nothing changes.
-    strength_degradation : {'stiffness', 'empirical'}, optional
+    strength_degradation : {'empirical', 'stiffness'}, optional
         Rule of the degraded strengths (see
         :data:`porosity_fe.StrengthDegradation`). ``None`` (default) takes
         the one the solve used, ``results.strength_degradation``
@@ -986,7 +990,7 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
     _check_porosity_degradation(porosity_degradation)
     if strength_degradation is None:
         strength_degradation = getattr(results, 'strength_degradation',
-                                       failure._DEFAULT_STRENGTH_DEGRADATION)
+                                       _UNRECORDED_STRENGTH_DEGRADATION)
     failure._check_strength_degradation(strength_degradation)
     if Zc is not None:
         if criterion == 'ye':

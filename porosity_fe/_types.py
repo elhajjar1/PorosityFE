@@ -71,19 +71,22 @@ PorosityDegradation = Literal['isotropic', 'directional']
 
 #: How the FE path turns the local porosity into degraded ply strengths
 #: (:class:`~porosity_fe.fe.solver.FESolver`, ``strength_degradation=``):
-#: ``'stiffness'`` (the default), the uncalibrated heuristic that scales
-#: each strength by the square root of its stiffness retention; or
-#: ``'empirical'``, which scales each ply strength by the calibrated
+#: ``'empirical'`` (the default) scales each ply strength by the calibrated
 #: Judd-Wright law of its mode at the element's own void content
-#: (:func:`porosity_fe.fe.failure.degraded_strengths`). The stiffness does
-#: not change with it.
-StrengthDegradation = Literal['stiffness', 'empirical']
+#: (:func:`porosity_fe.fe.failure.degraded_strengths`); ``'stiffness'`` is
+#: the uncalibrated heuristic it replaced as the default in 1.3.0, which
+#: scales each strength by the square root of its stiffness retention. The
+#: stiffness does not change with it.
+StrengthDegradation = Literal['empirical', 'stiffness']
 
-#: The values of :data:`StrengthDegradation`, and its default. Kept in
+#: The values of :data:`StrengthDegradation`, the default first. Kept in
 #: this import-free module because both ``porosity_fe.io`` and the FE
 #: package read them (``fe.failure`` re-exports them).
-STRENGTH_DEGRADATIONS: tuple[str, ...] = ('stiffness', 'empirical')
-_DEFAULT_STRENGTH_DEGRADATION: StrengthDegradation = 'stiffness'
+STRENGTH_DEGRADATIONS: tuple[str, ...] = ('empirical', 'stiffness')
+_DEFAULT_STRENGTH_DEGRADATION: StrengthDegradation = 'empirical'
+#: The rule behind a result or a saved scenario that does not record one:
+#: it was written when ``'stiffness'`` was the only rule. Never the default.
+_UNRECORDED_STRENGTH_DEGRADATION: StrengthDegradation = 'stiffness'
 
 #: Built-in empirical knockdown model names. Source of truth:
 #: ``porosity_fe.empirical._KNOCKDOWN_LAWS``.

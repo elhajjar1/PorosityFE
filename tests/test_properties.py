@@ -96,7 +96,7 @@ class TestPrestressedFirstPlyFailure:
     the criterion has reached 1, including Hashin modes that switch on at a
     stress sign change."""
 
-    strengths = degraded_strengths(MAT, (1.0, 1.0, 1.0), 0.02)
+    strengths = degraded_strengths(MAT, (1.0, 1.0, 1.0), 0.02, strength_degradation='stiffness')
 
     @staticmethod
     def _larc04_ply(n):

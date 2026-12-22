@@ -115,12 +115,12 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   (`porosity_degradation='directional'`) for flat voids, recorded on the
   results and in the JSON export, and offered in the app and in
   `porosity-analyze --porosity-degradation`. It is uncalibrated.
-- **An opt-in calibrated strength rule**
+- **A calibrated strength rule, now the default**
   (`strength_degradation='empirical'`): each ply strength follows the
-  Judd-Wright law of its mode at the element's void content, where the
-  default scales it by the square root of a stiffness retention. Recorded
-  on the results and in the JSON export, and offered in the app and in
-  `porosity-analyze --strength-degradation`.
+  Judd-Wright law of its mode at the element's void content.
+  `'stiffness'` is the 1.2 rule, the square root of a stiffness retention.
+  Recorded on the results and in the JSON export, and offered in the app and
+  in `porosity-analyze --strength-degradation`.
 
 ## The app, the CLI and reporting
 
@@ -175,15 +175,10 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   are labelled illustrative: the released drawing or process
   specification governs.
 - **`validate_porosity --fe`** runs the FE solver against the strength
-  and modulus datasets. The FE moduli match the data (7.2 % mean absolute
-  error); the FE first-ply-failure strengths, which rest on an
-  uncalibrated heuristic, do not (21.7 %, against 6.0 % for the empirical
-  laws).
-- **Calibrated FE strengths (opt-in)**:
-  `FESolver(strength_degradation='empirical')` puts each ply strength on
-  the calibrated Judd-Wright law of its mode at the element's void
-  content, which brings that 21.7 % to 6.7 % on the same data (the data
-  the coefficients were fitted to). The default is unchanged; see
+  and modulus datasets. The FE moduli are off by 7.2 % on average and the FE
+  first-ply-failure strengths by 6.7 %, against 6.0 % for the empirical laws
+  whose coefficients they use (and which were fitted to these data). The 1.2
+  strength rule is off by 21.7 % (`--fe-strength stiffness`). See
   {doc}`theory/failure`, "Calibrated strengths", for the limits.
 - **`fit_knockdown`** fits the coefficient of a knockdown law to coupon
   strengths against void content, with a confidence interval, ready to
@@ -220,6 +215,16 @@ the {doc}`changelog`.
   - The production mesh has one element layer per ply.
   - Elements take the ply at their centroid exactly.
 - **`'ilss'`** solves the D2344 short-beam specimen.
+- **FE strengths fall much further with porosity.** Each ply strength
+  now follows the calibrated law of its mode instead of the square root of
+  its stiffness retention, so every failure index of a porous model rises
+  and every first-ply-failure load falls. A quasi-isotropic T800/epoxy
+  coupon at 3 % uniform voids kept 0.99 of its pristine first-ply-failure
+  load in compression and 1.00 in tension; it now keeps 0.80 and 0.78.
+  Stiffness, stresses, the knockdown and the fracture results do not change.
+  `strength_degradation='stiffness'` gives the old numbers, exactly. With
+  `porosity_degradation='directional'` the direction-dependent strengths need
+  it too: under the new default that option changes the stiffness only.
 - **Failure**:
   - Hashin sees the interlaminar stresses, with a delamination mode.
   - `tsai_wu_F12` is the normalized coefficient it was documented as.

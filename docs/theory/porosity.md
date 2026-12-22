@@ -97,10 +97,12 @@ stiffness and the ply strengths of each element follow the local porosity,
 so a hot spot raises the failure index where it sits. The empirical
 failure load uses the specimen average alone, so a map changes it only
 through its mean, and its per-node knockdown field shows the pattern. For
-the zone above on the 50 x 20 mm T700 coupon (mean 1.62 %), the FE
-first-ply-failure load of the interior is 1.1 % below that of a uniform
-1.62 %, the stiffness knockdown is the same to four digits, and the
-empirical knockdowns are identical.
+the zone above on the 50 x 20 mm T700 coupon in compression (mean 1.62 %),
+the FE first-ply-failure load of the interior is 27 % below that of a uniform
+1.62 %, because the strength law is read at the zone's 6 % (beyond the 5 % it
+is fitted to). The stiffness knockdown is the same to four digits, and the
+empirical knockdowns are identical. With
+`strength_degradation='stiffness'` ({doc}`failure`) the zone costs 1.1 %.
 
 ## Void shapes
 

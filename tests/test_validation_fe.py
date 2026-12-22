@@ -86,15 +86,15 @@ class TestPredictFe:
                 predict_fe(turned, f'tensile_{kind}', VP)
 
     def test_the_fe_strength_falls_far_less_than_the_coupon_law(self):
-        """The finding the section reports: the FE ply strengths follow the
-        heuristic sqrt(stiffness retention), which loses a few percent where
-        the calibrated Judd-Wright law loses tens."""
+        """Why the stiffness rule is no longer the default: the heuristic
+        sqrt(stiffness retention) loses a few percent where the calibrated
+        Judd-Wright law loses tens."""
         ds = _dataset()
-        fe = predict_fe(ds, 'ilss', VP)
+        fe = predict_fe(ds, 'ilss', VP, 'stiffness')
         empirical, _ = predict_strength(ds, 'ilss', VP)
         assert 0.93 < fe[2] < 0.99
         assert empirical[2] < 0.75
-        fe_ud = predict_fe(ds, 'tensile_strength', VP)
+        fe_ud = predict_fe(ds, 'tensile_strength', VP, 'stiffness')
         assert fe_ud[2] > 0.99          # the fiber direction barely notices
 
     def test_without_interior_elements_the_whole_model_factor_is_used(self, monkeypatch):
@@ -134,7 +134,7 @@ class TestRunOneDatasetFe:
                              'quantity', 'strength_degradation',
                              'failure_criterion', 'ultimate'}
         assert ilss['failure_criterion'] == 'tsai_wu'
-        assert ilss['strength_degradation'] == 'stiffness'
+        assert ilss['strength_degradation'] == 'empirical'
         assert ilss['baseline'] == [True, False, False]
         assert ilss['loading'] == 'ilss' and ilss['quantity'] == 'first_ply_failure'
         assert ilss['predicted'] == predict_fe(ds, 'ilss', VP)
@@ -268,7 +268,7 @@ class TestReport:
                 f"property-weighted over 1 entries (CLT: "
                 f"{summary['modulus']['reference_mae']:.2f}%)") in tail
         assert "- Strengths: **" in tail and "(empirical Judd-Wright: " in tail
-        assert "sqrt(stiffness retention)" in tail
+        assert "solver's default strength rule" in tail
         assert "Not in the overall MAE above." in tail
         fe, emp = fe_results['alpha']['ilss'], results['alpha']['ilss']
         assert (f"| alpha | ilss | ilss | 2 | {fe['mae']:.2f} | "
@@ -346,8 +346,9 @@ class TestCli:
 
 
 class TestEmpiricalStrengthRule:
-    """``strength_degradation='empirical'`` through the validation runner
-    (the opt-in rule of ``FESolver``; ``validate_porosity --fe-strength``)."""
+    """The two strength rules through the validation runner: the calibrated
+    one (the default) against the stiffness heuristic
+    (``validate_porosity --fe-strength``)."""
 
     @pytest.mark.parametrize("prop", sorted(set(_FE_PROPERTY_LOADING) - _MODULUS_PROPS))
     def test_a_strength_follows_the_calibrated_law(self, prop):
@@ -357,9 +358,9 @@ class TestEmpiricalStrengthRule:
         of it in the short beam, whose shear comes with bending stresses.
         The heuristic is up to 36 % off."""
         ds = _dataset()
-        heuristic = predict_fe(ds, prop, VP)
-        rule = predict_fe(ds, prop, VP, 'empirical')
-        assert predict_fe(ds, prop, VP, 'stiffness') == heuristic
+        heuristic = predict_fe(ds, prop, VP, 'stiffness')
+        rule = predict_fe(ds, prop, VP)
+        assert predict_fe(ds, prop, VP, 'empirical') == rule
         assert rule[0] == 1.0
         assert rule[1] < heuristic[1] and rule[2] < heuristic[2]
         coupon, _ = predict_strength(ds, prop, VP)
@@ -368,34 +369,35 @@ class TestEmpiricalStrengthRule:
     @pytest.mark.parametrize("prop", sorted(_MODULUS_PROPS))
     def test_a_modulus_does_not_depend_on_it(self, prop):
         ds = _dataset()
-        assert predict_fe(ds, prop, VP, 'empirical') == predict_fe(ds, prop, VP)
+        assert predict_fe(ds, prop, VP, 'stiffness') == predict_fe(ds, prop, VP)
 
     def test_entries_record_the_rule(self, tmp_path):
         ds = _dataset({'ilss': [1.0, 0.9, 0.8], 'shear_modulus': [1.0, 0.97, 0.93]})
         path = _write(tmp_path, 'syn', ds)
-        _, results = _run_one_dataset_fe(path, 'empirical')
-        _, default = _run_one_dataset_fe(path)
+        _, results = _run_one_dataset_fe(path)
+        _, heuristic = _run_one_dataset_fe(path, 'stiffness')
         assert {e['strength_degradation'] for e in results.values()} == {'empirical'}
+        assert {e['strength_degradation'] for e in heuristic.values()} == {'stiffness'}
         assert results['ilss']['predicted'] == predict_fe(ds, 'ilss', VP, 'empirical')
-        assert results['ilss']['mae'] < default['ilss']['mae']
-        assert results['shear_modulus']['predicted'] == default['shear_modulus']['predicted']
+        assert results['ilss']['mae'] < heuristic['ilss']['mae']
+        assert results['shear_modulus']['predicted'] == heuristic['shear_modulus']['predicted']
 
     def test_run_all_serial_and_parallel(self, synthetic_runs):
         folder, _, default = synthetic_runs
-        rule = run_all_datasets_fe(folder, strength_degradation='empirical')
-        assert run_all_datasets_fe(folder, n_jobs=2, strength_degradation='empirical') == rule
-        assert run_all_datasets_fe(folder, strength_degradation='stiffness') == default
-        assert fe_strength_degradation(rule) == 'empirical'
-        assert fe_strength_degradation(default) == 'stiffness'
-        assert rule['alpha']['ilss']['mae'] < default['alpha']['ilss']['mae']
-        assert rule['beta']['compression_strength']['mae'] < \
+        rule = run_all_datasets_fe(folder, strength_degradation='stiffness')
+        assert run_all_datasets_fe(folder, n_jobs=2, strength_degradation='stiffness') == rule
+        assert run_all_datasets_fe(folder, strength_degradation='empirical') == default
+        assert fe_strength_degradation(rule) == 'stiffness'
+        assert fe_strength_degradation(default) == 'empirical'
+        assert rule['alpha']['ilss']['mae'] > default['alpha']['ilss']['mae']
+        assert rule['beta']['compression_strength']['mae'] > \
             default['beta']['compression_strength']['mae']
         with pytest.raises(ValueError, match="Unknown strength_degradation 'sqrt'"):
             run_all_datasets_fe(folder, strength_degradation='sqrt')
 
     def test_the_rule_of_results_without_it(self):
         """Results of a run before the option (or with nothing to read)
-        are the default rule's."""
+        used the stiffness rule, not today's default."""
         assert fe_strength_degradation({}) == 'stiffness'
         assert fe_strength_degradation({'a': {'error': 'x', 'error_type': 'E'}}) == 'stiffness'
         assert fe_strength_degradation({'a': {}, 'b': {'ilss': {'mae': 1.0}}}) == 'stiffness'
@@ -405,8 +407,8 @@ class TestEmpiricalStrengthRule:
 
     def test_the_report_says_which_rule(self, synthetic_runs, tmp_path, monkeypatch):
         import validation.validate_all as va
-        folder, results, default = synthetic_runs
-        rule = run_all_datasets_fe(folder, strength_degradation='empirical')
+        folder, results, rule = synthetic_runs
+        heuristic = run_all_datasets_fe(folder, strength_degradation='stiffness')
         notes: dict = {}
         emit = va._emit_parity_png
 
@@ -425,31 +427,32 @@ class TestEmpiricalStrengthRule:
         # The FE parity figure carries the rule in its own header.
         assert "strength_degradation='empirical'" in notes[va.PARITY_PNG_FE]
         assert "heuristic" not in notes[va.PARITY_PNG_FE]
-        generate_master_report(results, output_dir=str(tmp_path), fe_results=default)
+        generate_master_report(results, output_dir=str(tmp_path), fe_results=heuristic)
         assert "sqrt(stiffness retention) heuristic" in notes[va.PARITY_PNG_FE]
+        assert "rows test that heuristic" in open(md_path, encoding='utf-8').read()
         summary = summarize_fe_mae(rule, results)
         assert f"- Strengths: **{summary['strength']['fe_mae']:.2f}%**" in tail
         assert summary['strength']['fe_mae'] < \
-            summarize_fe_mae(default, results)['strength']['fe_mae']
-        assert summary['modulus'] == summarize_fe_mae(default, results)['modulus']
+            summarize_fe_mae(heuristic, results)['strength']['fe_mae']
+        assert summary['modulus'] == summarize_fe_mae(heuristic, results)['modulus']
 
     def test_cli_option(self, synthetic_runs, tmp_path, capsys):
         from validate_porosity_cli import main
         folder, results, _ = synthetic_runs
         assert main(['--datasets', folder, '--output-dir', str(tmp_path), '--fe',
-                     '--fe-strength', 'empirical']) == 0
+                     '--fe-strength', 'stiffness']) == 0
         printed = capsys.readouterr().out
-        rule = run_all_datasets_fe(folder, strength_degradation='empirical')
+        rule = run_all_datasets_fe(folder, strength_degradation='stiffness')
         summary = summarize_fe_mae(rule, results)
         assert ("FE path (stiffness and first-ply failure; not in the overall MAE; "
-                "ply strengths by the opt-in empirical rule):") in printed
+                "ply strengths by the stiffness heuristic):") in printed
         assert f"Strengths: FE {summary['strength']['fe_mae']:.2f}%" in printed
         text = (tmp_path / 'validation_detail_report.md').read_text(encoding='utf-8')
-        assert "`strength_degradation='empirical'`" in text
+        assert "`strength_degradation='stiffness'`" in text
         # Naming the default is the plain --fe run.
         assert main(['--datasets', folder, '--output-dir', str(tmp_path), '--fe',
-                     '--fe-strength', 'stiffness']) == 0
-        assert "opt-in empirical rule" not in capsys.readouterr().out
+                     '--fe-strength', 'empirical']) == 0
+        assert "stiffness heuristic" not in capsys.readouterr().out
 
     def test_cli_option_needs_the_fe_run(self, synthetic_runs, tmp_path, capsys):
         from validate_porosity_cli import main
@@ -469,10 +472,10 @@ class TestEmpiricalStrengthRule:
                "bundled dataset (about a minute)")
     def test_headline_pinned(self):
         """The numbers the failure theory page and the README quote for the
-        opt-in rule: the FE strengths at 6.67 % against 21.71 % under the
-        default heuristic and 6.04 % for the empirical solver."""
+        default rule: the FE strengths at 6.67 % against 21.71 % under the
+        stiffness heuristic and 6.04 % for the empirical solver."""
         results = run_all_datasets(DATASETS)
-        fe_results = run_all_datasets_fe(DATASETS, strength_degradation='empirical')
+        fe_results = run_all_datasets_fe(DATASETS)
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
         assert (overall['n_entries'], overall['n_points']) == (40, 232)
@@ -529,7 +532,7 @@ class TestLarc04Criterion:
         folder, _, _ = synthetic_runs
         assert main(['--datasets', folder, '--output-dir', str(tmp_path), '--fe',
                      '--fe-strength', 'empirical', '--fe-criterion', 'larc04']) == 0
-        assert "opt-in empirical rule; criterion larc04):" in capsys.readouterr().out
+        assert "not in the overall MAE; criterion larc04):" in capsys.readouterr().out
         text = (tmp_path / 'validation_detail_report.md').read_text(encoding='utf-8')
         assert "(LaRC04, interior elements)" in text and "Tsai-Wu" not in text
         assert "no coefficient fitted to compression data enters it" in text
@@ -620,8 +623,8 @@ class TestBundledDatasets:
         path = os.path.join(DATASETS, 'liu_2018.json')
         _, fe = _run_one_dataset_fe(path)
         assert {k: round(v['mae'], 2) for k, v in fe.items()} == {
-            'tensile_strength': 7.12, 'tensile_modulus': 1.03,
-            'transverse_tensile_strength': 16.84,
+            'tensile_strength': 1.77, 'tensile_modulus': 1.03,
+            'transverse_tensile_strength': 4.03,
             'transverse_tensile_modulus': 3.31}
         data = load_dataset(path)
         clt = predict_modulus(data, 'tensile_modulus',
@@ -633,9 +636,10 @@ class TestBundledDatasets:
         reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over every "
                "bundled dataset (about a minute)")
     def test_headline_pinned(self):
-        """The numbers of the README and the validation docs."""
+        """The numbers of the README and the validation docs for the
+        stiffness heuristic (the default rule's are pinned above)."""
         results = run_all_datasets(DATASETS)
-        fe_results = run_all_datasets_fe(DATASETS)
+        fe_results = run_all_datasets_fe(DATASETS, strength_degradation='stiffness')
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
         assert (overall['n_entries'], overall['n_points']) == (40, 232)

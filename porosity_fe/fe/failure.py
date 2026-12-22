@@ -284,7 +284,8 @@ def degraded_interlaminar_strengths(
         ) -> tuple[float | None, float | None]:
     """Porosity-degraded optional interlaminar strengths ``(Z_t, S_13)``.
 
-    With the default ``porosity_degradation='isotropic'``:
+    With ``strength_degradation='stiffness'`` and the default
+    ``porosity_degradation='isotropic'``:
     ``MaterialProperties.sigma_3t`` and ``tau_13`` scaled by the same
     matrix ratio ``r_m`` as the matrix strengths of
     :func:`degraded_strengths`, and floored the same way. A slot is
@@ -304,8 +305,8 @@ def degraded_interlaminar_strengths(
     voids both ratios equal ``r_m`` and the criteria give what they give
     without the override.
 
-    With ``strength_degradation='empirical'`` both slots are always set
-    too, with the same stand-ins, and each takes the calibrated factor of
+    With ``strength_degradation='empirical'``, the default, both slots are
+    always set too, with the same stand-ins, and each takes the calibrated factor of
     its own mode (:func:`empirical_strength_factor`) whatever strength
     fills it: ``Z_t`` the transverse-tension law, ``S_13`` the
     interlaminar-shear law. So the ``13`` shear follows the law fitted to
@@ -325,16 +326,16 @@ def degraded_interlaminar_strengths(
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
     criterion : str, optional
         Keyword-only. The criterion the strengths are for, needed with
-        ``'directional'`` when ``tau_13`` is ``None`` to pick the
-        ``S_13`` stand-in.
-    strength_degradation : {'stiffness', 'empirical'}
+        ``'directional'`` or ``'empirical'`` when ``tau_13`` is ``None`` to
+        pick the ``S_13`` stand-in.
+    strength_degradation : {'empirical', 'stiffness'}
         Keyword-only; see :func:`degraded_strengths`.
 
     Returns
     -------
     (Zt_s, S13_s) : tuple of float or None
         Degraded strengths in MPa, ``None`` where not supplied
-        (``'isotropic'`` only).
+        (``'stiffness'`` with ``'isotropic'`` only).
 
     Raises
     ------
@@ -432,10 +433,10 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     scalings exist in the literature -- e.g. linear (``r``), quadratic
     (``r**2``), and Davila-style critical-element forms.
 
-    Calibrated alternative
-    ----------------------
-    ``strength_degradation='empirical'`` (keyword-only; default
-    ``'stiffness'``, the rule above) replaces every ratio by the calibrated
+    Calibrated rule (the default)
+    -----------------------------
+    The ratios above are those of ``strength_degradation='stiffness'``.
+    ``'empirical'``, the default, replaces every one by the calibrated
     Judd-Wright law of the strength's mode at the element's void content,
     ``exp(-alpha Vp)`` (:func:`empirical_strength_factor`,
     :data:`EMPIRICAL_STRENGTH_MODES`): ``Xt`` the tension coefficient,
@@ -464,7 +465,7 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
         Element-average void volume fraction in [0, 1].
     porosity_degradation : {'isotropic', 'directional'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
-    strength_degradation : {'stiffness', 'empirical'}
+    strength_degradation : {'empirical', 'stiffness'}
         Keyword-only; see :data:`porosity_fe.StrengthDegradation`.
 
     Returns
@@ -565,9 +566,9 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         Keyword-only ``(n_elem,)`` index of each element's material in
         ``material.materials`` (``CompositeMesh.elem_material_ids``);
         required with a :class:`~porosity_fe.PlyStack`, ignored otherwise.
-    strength_degradation : {'stiffness', 'empirical'}
+    strength_degradation : {'empirical', 'stiffness'}
         Keyword-only rule of the degraded strengths
-        (:func:`degraded_strengths`); default ``'stiffness'``. Pass the
+        (:func:`degraded_strengths`); default ``'empirical'``. Pass the
         value the solve used.
 
     Returns
@@ -1502,7 +1503,7 @@ def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray
     element_material_ids : np.ndarray, optional
         Keyword-only, as for :func:`evaluate_failure` (required with a
         :class:`~porosity_fe.PlyStack`).
-    strength_degradation : {'stiffness', 'empirical'}
+    strength_degradation : {'empirical', 'stiffness'}
         Keyword-only, as for :func:`evaluate_failure`; pass the value the
         solve used.
     """

@@ -61,7 +61,7 @@ _CFG_KEYS = (
 #: porosity degradation mapping (``FESolver(porosity_degradation=)``,
 #: ``"isotropic"`` or the opt-in ``"directional"``; delamination plan 1.4),
 #: and the rule of the FE ply strengths (``FESolver(strength_degradation=)``,
-#: ``"stiffness"`` or the opt-in ``"empirical"``).
+#: ``"empirical"`` or ``"stiffness"``).
 #: Unlike :data:`_CFG_KEYS`, each enters the cache key only when it differs
 #: from its default, so a config without them keeps the key (and the cached
 #: result) it had before they existed.
@@ -138,8 +138,8 @@ _POROSITY_DEGRADATION_LABELS = {
 #: (``FESolver(strength_degradation=)``, every value of
 #: :data:`porosity_fe.fe.failure.STRENGTH_DEGRADATIONS`): key -> label.
 _STRENGTH_DEGRADATION_LABELS = {
-    "stiffness": "Stiffness heuristic (default, uncalibrated)",
-    "empirical": "Calibrated empirical law per ply strength",
+    "empirical": "Calibrated empirical law per ply strength (default)",
+    "stiffness": "Stiffness heuristic (uncalibrated)",
 }
 
 

@@ -20,7 +20,7 @@ import numpy as np
 if TYPE_CHECKING:
     from .results import ConfigArtifacts
 
-from ._types import _DEFAULT_STRENGTH_DEGRADATION
+from ._types import _UNRECORDED_STRENGTH_DEGRADATION
 from .homogenization import _DEFAULT_POROSITY_DEGRADATION
 from .materials import MaterialProperties
 from .porosity_map import PorosityMap
@@ -185,7 +185,8 @@ def _write_json(obj, filename: str | os.PathLike) -> None:
 # 'directional'); load_results_from_json gives a file without it the
 # default, 'isotropic', the only mapping before the option existed. The
 # same for ``strength_degradation`` ('stiffness' or 'empirical'), the rule
-# of the degraded ply strengths: 'stiffness' in a file without it.
+# of the degraded ply strengths: 'stiffness', the only rule before the
+# option existed, in a file without it (not today's default, 'empirical').
 JSON_SCHEMA_VERSION = "1.3"
 FORMAT_EMPIRICAL_SWEEP = "porosity-fe.empirical-sweep"
 FORMAT_FE_FIELDS = "porosity-fe.fe-fields"
@@ -722,8 +723,10 @@ def load_results_from_json(filename: str | os.PathLike) -> dict:
     written before ``solver.porosity_degradation`` existed is given its
     default, ``'isotropic'``: the only mapping before the option was added
     and the default since (its ``solver`` block is created when the file
-    has none). A file that records the mapping keeps it. The same holds
-    for ``solver.strength_degradation``, whose default is ``'stiffness'``.
+    has none). A file that records the mapping keeps it. A file without
+    ``solver.strength_degradation`` is given ``'stiffness'``, the rule every
+    solve used before the option existed; the default is now
+    ``'empirical'``.
     """
     filename = Path(filename)
     legacy_tokens: set[str] = set()
@@ -768,5 +771,5 @@ def load_results_from_json(filename: str | os.PathLike) -> dict:
         solver = data.setdefault('solver', {})
         if isinstance(solver, dict):
             solver.setdefault('porosity_degradation', _DEFAULT_POROSITY_DEGRADATION)
-            solver.setdefault('strength_degradation', _DEFAULT_STRENGTH_DEGRADATION)
+            solver.setdefault('strength_degradation', _UNRECORDED_STRENGTH_DEGRADATION)
     return data

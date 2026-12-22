@@ -296,15 +296,12 @@ without it to 2.7 with it.
   temperature and about 30 K below it. Only a uniform $\Delta T$ is
   supported.
 - **Porosity and strength.** Porosity enters the residual stress through
-  the stiffness only, and the FE strengths follow the square root of the
-  stiffness retention ({doc}`failure`). Under that rule $Y_t$ falls more
-  slowly than the residual $\sigma_{22}$, so porosity can *lower* the
-  residual failure index (0.541 to 0.529 from $V_p = 0$ to 0.05 for the
-  cross-ply, prototype values), whereas the empirical transverse
-  knockdown would raise it.
-  Do not read that as porosity being harmless under residual stress. With
-  the opt-in `strength_degradation='empirical'` ({doc}`failure`,
-  "Calibrated strengths") $Y_t$ follows the calibrated transverse-tension
-  law and the index of the same model rises, from 0.55 to 0.92 with
-  `'hex8'` (0.59 to 1.00 with the default `'hex8i'`): at 5 % voids the
-  residual stress alone then brings the transverse plies to first failure.
+  the stiffness only, while $Y_t$ follows the calibrated transverse-tension
+  law ({doc}`failure`, "Calibrated strengths"). So the residual failure index
+  rises with porosity: from 0.55 to 0.92 between $V_p = 0$ and 0.05 for the
+  cross-ply with `'hex8'` (0.59 to 1.00 with the default `'hex8i'`). At 5 %
+  voids the residual stress alone then brings the transverse plies to first
+  failure. With `strength_degradation='stiffness'`, the default before
+  1.3.0, $Y_t$ falls more slowly than the residual $\sigma_{22}$, and the
+  index of the same model falls slightly instead; do not read that as
+  porosity being harmless under residual stress.

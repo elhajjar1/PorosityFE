@@ -43,9 +43,8 @@ def _material_cards_download(result: dict, export_stem: str) -> None:
             "The porosity-degraded ply properties as Abaqus keywords or "
             "Nastran bulk data: one material per distinct ply void content, "
             "with the ply table. The stiffness and the strengths are the "
-            "ones the FE solve uses: under the default strength rule the "
-            "strengths carry its uncalibrated heuristic, so apply your own "
-            "knockdown for an allowable."
+            "ones the FE solve uses, by the FE strength rule of the sidebar; "
+            "neither rule gives an allowable."
         )
         c1, c2 = st.columns(2)
         with c1:

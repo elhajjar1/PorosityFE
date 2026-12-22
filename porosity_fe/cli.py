@@ -345,8 +345,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             f"FE loading: {', '.join(_FE_LOADINGS)}. The coupon modes solve "
             "the production mesh (30 x 10, one element layer per ply); "
             "'ilss' the ASTM D2344 short beam and the flexure modes the ASTM "
-            "D7264 specimen. The FE strength rests on an uncalibrated "
-            "heuristic: take the size of a strength knockdown from the sweep."
+            "D7264 specimen. The FE strengths are first-ply-failure loads "
+            "with the ply strengths of --strength-degradation."
         ),
     )
     fe.add_argument(
@@ -367,10 +367,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help=(
             "With --fe, --fe-uq, --delamination, --material-cards, --envelope "
             "or --progressive: the rule that degrades the FE ply strengths (FESolver(strength_degradation=...)). "
-            f"'{_DEFAULT_STRENGTH_DEGRADATION}' (default) is the uncalibrated "
-            "sqrt(stiffness retention) heuristic; 'empirical' (opt-in) puts "
-            "each ply strength on the calibrated Judd-Wright law of its mode "
-            "at the element's void content. Stiffness results do not change. "
+            f"'{_DEFAULT_STRENGTH_DEGRADATION}' (default) puts each ply strength "
+            "on the calibrated Judd-Wright law of its mode at the element's "
+            "void content; 'stiffness' is the uncalibrated sqrt(stiffness "
+            "retention) heuristic, the default before 1.3.0, which loses too "
+            "little strength. Stiffness results do not change. "
             "Recorded in the JSON."
         ),
     )
@@ -453,9 +454,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help=(f"{', '.join(_PROGRESSIVE_LOADS)}: the load path to collapse; "
               f"{', '.join(_ENVELOPE_PLANES)}: the envelope of ultimate loads in "
               "that plane of stress resultants. A failed ply loses its stiffness "
-              "at once (ply discount). The effect of porosity on the strengths "
-              "needs --strength-degradation empirical; --porosity-degradation, "
-              "--layup and --plies apply."))
+              "at once (ply discount). --porosity-degradation, "
+              "--strength-degradation, --layup and --plies apply."))
     pro.add_argument(
         "--progressive-criterion", choices=_PROGRESSIVE_CRITERIA, default=None,
         metavar="CRITERION",
@@ -524,7 +524,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help=(
             f"Card format: {', '.join(_CARD_FORMATS)}. The stiffness is the "
             "one the FE path gives a ply at its void content; the strengths "
-            "carry the same uncalibrated heuristic as the FE failure indices."
+            "follow the rule of the FE failure indices "
+            "(--strength-degradation)."
         ),
     )
     cards.add_argument(
