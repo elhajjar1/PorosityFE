@@ -54,6 +54,11 @@ _BUCKLING_LOADINGS = ('compression', 'shear')
 _ENVELOPE_PLANES = ('Nx-Ny', 'Nx-Nxy', 'Ny-Nxy')
 #: Failure criteria of ``--fe-criterion`` and ``--envelope-criterion``.
 _FE_CRITERIA = ('tsai_wu', 'hashin', 'max_stress', 'larc04')
+#: Load cases of ``--progressive`` and the direction ``(N_x, N_y, N_xy)`` of
+#: each; a plane of ``--envelope`` gives the envelope of ultimate loads.
+_PROGRESSIVE_LOADS = {'tension': (1.0, 0.0, 0.0), 'compression': (-1.0, 0.0, 0.0),
+                      'shear': (0.0, 0.0, 1.0)}
+_PROGRESSIVE_CRITERIA = ('max_stress', 'hashin', 'larc04')
 #: Directions of an ``--envelope`` without ``--envelope-directions``.
 _ENVELOPE_DEFAULT_DIRECTIONS = 72
 
@@ -360,8 +365,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     fe.add_argument(
         "--strength-degradation", choices=STRENGTH_DEGRADATIONS, default=None,
         help=(
-            "With --fe, --fe-uq, --delamination, --material-cards or "
-            "--envelope: the rule that degrades the FE ply strengths (FESolver(strength_degradation=...)). "
+            "With --fe, --fe-uq, --delamination, --material-cards, --envelope "
+            "or --progressive: the rule that degrades the FE ply strengths (FESolver(strength_degradation=...)). "
             f"'{_DEFAULT_STRENGTH_DEGRADATION}' (default) is the uncalibrated "
             "sqrt(stiffness retention) heuristic; 'empirical' (opt-in) puts "
             "each ply strength on the calibrated Judd-Wright law of its mode "
@@ -435,6 +440,33 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         metavar="CRITERION",
         help=(f"Failure criterion of the envelope: "
               f"{', '.join(_FE_CRITERIA)} (default tsai_wu)."))
+    pro = parser.add_argument_group(
+        "progressive failure (FE)",
+        "Opt-in: the ultimate load of every analysed configuration, following "
+        "the ply failures after the first one, beside the void-free "
+        "laminate's, at each porosity level, written to "
+        "porosity_progressive_<load>_<config>_<Vp>.json (and a .png with "
+        "--plots). All four edges of the coupon follow the laminate strain.")
+    pro.add_argument(
+        "--progressive", choices=(*_PROGRESSIVE_LOADS, *_ENVELOPE_PLANES),
+        default=None, metavar="LOAD",
+        help=(f"{', '.join(_PROGRESSIVE_LOADS)}: the load path to collapse; "
+              f"{', '.join(_ENVELOPE_PLANES)}: the envelope of ultimate loads in "
+              "that plane of stress resultants. A failed ply loses its stiffness "
+              "at once (ply discount). The effect of porosity on the strengths "
+              "needs --strength-degradation empirical; --porosity-degradation, "
+              "--layup and --plies apply."))
+    pro.add_argument(
+        "--progressive-criterion", choices=_PROGRESSIVE_CRITERIA, default=None,
+        metavar="CRITERION",
+        help=(f"Failure criterion: {', '.join(_PROGRESSIVE_CRITERIA)} (default "
+              "max_stress; Tsai-Wu does not say which mode fails)."))
+    pro.add_argument(
+        "--progressive-matrix", type=float, default=None, metavar="FRACTION",
+        help=("Fraction of its transverse and shear stiffness a cracked ply "
+              "keeps (default 0.001, below 0.5). Not fitted to data: run a "
+              "second value, such as 0.2, to see how much the result rests on "
+              "it."))
     dur = parser.add_argument_group(
         "fatigue and environment (empirical)",
         "Opt-in: the knockdown of every strength mode and law after load "
@@ -634,9 +666,11 @@ def _strength_option(args) -> str | None:
     if args.strength_degradation is None:
         return None
     if (args.fe is None and args.fe_uq is None and args.material_cards is None
-            and args.delamination is None and args.envelope is None):
+            and args.delamination is None and args.envelope is None
+            and args.progressive is None):
         raise ValueError("--strength-degradation needs --fe, --fe-uq, "
-                         "--delamination, --material-cards or --envelope.")
+                         "--delamination, --material-cards, --envelope or "
+                         "--progressive.")
     return str(args.strength_degradation)
 
 
@@ -647,6 +681,24 @@ def _criterion_option(args) -> str | None:
         raise ValueError("--fe-criterion needs --fe or --fe-uq (an envelope "
                          "takes --envelope-criterion).")
     return args.fe_criterion
+
+
+def _progressive_options(args) -> dict:
+    """The ``--progressive`` options (empty without it); ``ValueError`` when
+    one is given without it or is invalid."""
+    if args.progressive is None:
+        given = [flag for flag, value in (
+            ('--progressive-criterion', args.progressive_criterion),
+            ('--progressive-matrix', args.progressive_matrix)) if value is not None]
+        if given:
+            raise ValueError(f"{', '.join(given)} need{'s' if len(given) == 1 else ''} "
+                             f"--progressive.")
+        return {}
+    kept = args.progressive_matrix
+    if kept is not None and not 1e-9 <= kept < 0.5:
+        raise ValueError(f"--progressive-matrix must be in [1e-9, 0.5), got {kept:g}.")
+    return {'load': args.progressive, 'criterion': args.progressive_criterion or _PROGRESSIVE_CRITERIA[0],
+            'matrix': kept}
 
 
 def _envelope_options(args) -> dict:
@@ -789,10 +841,11 @@ def _delamination_options(args) -> dict:
             raise ValueError(f"{flags} need --delamination.")
         if (args.porosity_degradation is not None and args.fe is None
                 and args.material_cards is None and args.buckling is None
-                and args.fe_uq is None and args.envelope is None):
+                and args.fe_uq is None and args.envelope is None
+                and args.progressive is None):
             raise ValueError("--porosity-degradation needs --delamination, "
-                             "--fe, --material-cards, --buckling, --fe-uq or "
-                             "--envelope.")
+                             "--fe, --material-cards, --buckling, --fe-uq, "
+                             "--envelope or --progressive.")
         return {}
     toughness = args.toughness
     if toughness is not None:
@@ -914,9 +967,10 @@ def _ply_stack_option(args: argparse.Namespace, materials: dict, custom_material
         raise ValueError(
             f"--plies runs the FE solve of a hybrid laminate; it does not take "
             f"{', '.join(conflicts)} (single-material analyses).")
-    if args.fe is None and not fe_uq and args.envelope is None:
-        raise ValueError("--plies runs the FE path: give --fe, --fe-uq and/or "
-                         "--envelope.")
+    if args.fe is None and not fe_uq and args.envelope is None \
+            and args.progressive is None:
+        raise ValueError("--plies runs the FE path: give --fe, --fe-uq, "
+                         "--envelope and/or --progressive.")
     try:
         return parse_ply_stack(args.plies, names)
     except ValueError as exc:
@@ -1039,6 +1093,64 @@ def _run_buckling(loading: str, material, ply_angles, name: str, config: dict,
             + ("" if stress is None else f", critical stress {stress:.4g} MPa") + ")"
             + ("" if knockdown is None else f", {knockdown:.4f} of the void-free laminate")
             + f"\n  Saved: {out_path}")
+
+
+def _run_progressive(options: dict, material, ply_angles, name: str, config: dict,
+                     Vp: float, out_path: Path, *, porosity_degradation: str,
+                     strength_degradation: str | None = None,
+                     quiet_solver: bool = True, plot_path: Path | None = None) -> str:
+    """The ultimate load of a configuration, or its envelope
+    (``--progressive``), on the production coupon mesh, written to
+    ``out_path`` (and drawn to ``plot_path``). Returns a one-line summary."""
+    from .fe import FESolver, PlyDiscount, save_progressive_failure_to_json
+    from .mesh import CompositeMesh
+    from .pipeline import _default_mesh_resolution
+    from .porosity_field import PorosityField
+    from .viz import FEVisualizer
+
+    level = logger.level
+    if quiet_solver:
+        logger.setLevel(max(level, logging.WARNING))
+    try:
+        pf = PorosityField(material, Vp, **config)
+        mesh = CompositeMesh(pf, material,
+                             *_default_mesh_resolution(material.n_plies, ply_angles),
+                             ply_angles=ply_angles)
+        solver = FESolver(
+            mesh, material, pf, ply_angles=ply_angles,
+            porosity_degradation=porosity_degradation,
+            **({} if strength_degradation is None
+               else {'strength_degradation': strength_degradation}))
+        how: dict = {
+            'failure_criterion': options['criterion'],
+            'discount': PlyDiscount() if options['matrix'] is None
+            else PlyDiscount(matrix=options['matrix'])}
+        load = options['load']
+        rule = "" if solver.strength_degradation == _DEFAULT_STRENGTH_DEGRADATION \
+            else f", strength rule {solver.strength_degradation}"
+        if load in _PROGRESSIVE_LOADS:
+            path = solver.progressive_failure(resultants=_PROGRESSIVE_LOADS[load], **how)
+            save_progressive_failure_to_json(path, out_path)
+            if plot_path is not None:
+                FEVisualizer.plot_progressive_failure(path, plot_path)
+            assert path.retention is not None
+            bound = " (lower bound: the step limit was reached)" \
+                if path.stop == 'max_steps' else ""
+            text = (f"  {load}, {name}: first ply fails at {path.first_ply_stress:.4g} MPa, "
+                    f"ultimate {path.ultimate_stress:.4g} MPa{bound} ({path.ultimate_mode}), "
+                    f"{path.retention:.3f} of the void-free laminate")
+        else:
+            env = solver.ultimate_envelope(load, **how)
+            save_progressive_failure_to_json(env, out_path)
+            if plot_path is not None:
+                FEVisualizer.plot_ultimate_envelope(env, plot_path)
+            low, angle = env.min_retention()
+            text = (f"  {load}, {name}: ultimate load {env.reserve.min():.3g} to "
+                    f"{env.reserve.max():.3g} times the first-ply-failure load; lowest "
+                    f"retention {low:.3f} at {angle:.0f} deg")
+    finally:
+        logger.setLevel(level)
+    return f"{text} ({options['criterion']}{rule}) -> {out_path.name}"
 
 
 def _run_envelope(options: dict, material, ply_angles, name: str, config: dict,
@@ -1583,6 +1695,7 @@ def main(argv: list[str] | None = None) -> int:
         strength_rule = _strength_option(args)
         fe_criterion = _criterion_option(args)
         envelope = _envelope_options(args)
+        progressive = _progressive_options(args)
         stack = _ply_stack_option(args, materials, custom_material,
                                   explicit_material=explicit_material,
                                   delamination=bool(delamination),
@@ -1864,6 +1977,33 @@ def main(argv: list[str] | None = None) -> int:
                     return 2
                 except Exception as exc:  # noqa: BLE001 - surface as a failure
                     print(f"ERROR: envelope for Vp={Vp}, {name} failed: {exc}",
+                          file=sys.stderr)
+                    return 3
+
+    if progressive:
+        degradation = args.porosity_degradation or _DELAM_DEFAULT_DEGRADATION
+        load_label = progressive['load'].replace('-', '_')
+        for Vp in args.vp:
+            Vp_label = _vp_label(Vp)
+            logger.info("\nProgressive failure (%s): Vp = %.2f%%",
+                        progressive['load'], Vp * 100)
+            for name, config in porosity_configs.items():
+                stem = f"porosity_progressive_{load_label}_{name}_{Vp_label}"
+                try:
+                    logger.info("%s", _run_progressive(
+                        progressive, material if stack is None else stack, ply_angles,
+                        name, config, Vp, output_dir / f"{stem}.json",
+                        porosity_degradation=degradation,
+                        quiet_solver=not args.verbose,
+                        plot_path=output_dir / f"{stem}.png" if args.plots else None,
+                        **({'strength_degradation': strength_rule}
+                           if strength_rule else {})))
+                except (ValueError, OSError) as exc:
+                    print(f"ERROR: progressive failure for Vp={Vp}, {name}: {exc}",
+                          file=sys.stderr)
+                    return 2
+                except Exception as exc:  # noqa: BLE001 - surface as a failure
+                    print(f"ERROR: progressive failure for Vp={Vp}, {name} failed: {exc}",
                           file=sys.stderr)
                     return 3
 

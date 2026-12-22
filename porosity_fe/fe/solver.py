@@ -59,6 +59,7 @@ from . import (
 from . import buckling as _buckling
 from . import growth as _growth
 from . import in_plane as _in_plane
+from . import progressive as _progressive
 from ._knockdown import _PRISTINE_MEASURE_CACHE as _PRISTINE_MEASURE_CACHE
 from ._knockdown import _stiffness_measure
 from ._load_cases import _FRACTURE_TESTS, apply_boundary_conditions, check_solve_arguments, interior_mask
@@ -87,6 +88,7 @@ if TYPE_CHECKING:
     from .growth import GrowthResult, ParisLaw
     from .in_plane import FailureEnvelope, InPlaneResponse
     from .interlaminar import DelaminationOnset
+    from .progressive import ProgressiveFailure, UltimateEnvelope
 
 logger = logging.getLogger("porosity_fe_analysis")
 
@@ -891,6 +893,43 @@ class FESolver:
         :meth:`in_plane` to draw several planes from one set of solves."""
         return self.in_plane(solver=solver, rtol=rtol).failure_envelope(
             plane, n_directions, **envelope_kwargs)
+
+    def progressive_failure(self, loading: str | None = None, *,
+                            resultants: Sequence[float] | None = None,
+                            **options) -> ProgressiveFailure:
+        """Follow the ply failures of this model to its ultimate load.
+
+        Solves, scales to the next failure, takes away the stiffness that
+        failure costs, and repeats until the laminate has collapsed.
+        ``resultants=(N_x, N_y, N_xy)`` loads the laminate in its plane with
+        all four edges following the laminate strain, the choice for the
+        strength of an unnotched laminate; ``loading='tension'``,
+        ``'compression'`` or ``'shear'`` loads the coupon with its free
+        edges, open-hole coupons included. See
+        :func:`~porosity_fe.progressive_failure` for the options and
+        :mod:`porosity_fe.fe.progressive` for the model and its limits.
+
+        Examples
+        --------
+        >>> import dataclasses
+        >>> from porosity_fe import MATERIALS, CompositeMesh, FESolver, PorosityField
+        >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
+        >>> pf = PorosityField(mat, 0.03)
+        >>> mesh = CompositeMesh(pf, mat, nx=4, ny=2, nz=8)
+        >>> fe = FESolver(mesh, mat, pf, strength_degradation='empirical')
+        >>> r = fe.progressive_failure(resultants=(1, 0, 0))
+        >>> round(r.first_ply_stress), round(r.ultimate_stress), round(r.retention, 2)
+        (372, 831, 0.89)
+        """
+        return _progressive.progressive_failure(self, loading, resultants=resultants,
+                                                **options)
+
+    def ultimate_envelope(self, plane: Sequence[str] | str = ('Nx', 'Ny'),
+                          n_directions: int = 36, **options) -> UltimateEnvelope:
+        """Ultimate in-plane loads around a plane of resultants, beside the
+        first-ply-failure envelope: :meth:`progressive_failure` along each
+        direction (:func:`~porosity_fe.ultimate_envelope`)."""
+        return _progressive.ultimate_envelope(self, plane, n_directions, **options)
 
     def buckling(self, loading: Literal['compression', 'shear'] = 'compression',
                  n_modes: int = 1, *, applied_strain: float | None = None,

@@ -19,6 +19,14 @@ from .interlaminar import (
     delamination_onset,
     interface_tractions,
 )
+from .progressive import (
+    PlyDiscount,
+    ProgressiveFailure,
+    UltimateEnvelope,
+    progressive_failure,
+    save_progressive_failure_to_json,
+    ultimate_envelope,
+)
 from .recovery import extrapolate_to_nodes
 from .refinement import QuantityConvergence, RefinementLevel, RefinementStudy, refinement_study
 from .short_beam import ShortBeamShear, short_beam_shear
@@ -56,6 +64,12 @@ __all__ = [
     "fatigue_delamination_growth",
     "fracture_load_factors",
     "in_plane_response",
+    "PlyDiscount",
+    "ProgressiveFailure",
+    "UltimateEnvelope",
+    "progressive_failure",
+    "ultimate_envelope",
+    "save_progressive_failure_to_json",
     "interface_tractions",
     "knockdown_decomposition",
     "linear_buckling",

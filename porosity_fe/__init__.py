@@ -99,10 +99,13 @@ from .fe import InPlaneResponse as InPlaneResponse  # noqa: F401, E402
 from .fe import InterfaceTractions as InterfaceTractions  # noqa: F401, E402
 from .fe import KnockdownDecomposition as KnockdownDecomposition  # noqa: F401, E402
 from .fe import ParisLaw as ParisLaw  # noqa: F401, E402
+from .fe import PlyDiscount as PlyDiscount  # noqa: F401, E402
+from .fe import ProgressiveFailure as ProgressiveFailure  # noqa: F401, E402
 from .fe import QuantityConvergence as QuantityConvergence  # noqa: F401, E402
 from .fe import RefinementLevel as RefinementLevel  # noqa: F401, E402
 from .fe import RefinementStudy as RefinementStudy  # noqa: F401, E402
 from .fe import ShortBeamShear as ShortBeamShear  # noqa: F401, E402
+from .fe import UltimateEnvelope as UltimateEnvelope  # noqa: F401, E402
 from .fe import critical_energy_release_rate as critical_energy_release_rate  # noqa: F401, E402
 from .fe import delamination_growth as delamination_growth  # noqa: F401, E402
 from .fe import delamination_onset as delamination_onset  # noqa: F401, E402
@@ -113,9 +116,12 @@ from .fe import in_plane_response as in_plane_response  # noqa: F401, E402
 from .fe import interface_tractions as interface_tractions  # noqa: F401, E402
 from .fe import knockdown_decomposition as knockdown_decomposition  # noqa: F401, E402
 from .fe import linear_buckling as linear_buckling  # noqa: F401, E402
+from .fe import progressive_failure as progressive_failure  # noqa: F401, E402
 from .fe import refinement_study as refinement_study  # noqa: F401, E402
 from .fe import save_failure_envelope_to_json as save_failure_envelope_to_json  # noqa: F401, E402
+from .fe import save_progressive_failure_to_json as save_progressive_failure_to_json  # noqa: F401, E402
 from .fe import short_beam_shear as short_beam_shear  # noqa: F401, E402
+from .fe import ultimate_envelope as ultimate_envelope  # noqa: F401, E402
 from .fe import vcct_energy_release_rates as vcct_energy_release_rates  # noqa: F401, E402
 from .fe import write_pvd as write_pvd  # noqa: F401, E402
 from .fe.element import _NODE_COORDS_REF as _NODE_COORDS_REF  # noqa: F401, E402
@@ -150,6 +156,7 @@ from .io import FORMAT_FE_FIELDS as FORMAT_FE_FIELDS  # noqa: F401, E402
 from .io import FORMAT_FE_UQ as FORMAT_FE_UQ  # noqa: F401, E402
 from .io import FORMAT_MATERIAL as FORMAT_MATERIAL  # noqa: F401, E402
 from .io import FORMAT_NCR as FORMAT_NCR  # noqa: F401, E402
+from .io import FORMAT_PROGRESSIVE_FAILURE as FORMAT_PROGRESSIVE_FAILURE  # noqa: F401, E402
 from .io import FORMAT_UQ as FORMAT_UQ  # noqa: F401, E402
 from .io import JSON_SCHEMA_VERSION as JSON_SCHEMA_VERSION  # noqa: F401, E402
 from .io import _build_provenance as _build_provenance  # noqa: F401, E402
@@ -293,6 +300,13 @@ __all__ = [
     "FailureEnvelope",
     "in_plane_response",
     "save_failure_envelope_to_json",
+    # Progressive failure: ultimate load after first-ply failure
+    "PlyDiscount",
+    "ProgressiveFailure",
+    "UltimateEnvelope",
+    "progressive_failure",
+    "ultimate_envelope",
+    "save_progressive_failure_to_json",
     # Delamination fracture mechanics (VCCT)
     "CrackFront",
     "vcct_energy_release_rates",
@@ -343,6 +357,7 @@ __all__ = [
     "FORMAT_DURABILITY",
     "FORMAT_FE_UQ",
     "FORMAT_FAILURE_ENVELOPE",
+    "FORMAT_PROGRESSIVE_FAILURE",
     "FORMAT_MATERIAL",
     "JSON_SCHEMA_VERSION",
     "load_results_from_json",

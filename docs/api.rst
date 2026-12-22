@@ -167,6 +167,25 @@ a plane of resultants, beside the pristine laminate's. See :doc:`theory/fe`
    FailureEnvelope
    save_failure_envelope_to_json
 
+Progressive failure
+-------------------
+
+The load a laminate carries after its first ply has failed
+(:meth:`FESolver.progressive_failure`), and the envelope of ultimate loads
+over a plane of in-plane resultants (:meth:`FESolver.ultimate_envelope`). See
+:doc:`theory/failure` (Progressive failure).
+
+.. autosummary::
+   :toctree: api
+   :nosignatures:
+
+   progressive_failure
+   ultimate_envelope
+   ProgressiveFailure
+   UltimateEnvelope
+   PlyDiscount
+   save_progressive_failure_to_json
+
 Delamination fracture mechanics
 -------------------------------
 
@@ -408,6 +427,13 @@ Results I/O
    ``format`` tag of a first-ply-failure envelope under combined in-plane
    loading (:func:`save_failure_envelope_to_json`, ``porosity-analyze
    --envelope``).
+
+.. py:data:: FORMAT_PROGRESSIVE_FAILURE
+   :type: str
+
+   ``format`` tag of a progressive-failure load path or an ultimate-load
+   envelope (:func:`save_progressive_failure_to_json`, ``porosity-analyze
+   --progressive``).
 
 .. py:data:: FORMAT_MATERIAL
    :type: str

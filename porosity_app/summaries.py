@@ -1074,6 +1074,66 @@ def envelope_summary(out: dict) -> tuple[list, list[dict], str]:
 
 
 # ----------------------------------------------------------------------
+# Progressive failure
+# ----------------------------------------------------------------------
+
+def progressive_summary(out) -> tuple[list, list[dict], str]:
+    """Metrics, a table and the caption of a progressive-failure run
+    (:func:`run_progressive`): the steps of a load path, or the uniaxial
+    points of an envelope."""
+    if hasattr(out, "axes"):
+        lowest, angle = out.min_retention()
+        rows = [
+            ("Lowest retention", f"{lowest:.3f}",
+             "Smallest ultimate load over the void-free laminate's, over the "
+             f"directions of the plane; at {angle:.0f}° from the first axis."),
+            ("Reserve", f"{out.reserve.min():.2f} to {out.reserve.max():.2f}",
+             "Ultimate load over the first-ply-failure load, over the directions."),
+        ]
+        table = [{
+            "Load": name,
+            "Ultimate (N/mm)": _fmt_value(point["load"], "{:.4g}"),
+            "As average stress (MPa)": _fmt_value(point["load"] / out.thickness, "{:.4g}"),
+            "First ply (N/mm)": _fmt_value(point["first_ply_load"], "{:.4g}"),
+            "Void-free ultimate (N/mm)": _fmt_value(point["pristine_load"], "{:.4g}"),
+            "Retention": _fmt_value(point["retention"], "{:.3f}"),
+        } for name, point in out.axes.items()]
+        limited = "max_steps" in out.stop
+    else:
+        rows = [
+            ("Ultimate stress", f"{out.ultimate_stress:.4g} MPa",
+             "The highest laminate-average stress on the way to collapse."),
+            ("First ply fails at", f"{out.first_ply_stress:.4g} MPa",
+             "The first failure anywhere in the laminate."),
+            ("Retention", _fmt_value(out.retention, "{:.3f}"),
+             "Ultimate load over the void-free laminate's."),
+            ("Fails by", _MODE_LABELS.get(out.ultimate_mode, out.ultimate_mode),
+             "The failure the laminate does not survive."),
+        ]
+        table = [{
+            "Strain (%)": f"{100.0 * out.strain[k]:.3f}",
+            "Stress (MPa)": f"{out.stress[k]:.4g}",
+            "Ply (°)": f"{out.ply_angle[k]:g}",
+            "Failure": _MODE_LABELS.get(out.mode[k], out.mode[k]),
+        } for k in range(out.n_steps)]
+        limited = out.stop == "max_steps"
+    caption = (
+        f"Follows the ply failures after the first one: a failed ply keeps "
+        f"{out.discount.matrix:g} of its transverse and shear stiffness "
+        f"({out.discount.fiber:g} of its fibre stiffness), the rest is redistributed, "
+        f"and the highest load is the ultimate one "
+        f"({_ENVELOPE_CRITERION_NAMES[out.failure_criterion]} criterion, "
+        f"{_strength_rule_text(out)}). That fraction is an assumption, not a fit: "
+        f"try a second one. The edges are gripped, so there is no free edge.")
+    if out.strength_degradation == "stiffness":
+        caption += (" The default strength rule hardly lowers the ply strengths; pick the "
+                    "calibrated one in the sidebar for the effect of porosity.")
+    if limited:
+        caption += " The step limit was reached, so the load is a lower bound."
+    return rows, table, caption
+
+
+# ----------------------------------------------------------------------
 # Open-hole notch
 # ----------------------------------------------------------------------
 

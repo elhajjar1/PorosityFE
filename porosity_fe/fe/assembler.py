@@ -69,6 +69,10 @@ class GlobalAssembler:
         self.porosity_degradation: PorosityDegradation = porosity_degradation
         self._materials, _ = element_materials(mesh, material)
         self._void_shape = porosity_field.void_shape_radii
+        #: Fractions of its moduli each element keeps (``(n_elem, 6)``, see
+        #: :func:`build_element_batch`), for the failed plies of
+        #: :mod:`porosity_fe.fe.progressive`; ``None`` for all of them.
+        self._ply_retention: np.ndarray | None = None
         # Assembly results, valid while _state_key() still returns _key.
         self._key: tuple | None = None
         self._batch: ElementBatch | None = None
@@ -81,6 +85,9 @@ class GlobalAssembler:
         which sets their stiffness to near-zero (~1 MPa), creating an explicit
         void inclusion in the mesh.
         """
+        if self._ply_retention is not None:
+            raise NotImplementedError(
+                "Hex8Element has no failed-ply stiffness; use element_batch().")
         node_ids = self.mesh.elements[elem_idx]
         node_coords = self.mesh.nodes[node_ids]
         ply_angle = float(self.mesh.ply_angles[elem_idx])
@@ -120,6 +127,8 @@ class GlobalAssembler:
                   mesh.void_elements]
         if getattr(mesh, 'ply_stack', None) is not None:
             arrays.append(mesh.elem_material_ids)
+        if self._ply_retention is not None:
+            arrays.append(self._ply_retention)
         for arr in arrays:
             a = np.ascontiguousarray(arr)
             h.update(f"{a.dtype}{a.shape}".encode())
@@ -139,7 +148,8 @@ class GlobalAssembler:
             self._batch = build_element_batch(
                 self.mesh, self.material, self.porosity_field.void_shape_radii,
                 formulation=self.formulation,
-                porosity_degradation=self.porosity_degradation)
+                porosity_degradation=self.porosity_degradation,
+                ply_retention=self._ply_retention)
             self._key = key
             self._K = None
         return self._batch
@@ -167,7 +177,8 @@ class GlobalAssembler:
         self._batch = build_element_batch(
             self.mesh, self.material, self.porosity_field.void_shape_radii,
             formulation=self.formulation,
-            porosity_degradation=self.porosity_degradation)
+            porosity_degradation=self.porosity_degradation,
+            ply_retention=self._ply_retention)
         self._key = self._state_key()
         batch = self._batch
         Ke = batch.stiffness_matrices()

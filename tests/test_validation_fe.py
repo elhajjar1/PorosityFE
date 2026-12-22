@@ -22,6 +22,7 @@ from validation.validate_all import (
     _run_one_dataset_fe,
     fe_failure_criterion,
     fe_strength_degradation,
+    fe_ultimate,
     generate_master_report,
     load_dataset,
     predict_fe,
@@ -131,7 +132,7 @@ class TestRunOneDatasetFe:
         assert set(ilss) == {'vp_pcts', 'experimental', 'predicted', 'mae',
                              'n_points', 'n_baseline_points', 'baseline', 'loading',
                              'quantity', 'strength_degradation',
-                             'failure_criterion'}
+                             'failure_criterion', 'ultimate'}
         assert ilss['failure_criterion'] == 'tsai_wu'
         assert ilss['strength_degradation'] == 'stiffness'
         assert ilss['baseline'] == [True, False, False]
@@ -559,6 +560,57 @@ class TestLarc04Criterion:
         assert {k: round(v, 1) for k, v in errors.items()} == {
             'cinquin_2007_qi': 20.7, 'elhajjar_2025': 1.5, 'uhl_1988': 8.6, 'wen_2023': 5.4}
         assert round(sum(errors.values()) / 4, 1) == 9.0
+
+
+class TestUltimateLoad:
+    """``ultimate=True`` (``validate_porosity --fe-ultimate``): the coupon
+    strengths at the load after first-ply failure."""
+
+    def test_only_a_laminate_that_cracks_first_changes(self):
+        """The unidirectional laminate breaks at its first failure; in a
+        cross-ply the fibres, not the 90 degree plies, set the retention."""
+        ds = _dataset()
+        ud = [predict_fe(ds, 'tensile_strength', VP, 'empirical', 'max_stress', ult)
+              for ult in (False, True)]
+        assert ud[1] == pytest.approx(ud[0], rel=1e-3)
+        n = len(ds['material']['ply_angles'])
+        ds['material']['ply_angles'] = ([0, 90, 90, 0] * n)[:n]
+        first, last = (predict_fe(ds, 'tensile_strength', VP, 'empirical', 'max_stress', ult)
+                       for ult in (False, True))
+        assert last[2] > 1.05 * first[2] and last[2] == pytest.approx(ud[1][2], rel=0.02)
+
+    def test_runner_report_and_cli(self, synthetic_runs, tmp_path, capsys):
+        from validate_porosity_cli import main
+        folder, _, default = synthetic_runs
+        run = run_all_datasets_fe(folder, strength_degradation='empirical', ultimate=True)
+        assert fe_ultimate(run) and not fe_ultimate(default) and not fe_ultimate({})
+        assert fe_failure_criterion(run) == 'max_stress'          # Tsai-Wu names no mode
+        assert main(['--datasets', folder, '--output-dir', str(tmp_path), '--fe',
+                     '--fe-strength', 'empirical', '--fe-ultimate']) == 0
+        assert "FE path (stiffness and ultimate load; not in the" in capsys.readouterr().out
+        text = (tmp_path / 'validation_detail_report.md').read_text(encoding='utf-8')
+        assert "ultimate loads (progressive failure, gripped edges)" in text
+        with pytest.raises(SystemExit) as exc:
+            main(['--datasets', folder, '--fe-ultimate'])
+        assert exc.value.code == 2
+        assert "--fe-ultimate sets the strengths of the FE run" in capsys.readouterr().err
+
+    @pytest.mark.skipif(
+        os.environ.get("POROSITY_FE_VALIDATION") != "1",
+        reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over the "
+               "bundled tension datasets")
+    def test_tension_datasets_pinned(self):
+        """The numbers the docs quote: 4.3 % at first-ply failure, 2.3 % at
+        the ultimate load, from the two laminates that crack early."""
+        errors = {}
+        for name in ('elhajjar_2025', 'liu_2006', 'liu_2018', 'olivier_1995', 'tang_1987',
+                     'wang_2022', 'wen_2023'):
+            _, entries = _run_one_dataset_fe(
+                os.path.join(DATASETS, f'{name}.json'), 'empirical', 'tsai_wu', True)
+            errors[name] = round(entries['tensile_strength']['mae'], 1)
+        assert errors == {'elhajjar_2025': 1.4, 'liu_2006': 1.8, 'liu_2018': 1.8,
+                          'olivier_1995': 1.4, 'tang_1987': 4.1, 'wang_2022': 5.0,
+                          'wen_2023': 0.8}
 
 
 class TestBundledDatasets:

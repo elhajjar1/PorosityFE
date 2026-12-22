@@ -144,6 +144,12 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   (`--material-cards`), a material from a JSON file (`--material-file`)
   and the fatigue and hygrothermal knockdowns (`--cycles`,
   `--service-temperature`, `--moisture`).
+- **Progressive failure (FE)**: `FESolver.progressive_failure` follows the
+  ply failures after the first one to the ultimate load of the laminate, and
+  `FESolver.ultimate_envelope` does it around a plane of in-plane loads. Over
+  the seven tension datasets the FE error falls from 4.3 to 2.3 %. `porosity-analyze
+  --progressive`, `validate_porosity --fe-ultimate` and a Results-tab panel run
+  it. See {doc}`theory/failure`, "Progressive failure", for what it assumes.
 - **Fibre kinking (FE, opt-in)**: `failure_criterion='larc04'` runs the
   NASA LaRC04 criteria, in which the compressive strength of a porous ply
   follows from its shear strength and stiffness. From the calibrated shear
