@@ -122,7 +122,7 @@ symmetry is drawn as 0, not as its round-off.
 The sidebar picks the FE failure criterion (Tsai-Wu, Hashin or maximum
 stress), and the Results tab's **FE failure** block gives the domain and
 interior failure index, the first-ply-failure load factor and the
-governing mode, with each mode's maximum for Hashin and maximum stress.
+governing mode, with each mode's maximum for every criterion but Tsai-Wu.
 Below it, "FE porosity degradation" keeps the default isotropic mapping or
 picks the opt-in, uncalibrated directional one, with which flat (penny)
 voids weaken the out-of-plane stiffness and the interlaminar strengths
@@ -957,7 +957,7 @@ The FE solver builds a 3D hexahedral mesh and degrades element stiffness based o
 
 1. **Eshelby inclusion theory** computes degraded matrix properties (voids as zero-stiffness ellipsoids)
 2. **Micromechanics rules** map matrix degradation to composite degradation ratios for E11, E22, G12
-3. **A failure criterion** (Tsai-Wu by default; Hashin with a delamination mode, or maximum stress) evaluates multiaxial failure at each integration point
+3. **A failure criterion** (Tsai-Wu by default; Hashin with a delamination mode, maximum stress, or LaRC04 with fibre kinking) evaluates multiaxial failure at each integration point
 
 The equations, and the modelling choices behind each step, are on the
 Theory pages of the documentation site (`docs/theory/`).
@@ -986,6 +986,29 @@ coefficient `F*_12 = F_12 / sqrt(F_11 * F_22)` (dimensionless, so `-0.5`
 is the default) and must lie in `[-0.5, 0]`: with `F13` mirroring
 `F12` and `F*_23 = -0.5`, a value below `-0.5` opens the 3-D envelope
 under triaxial normal stress.
+
+**LaRC04 (opt-in, `failure_criterion='larc04'`).** The NASA criteria
+(NASA/TM-2005-213530) with a linear shear law. Fibre compression is
+kinking: slightly misaligned fibres rotate under load until the shear on
+the matrix between them reaches its strength. The pristine compressive
+strength fixes the misalignment, and the compressive strength of a porous
+ply then follows from its shear strength and shear modulus:
+
+```python
+solver = FESolver(mesh, material, field, failure_criterion='larc04',
+                  strength_degradation='empirical')
+result = solver.solve('compression')
+result.failure_mode_maxima['fiber_c']      # the kinking index
+```
+
+With the calibrated *shear* coefficient alone it gives a compression slope
+of 6.1 to 7.4 across the presets (the coefficient fitted to compression
+coupons is 6.9) and predicts the four compression datasets to 9.0 %, as
+well as the fitted law. Matrix compression is checked on the worst fracture
+plane, with friction. Linear shear, no in-situ strengths; see the
+[failure theory page](docs/theory/failure.md). CLI: `porosity-analyze --fe
+compression --fe-criterion larc04 --strength-degradation empirical`; app:
+the sidebar's "FE failure criterion".
 
 ## Validation
 

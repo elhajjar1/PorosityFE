@@ -144,6 +144,11 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   (`--material-cards`), a material from a JSON file (`--material-file`)
   and the fatigue and hygrothermal knockdowns (`--cycles`,
   `--service-temperature`, `--moisture`).
+- **Fibre kinking (FE, opt-in)**: `failure_criterion='larc04'` runs the
+  NASA LaRC04 criteria, in which the compressive strength of a porous ply
+  follows from its shear strength and stiffness. From the calibrated shear
+  law alone it predicts the four compression datasets to 9.0 %, as well as
+  the law fitted to compression data. See {doc}`theory/failure`, "LaRC04".
 - **Combined in-plane loading and failure envelopes (FE)**:
   `FESolver.in_plane` strains the coupon by any combination of N_x, N_y
   and N_xy from three solves, and `FESolver.failure_envelope` draws the

@@ -113,6 +113,13 @@ different numerical answers for the same inputs**, not the same answer:
   and `S_13` take their own mode's coefficient even when a stand-in fills
   them). Only the failure quantities read the rule, so no cache is keyed on
   it, and it must never become the default without the owner's decision.
+  `failure_criterion='larc04'` (`fe/larc.py`, NASA/TM-2005-213530, linear
+  shear) takes fibre compression as kinking: `phi_0`, the friction
+  coefficients and `g` are the *pristine* ply's (`larc04_constants`),
+  `S_12` and `G_12` the element's, and the degraded `X_c` must not enter
+  (tests pin that, the reports' published numbers and Fig. 12(a)). Its load
+  factor is searched numerically; `_element_load_factors(minimum_only=True)`
+  prunes for callers that need only the first failure.
   The FE path **does** pick up distribution-shape differences. `solver.py` holds only the
   orchestration; the steps live in private `fe/` modules: `_load_cases`
   (loading modes, checks, BC dispatch), `_constrained_solve` (elimination,
