@@ -294,14 +294,16 @@ or `porosity-analyze --fe flexure_3pt`.
   quasi-isotropic one, because its free edges are softer.
 - **Compared with porous laminates.** Five sets of flexure tests: 10.8 % off, where
   assuming that voids do nothing is 10.9 % off. The coupons lost 9.2 % of their
-  modulus on average and the model loses 0.1 %, so it misses the effect. At the
-  highest void content of each set they kept 74 to 96 %. Why is not known: voids
-  gathered near the surfaces, softer supports and shear in short spans are candidates
-  that the datasets cannot tell apart.
+  modulus on average and the model loses 0.1 %, so it misses the effect. With
+  `porosity_degradation='diluted'`, for voids that thicken the plies, it is 7.9 %
+  off. Softer resin, shear in short spans and flat voids are far too small to
+  explain it; a thicker laminate with the same fibres has the right size for
+  the three unidirectional studies, and nothing here explains the two cross-ply ones
+  ([Diluted fibres](theory/micromechanics.md#diluted-fibres-opt-in)).
 - **Not checked.** The four-point procedure on a porous laminate. Flexural strength was
   taken out of the database: the strength laws were 8 to 40 % off there.
-- **What would settle it.** Flexure tests with the span, the supports and the position
-  of the voids through the thickness on record.
+- **What would settle it.** Flexure and tension tests on the same panels with the
+  thickness and the fibre content of each coupon on record.
 
 Theory: [Flexure](theory/fe.md#flexure).
 
@@ -700,7 +702,7 @@ or in part:
 | 4. Fatigue: coupons at two stress ratios, and DCB and ENF growth rates | Fatigue, delamination growth in fatigue |
 | 5. Open-hole tension and compression at several void contents | Open-hole strength |
 | 6. Off-axis and transverse compression of unidirectional plies | Fibre kinking under combined loads, first-ply-failure envelopes |
-| 7. Flexure tests with the span, the supports and the position of the voids on record | Flexural modulus, linear buckling |
+| 7. Flexure and tension tests with the thickness and the fibre content of each coupon on record | Flexural modulus, linear buckling |
 | 8. Glass-fibre plies: strength against void content | Hybrid laminates |
 | 9. Short-beam and compression tests, hot and wet | The temperature and moisture factor |
 

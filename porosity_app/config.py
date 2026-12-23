@@ -132,6 +132,7 @@ _CRITERION_LABELS = {
 _POROSITY_DEGRADATION_LABELS = {
     "isotropic": "Isotropic (default)",
     "directional": "Directional: flat voids weaken out of plane (uncalibrated)",
+    "diluted": "Diluted: voids thicken the plies (moduli closer to tests)",
 }
 
 #: Rules of the FE ply strengths offered in the sidebar

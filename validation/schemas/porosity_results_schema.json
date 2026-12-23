@@ -109,7 +109,7 @@
       "description": "FE-field export: the settings of the solve. formulation, the element formulation ('hex8i', the default, or 'hex8'); porosity_degradation, how the local porosity degrades the ply stiffness and strengths (FESolver(porosity_degradation=...)): 'isotropic', the default, or the opt-in, uncalibrated 'directional', added in schema_version 1.3 (additive). A file without it was solved with 'isotropic', which load_results_from_json fills in. strength_degradation, the rule of the degraded ply strengths (FESolver(strength_degradation=...)): 'stiffness', the default (the square root of the stiffness retention), or the opt-in 'empirical' (the calibrated Judd-Wright law of each strength's mode at the element's void content), added in schema_version 1.3 (additive); a file without it used 'stiffness'.",
       "properties": {
         "formulation": {"type": "string"},
-        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional"]},
+        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional", "diluted"]},
         "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]}
       }
     },
@@ -451,7 +451,7 @@
         "fixed": {"type": "object", "additionalProperties": {"type": "number"}},
         "criterion": {"type": "string", "enum": ["tsai_wu", "hashin", "max_stress", "larc04"]},
         "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
-        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional"]},
+        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional", "diluted"]},
         "region": {"type": "string", "enum": ["interior", "all"]},
         "thickness_mm": {"type": "number", "exclusiveMinimum": 0},
         "delta_T_K": {"type": ["number", "null"]},
@@ -496,7 +496,7 @@
         "direction": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
         "failure_criterion": {"type": "string", "enum": ["hashin", "max_stress", "larc04"]},
         "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
-        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional"]},
+        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional", "diluted"]},
         "discount": {"type": "object", "properties": {"fiber": {"type": "number"}, "matrix": {"type": "number"}}, "required": ["fiber", "matrix"]},
         "matrix_cracking": {"type": "string", "enum": ["discount", "density"]},
         "max_crack_density": {"type": ["number", "null"], "minimum": 0},
@@ -540,7 +540,7 @@
         "pristine_first_ply_load_factors": {"type": "array", "items": {"type": "number"}},
         "failure_criterion": {"type": "string", "enum": ["hashin", "max_stress", "larc04"]},
         "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
-        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional"]},
+        "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional", "diluted"]},
         "thickness": {"type": "number", "exclusiveMinimum": 0},
         "axes": {"type": "object"}
       },

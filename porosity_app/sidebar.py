@@ -361,7 +361,8 @@ def _build_strength_degradation_input() -> str:
 
 def _build_porosity_degradation_input(void_shape: str) -> str:
     """FE porosity degradation mapping (``FESolver(porosity_degradation=)``);
-    return its key, ``"isotropic"`` (the default) or ``"directional"``."""
+    return its key, ``"isotropic"`` (the default), ``"directional"`` or
+    ``"diluted"``."""
     choice = st.selectbox(
         "FE porosity degradation",
         options=list(_POROSITY_DEGRADATION_LABELS),
@@ -373,11 +374,20 @@ def _build_porosity_degradation_input(void_shape: str) -> str:
               "properties drop but not in which direction. Directional: the "
               "matrix keeps its directions, so flat (penny) voids lie in the "
               "ply plane and weaken E33, G13, G23 and the interlaminar "
-              "strengths Z_t, S_13, S_23 more than the in-plane properties "
+              "strengths Z_t, S_13, S_23 more than the in-plane properties. "
+              "Diluted: isotropic, with voids that add to the plies' volume, so "
+              "the same fibres fill less of a thicker laminate "
               "(theory pages: Micromechanics, Failure). "
               + research_note("degradation_options", "Directional degradation")),
     )
-    if choice != "isotropic":
+    if choice == "diluted":
+        st.caption(
+            "Every modulus is that of the porous laminate at its own, larger "
+            "thickness, as a test measures it: give the plies their thickness "
+            "with the voids. The strengths do not change. With void-free plies' "
+            "thickness use the isotropic mapping, which keeps the stiffness per "
+            "unit width.")
+    if choice == "directional":
         st.caption(
             "Directional degradation is uncalibrated: it has not been checked "
             "against measured out-of-plane constants of porous laminates. FE "

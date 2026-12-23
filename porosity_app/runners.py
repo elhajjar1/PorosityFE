@@ -302,8 +302,9 @@ def run_analysis(cfg: dict) -> dict:
         fe_short_beam = short_beam_shear(fe_field, mesh)
     fe_flexure = None
     if fe_loading in _FLEXURE_MODES:
-        fe_flexure = _clt_flexure_reference(material, cfg["angles"], cfg["Vp"] / 100.0,
-                                            fe_loading)
+        fe_flexure = _clt_flexure_reference(
+            material, cfg["angles"], cfg["Vp"] / 100.0, fe_loading,
+            cfg.get("porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))
 
     fe_decomposition = fe_decomposition_error = fe_decomposition_time_s = None
     if delaminations and cfg.get("knockdown_split") and fe_field is not None \
@@ -514,15 +515,18 @@ def _flexure_specimen_info(mesh, loading: str) -> dict:
     }
 
 
-def _clt_flexure_reference(material, angles, vp: float, loading: str) -> dict:
+def _clt_flexure_reference(material, angles, vp: float, loading: str,
+                           porosity_degradation: str = "isotropic") -> dict:
     """Classical-lamination-theory flexural modulus to compare a flexure FE solve with.
 
     :func:`compute_degraded_clt_flexural_modulus` (``E_f = 12 / (h^3 d_11)``
     from the D matrix, every ply degraded by Mori-Tanaka spherical voids at
     the specimen-average ``vp``, a fraction) at ``vp`` and at zero porosity.
-    It knows neither the void shape nor the through-thickness distribution.
+    It knows neither the void shape nor the through-thickness distribution, and
+    takes the FE solve's ``porosity_degradation``.
     """
-    porous = compute_degraded_clt_flexural_modulus(material, angles, vp)["Ef_x"]
+    porous = compute_degraded_clt_flexural_modulus(
+        material, angles, vp, porosity_degradation=porosity_degradation)["Ef_x"]
     pristine = compute_degraded_clt_flexural_modulus(material, angles, 0.0)["Ef_x"]
     return {
         "procedure": _FLEXURE_MODES[loading],
@@ -1053,7 +1057,8 @@ def run_hybrid(result: dict, spec: str) -> dict:
                           "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
                       **_strength_rule(cfg))
     fe = solver.solve(result["fe_loading"], **kwargs)
-    clt = (compute_degraded_clt_moduli(stack, angles, Vp)["Ex"]
+    clt = (compute_degraded_clt_moduli(stack, angles, Vp, porosity_degradation=cfg.get(
+               "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))["Ex"]
            if result["fe_loading"] in ("compression", "tension") else None)
     return {"stack": stack, "fe": fe, "mesh": mesh, "clt_modulus": clt}
 

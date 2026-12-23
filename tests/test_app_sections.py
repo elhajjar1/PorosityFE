@@ -237,6 +237,8 @@ class TestMethodsBehindTheNumbers:
         assert self._used(result, **both) == ["degradation_options"]
         for key, value in both.items():
             assert self._used(result, **{key: value}) == ["degradation_options"]
+        # Diluted fibres are part of the established stiffness.
+        assert self._used(result, porosity_degradation="diluted") == []
         scaled = {**result, "layup_scale": {"tension": 1.2, "shear": 1.0}}
         assert self._used(scaled) == ["layup_scaling"]
         # Without an FE solve only the empirical numbers remain.

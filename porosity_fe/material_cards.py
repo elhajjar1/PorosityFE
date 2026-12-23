@@ -184,7 +184,7 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
     void_shape : str or three floats
         ``'spherical'`` (default), ``'cylindrical'``, ``'penny'`` or the
         Eshelby radii ``(a1, a2, a3)``.
-    porosity_degradation : {'isotropic', 'directional'}
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
         See :data:`~porosity_fe.PorosityDegradation`.
     strengths : {'degraded', 'pristine'}
         ``'degraded'`` (default) scales the strengths as the FE failure
@@ -403,6 +403,9 @@ def _header(material: MaterialProperties, lam: _Laminate, strengths: str,
         "Stiffness: Mori-Tanaka voids in the matrix, ply constants by "
         "rule-of-mixtures and Halpin-Tsai ratios",
     ]
+    if 'diluted degradation' in lam.description:
+        lines.append("The voids add to the plies' volume: the constants go with the "
+                     "thickness of the porous laminate, not of a void-free one")
     lines.append(_STRENGTH_NOTE_EMPIRICAL
                  if strengths == 'degraded' and lam.strength_degradation == 'empirical'
                  else _STRENGTH_NOTES[strengths])
@@ -676,7 +679,7 @@ def material_cards(material: MaterialProperties,
         ``'degraded'`` (default): scaled like the FE failure criteria, by
         ``strength_degradation``. ``'pristine'``: the material's own.
         ``'none'``: not written.
-    porosity_degradation : {'isotropic', 'directional'}
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
         See :data:`~porosity_fe.PorosityDegradation`.
     strength_degradation : {'empirical', 'stiffness'}
         The rule of the ``'degraded'`` strengths

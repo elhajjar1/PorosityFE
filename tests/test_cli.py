@@ -975,7 +975,7 @@ class TestDelaminationScreening:
             **_TINY_CONFIGS, 'uniform_penny': {'distribution': 'uniform',
                                                'void_shape': 'penny'}})
         docs, lines = {}, {}
-        for mapping in (None, 'isotropic', 'directional'):
+        for mapping in (None, 'isotropic', 'directional', 'diluted'):
             out_dir = tmp_path / str(mapping)
             argv = ['--material', small_material, '--vp', '0.03',
                     '--output-dir', str(out_dir), *_SPEC, '--delam-config', 'uniform_penny']
@@ -997,6 +997,11 @@ class TestDelaminationScreening:
             iso['knockdown_decomposition']['knockdown_porosity_only']
         assert d['knockdown_decomposition']['knockdown_delamination_only'] == pytest.approx(
             iso['knockdown_decomposition']['knockdown_delamination_only'], rel=1e-12)
+        # Voids that thicken the plies cost every modulus.
+        diluted = docs['diluted']
+        assert diluted['failure']['knockdown_factor'] < iso['failure']['knockdown_factor'] - 0.02
+        assert 'porosity degradation diluted' in lines['diluted']
+        assert 'uncalibrated' not in lines['diluted'].split('porosity degradation diluted')[1][:20]
         assert 'porosity degradation directional (uncalibrated)' in lines['directional']
         assert 'porosity degradation' not in lines[None] + lines['isotropic']
 

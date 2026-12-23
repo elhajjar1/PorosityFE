@@ -326,7 +326,7 @@ def degraded_interlaminar_strengths(
         Void shape of the Mori-Tanaka degradation.
     elem_Vp : float
         Void volume fraction in [0, 1].
-    porosity_degradation : {'isotropic', 'directional'}
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
     criterion : str, optional
         Keyword-only. The criterion the strengths are for, needed with
@@ -488,7 +488,7 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     ----------
     elem_Vp : float
         Element-average void volume fraction in [0, 1].
-    porosity_degradation : {'isotropic', 'directional'}
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
     strength_degradation : {'empirical', 'stiffness'}
         Keyword-only; see :data:`porosity_fe.StrengthDegradation`.
@@ -583,7 +583,7 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         ``(n_elem,)`` array per key of :data:`MODE_KEYS` (0.0 for skipped
         void elements), for ``'hashin'`` and ``'max_stress'``. Tsai-Wu does
         not separate modes and leaves it empty.
-    porosity_degradation : {'isotropic', 'directional'}
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
         Keyword-only. ``'directional'`` degrades ``Z_t``, ``S_13`` and
         ``S_23`` by their own stiffness ratios
         (:func:`degraded_interlaminar_strengths`,
@@ -1524,7 +1524,7 @@ def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray
         offset, and Hashin is solved branch by branch, because a
         pre-stress lets a stress change sign (and a mode switch on) as
         ``lam`` grows. ``None`` (default) is the unchanged path.
-    porosity_degradation : {'isotropic', 'directional'}
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
         Keyword-only, as for :func:`evaluate_failure`; pass the value the
         solve used.
     element_material_ids : np.ndarray, optional

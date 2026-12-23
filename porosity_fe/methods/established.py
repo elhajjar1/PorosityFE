@@ -40,17 +40,17 @@ ESTABLISHED: tuple[Method, ...] = (
         evidence=(
             "Against tests on porous laminates, with nothing fitted, the tensile modulus is 1.6 % "
             "off, the transverse modulus 4.1 % and the shear modulus 11.9 %; assuming no effect "
-            "of voids is 1.7, 5.2 and 15.9 % off. The estimate of the porous matrix (Mori-Tanaka) is within 1 % of a "
-            "finite-element model of spherical voids for the bulk and shear moduli, up to 10 % "
-            "voids."),
+            "of voids is 1.7, 5.2 and 15.9 % off. With the diluted option, for voids that thicken "
+            "the plies, it is 0.8, 3.3 and 11.9 % off, and a cell with every fibre meshed agrees "
+            "with it within 0.02 on the fibre and transverse moduli up to 6 % voids."),
         limits=(
-            "The flexural modulus is a research method: the loss that tests show is missed. "
-            "Shear is uncertain: one of the two sets lost 21 % at 3.4 % voids, against 5 % "
-            "here. Through the thickness, ultrasonic tests show two to three times the predicted "
-            "loss."),
+            "The moduli are for plies of the void-free thickness, or with the diluted option for "
+            "the porous laminate's own. The flexural modulus is a research method. Shear is "
+            "uncertain: one of the two sets lost 21 % at 3.4 % voids, against 5 % here. Through "
+            "the thickness, ultrasonic tests show two to three times the predicted loss."),
         entry_points=('compute_degraded_clt_moduli', 'compute_clt_effective_modulus',
                       'degraded_ply'),
-        options=(),
+        options=('--porosity-degradation',),
         docs='theory/micromechanics#ply-degradation-ratios',
     ),
     Method(

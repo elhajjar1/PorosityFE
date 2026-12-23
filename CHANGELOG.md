@@ -12,6 +12,23 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Voids that thicken the plies (opt-in).** `porosity_degradation='diluted'`: the
+  voids add to the volume of a ply instead of replacing resin, so the same fibres
+  fill `V_f (1 - Vp)` of it and every modulus is that of the porous laminate at its
+  own thickness, as a test measures it.
+  - **What it shows.** With nothing fitted, the mean error over the 13 measured
+    moduli falls from 7.3 to 5.8 %: flexural 10.8 to 7.9 % (assuming no effect:
+    10.9 %), tensile 1.6 to 0.8 %, transverse 4.1 to 3.3 %, shear 11.9 % as before.
+  - **How it was checked.** Against a periodic cell with every fibre, the resin and
+    the voids meshed one by one, which has no mixing rule.
+  - **What is left.** The thickness and the fibre content of the porous coupons are
+    not in the flexure datasets; the two cross-ply studies lose more than anything
+    here explains (theory page on micromechanics, "Diluted fibres").
+  - **Where.** `FESolver`, `compute_degraded_clt_moduli` and
+    `compute_degraded_clt_flexural_modulus` (which take the option now), the
+    material cards, `run_all_datasets(porosity_degradation=)`,
+    `--porosity-degradation` and the app.
+  - **Not changed:** the default, and every result with it, bit for bit.
 - **Established and research methods, apart.** Every method is now in one of two
   sections by what its answer rests on: compared with tests on porous laminates and
   closer to them than assuming that voids do nothing (or standard theory checked

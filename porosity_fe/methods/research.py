@@ -174,11 +174,13 @@ RESEARCH: tuple[Method, ...] = (
         evidence=(
             "Against five sets of flexure tests on porous laminates it is 10.8 % off, no better "
             "than assuming that voids do nothing (10.9 %): the tests lost 9.2 % on average and "
-            "the model loses 0.1 %. Without voids the specimen is within 0.2 % of laminate theory "
-            "for a unidirectional beam and 1.1 % below it for a quasi-isotropic one."),
+            "the model loses 0.1 %. With the diluted option, for voids that thicken the plies, it "
+            "is 7.9 % off and loses about 4 %. None of the studies here records how much thicker "
+            "the porous coupons were, which would tell the rest."),
         limits=(
-            "Do not use it for the flexural stiffness that voids cost. Do not use it for flexural "
-            "strength either: the strength laws were 8 to 40 % off there, and the property was "
+            "With the default, do not use it for the flexural stiffness that voids cost. The two "
+            "cross-ply studies lost more than any explanation here gives. Do not use it for "
+            "flexural strength: the strength laws were 8 to 40 % off there, and the property was "
             "taken out of the database."),
         entry_points=('CompositeMesh.for_flexure', 'compute_degraded_clt_flexural_modulus'),
         options=('--fe',),

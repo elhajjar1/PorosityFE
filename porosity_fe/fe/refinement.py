@@ -906,7 +906,7 @@ def refinement_study(
         approximate).
     formulation : {'hex8i', 'hex8'}, optional
         Element formulation; ``None`` (default) uses the solver default.
-    porosity_degradation : {'isotropic', 'directional'}
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
         Porosity degradation mapping of every level, as
         :class:`~porosity_fe.FESolver`; default ``'isotropic'``. Recorded
         on the study and in :meth:`RefinementStudy.to_dict`.

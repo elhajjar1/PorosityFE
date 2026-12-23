@@ -103,6 +103,15 @@ compute_degraded_clt_moduli(material, angles, 0.03)    # Ex, Ey, Gxy in MPa
 | Transverse tensile | 3 | 4.1 % | 5.2 % |
 | Shear | 2 | 11.9 % | 15.9 % |
 
+The opt-in `porosity_degradation='diluted'`, for voids that thicken the plies
+instead of replacing resin, brings the three to 0.8, 3.3 and 11.9 %. The moduli
+are then those of the porous laminate at its own thickness, as a test measures
+them ([Diluted fibres](theory/micromechanics.md#diluted-fibres-opt-in)):
+
+```python
+compute_degraded_clt_moduli(material, angles, 0.03, porosity_degradation='diluted')
+```
+
 The estimate of the porous matrix was also checked against a finite-element
 model of a regular array of spherical voids: the bulk and shear moduli agree
 within 1 % up to 10 % voids.

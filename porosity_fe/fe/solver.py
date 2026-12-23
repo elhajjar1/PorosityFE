@@ -188,7 +188,7 @@ class FESolver:
         :attr:`FieldResults.formulation` and in the JSON export; the
         stiffness and pristine-reference caches are keyed on it. Unknown
         values raise :class:`ValueError`.
-    porosity_degradation : {'isotropic', 'directional'}, optional
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}, optional
         Keyword-only. How the local porosity degrades the ply stiffness and
         strengths (see :data:`PorosityDegradation`). ``'isotropic'``
         (default) projects the Mori-Tanaka tensor of the porous matrix onto
@@ -208,7 +208,13 @@ class FESolver:
         and ``S_13 = S_23`` to 0.87, while ``E22`` and ``G12`` recover to
         0.97; on the production mesh the ILSS knockdown drops from 0.930 to
         0.876 and the compression knockdown rises from 0.985 to 0.995 (flat
-        voids parallel to the load). Held by :attr:`assembler` and part of
+        voids parallel to the load). ``'diluted'`` is the isotropic mapping for
+        voids that thicken the plies instead of replacing resin: the same
+        fibres fill ``V_f (1 - Vp)`` of the ply, so ``E11`` falls by ``Vp``
+        too. The mesh is then the porous laminate at its own thickness, and the
+        moduli are what a test on it gives (closer to the measured ones than
+        the default, theory page on micromechanics); the strengths do not
+        change. Held by :attr:`assembler` and part of
         its stiffness cache key, so direct, CG and thermal solves all see
         it; the pristine reference is shared (``Vp = 0`` is identical).
         Threaded to the failure criteria, the load factors and the interior

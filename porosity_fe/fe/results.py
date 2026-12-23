@@ -120,7 +120,7 @@ class FieldResults:
         Element formulation of the solve, ``'hex8i'`` (default, also for
         callers that construct ``FieldResults`` directly) or ``'hex8'``;
         see :class:`FESolver`.
-    porosity_degradation : {'isotropic', 'directional'}
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
         Porosity degradation mapping of the solve
         (``FESolver(..., porosity_degradation=...)``; see
         :data:`porosity_fe.PorosityDegradation`): ``'isotropic'`` (default,
