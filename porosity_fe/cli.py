@@ -406,6 +406,15 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "and Nuismer), in mm: adds the notched-to-unnotched strength "
               "ratio at it. It is the material's, fitted to notched tests "
               "(about 1 mm in their data); there is no default."))
+    hole.add_argument(
+        "--fiber-fracture-energy", type=float, default=None, metavar="G",
+        help=("With --fe: also the strength of the coupon with its hole, by "
+              "progressive failure with fibres that take this energy to break "
+              "(N/mm, in the sense of the load), beside the void-free "
+              "coupon's, in porosity_open_hole_strength_<load>_<config>_<Vp>"
+              ".json. A measured property with no default: 81.5 in tension "
+              "and 106.3 in compression for IM7/8552. Model one repeat of a "
+              "repeated layup: minutes for eight plies."))
     buck = parser.add_argument_group(
         "linear buckling (FE)",
         "Opt-in: the buckling load of every analysed configuration at each "
@@ -740,7 +749,9 @@ def _open_hole_options(args) -> dict:
     is given without it or does not apply."""
     given = [flag for flag, value in (('--open-hole-width', args.open_hole_width),
                                       ('--point-stress-distance',
-                                       args.point_stress_distance))
+                                       args.point_stress_distance),
+                                      ('--fiber-fracture-energy',
+                                       args.fiber_fracture_energy))
              if value is not None]
     if args.open_hole is None:
         if given:
@@ -761,9 +772,17 @@ def _open_hole_options(args) -> dict:
                         ('--point-stress-distance', args.point_stress_distance)):
         if value is not None and not (math.isfinite(value) and value > 0.0):
             raise ValueError(f"{flag} must be a positive length in mm, got {value!r}.")
+    energy = args.fiber_fracture_energy
+    if energy is not None:
+        if args.fe is None:
+            raise ValueError("--fiber-fracture-energy adds the strength of the open-hole "
+                             "coupon to --fe: give --fe compression or tension.")
+        if not (math.isfinite(energy) and energy > 0.0):
+            raise ValueError(f"--fiber-fracture-energy must be a positive energy per area "
+                             f"in N/mm, got {energy!r}.")
     return {'hole_diameter': args.open_hole,
             'width': 36.0 if args.open_hole_width is None else args.open_hole_width,
-            'd0': args.point_stress_distance}
+            'd0': args.point_stress_distance, 'fiber_fracture_energy': energy}
 
 
 def _fe_uq_options(args) -> dict:
@@ -1108,6 +1127,40 @@ def _run_buckling(loading: str, material, ply_angles, name: str, config: dict,
             + ("" if stress is None else f", critical stress {stress:.4g} MPa") + ")"
             + ("" if knockdown is None else f", {knockdown:.4f} of the void-free laminate")
             + f"\n  Saved: {out_path}")
+
+
+def _run_open_hole_strength(loading: str, open_hole: dict, material, ply_angles, name: str,
+                            config: dict, Vp: float, out_path: Path, *,
+                            porosity_degradation: str, strength_degradation: str | None = None,
+                            quiet_solver: bool = True) -> str:
+    """The strength of the open-hole coupon of a configuration
+    (``--fiber-fracture-energy``), written to ``out_path``. Returns a one-line
+    summary."""
+    from .fe import FESolver, save_progressive_failure_to_json
+    from .open_hole import notched_strength_mesh
+    from .porosity_field import PorosityField
+
+    level = logger.level
+    if quiet_solver:
+        logger.setLevel(max(level, logging.WARNING))
+    try:
+        pf = PorosityField(material, Vp, **config)
+        mesh = notched_strength_mesh(pf, material, hole_diameter=open_hole['hole_diameter'],
+                                     width=open_hole['width'], ply_angles=ply_angles)
+        path = FESolver(
+            mesh, material, pf, ply_angles=ply_angles,
+            porosity_degradation=porosity_degradation,
+            **({} if strength_degradation is None
+               else {'strength_degradation': strength_degradation})).progressive_failure(
+                   loading, fiber_fracture_energy=open_hole['fiber_fracture_energy'],
+                   matrix_cracking='density', max_steps=2000)
+        save_progressive_failure_to_json(path, out_path)
+    finally:
+        logger.setLevel(level)
+    bound = " (lower bound: the step limit was reached)" if path.stop == 'max_steps' else ""
+    return (f"  {loading}, {name}: open-hole strength {path.ultimate_stress:.4g} MPa{bound} over "
+            f"the gross section, {path.retention:.3f} of the void-free coupon's, at a fibre "
+            f"fracture energy of {open_hole['fiber_fracture_energy']:g} N/mm -> {out_path.name}")
 
 
 def _run_progressive(options: dict, material, ply_angles, name: str, config: dict,
@@ -1914,6 +1967,16 @@ def main(argv: list[str] | None = None) -> int:
                         **({'strength_degradation': strength_rule} if strength_rule else {}),
                         **({'failure_criterion': fe_criterion} if fe_criterion else {}),
                         **({'open_hole': open_hole} if open_hole else {})))
+                    if open_hole and open_hole['fiber_fracture_energy'] is not None:
+                        logger.info("%s", _run_open_hole_strength(
+                            args.fe, open_hole, material if stack is None else stack,
+                            ply_angles, name, config, Vp,
+                            output_dir / f"porosity_open_hole_strength_{args.fe}_{name}_"
+                                         f"{Vp_label}.json",
+                            porosity_degradation=degradation,
+                            quiet_solver=not args.verbose,
+                            **({'strength_degradation': strength_rule}
+                               if strength_rule else {})))
                 except (ValueError, OSError) as exc:
                     print(f"ERROR: FE solve for Vp={Vp}, {name}: {exc}",
                           file=sys.stderr)

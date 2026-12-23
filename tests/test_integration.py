@@ -265,8 +265,8 @@ class TestAnalysisPipeline:
 class TestIntegration:
     """End-to-end test with reduced parameters for speed."""
 
-    def test_full_pipeline_single_config(self, tmp_path):
-        os.chdir(str(tmp_path))
+    def test_full_pipeline_single_config(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
         # #44 item 3: pull the porosity_field for plotting from the
         # artifacts dict; the lightweight ConfigResult only carries
         # numbers and the nested empirical table.

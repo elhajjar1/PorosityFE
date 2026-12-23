@@ -664,7 +664,9 @@ ply angles, discrete voids, the
 failure metrics run unchanged; a random porosity map of the coupon's size lines
 up with it. The default model is $3W$ long between the grips. Delaminations,
 the interface traction recovery and the grid plots need the rectangular grid
-and refuse it.
+and refuse it. `band_width=` replaces the columns next to the net section, which
+fan out from the hole, by two of constant width; the strength of the coupon
+({doc}`failure`, "Strength of a coupon with a hole") needs that.
 
 {func}`~porosity_fe.open_hole_analysis` reads a solve. The far-field stress
 $\sigma_\infty$ is the end reaction over the gross section $W h$. The

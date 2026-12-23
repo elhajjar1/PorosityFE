@@ -47,6 +47,9 @@ def _progressive_note(result) -> str:
     note = _CRITERION_NAMES[result.failure_criterion]
     if result.strength_degradation != _DEFAULT_STRENGTH_DEGRADATION:
         note += f", {result.strength_degradation} strength rule"
+    energy = getattr(result, 'fiber_fracture_energy', None)
+    if energy is not None:
+        note += f", fibre fracture energy {energy:g} N/mm"
     if result.matrix_cracking == 'density':
         return f"{note}; matrix cracking by crack density"
     keep = result.discount

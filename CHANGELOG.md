@@ -12,6 +12,29 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Strength of a coupon with a hole (FE, opt-in).**
+  `progressive_failure(fiber_fracture_energy=G)` on an open-hole mesh makes the
+  fibres take `G` (N/mm) to break instead of letting go at once
+  (`porosity_fe.fe.fiber_fracture`).
+  - **Method.** The exponential softening of NASA/TM-2006-214282, scaled to the
+    element so that the energy is right at any size, in one band of elements
+    across the net section. The band is an assumption: left free, the softening
+    spreads over the 0 degree plies and the strength rises with every
+    refinement.
+  - **What it shows.** Open-hole tension of IM7/8552 laminates with holes of 2
+    to 10 mm (NTRS 20070035071): 5.2 % off on average with nothing fitted, the
+    fall in strength with hole size included; three T300/1034-C laminates 4.6 %
+    (on a coarser mesh). At the 6 mm hole refining the mesh gives 436, 411 and
+    409 MPa, against 390, 300 and 263 for fibres that let go at once.
+  - **`CompositeMesh.for_open_hole(band_width=)`** gives the mesh a band of
+    constant width across the net section; the default mesh is unchanged.
+  - **Limits.** The energy is a measured input with no default and is not
+    lowered by porosity. No splitting or delamination at the hole. Compression
+    runs but is not checked against tests. Minutes for a few plies, so it is
+    not in the app.
+  - **Where.** `porosity-analyze --open-hole D --fiber-fracture-energy G`; the
+    export and the results schema carry `fiber_fracture_energy`.
+  - **Not changed:** every result without the option, bit for bit.
 - **Crack density in progressive failure (FE, opt-in).**
   `progressive_failure(matrix_cracking='density')`, also on
   `ultimate_envelope`, works out the stiffness a cracked ply keeps instead of

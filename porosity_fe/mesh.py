@@ -796,7 +796,8 @@ class CompositeMesh:
                       length: float | None = None, n_circumferential: int = 12,
                       n_radial: int = 16, radial_growth: float | None = None,
                       nz: int | None = None,
-                      ply_angles: list[float] | str | None = 'QI') -> CompositeMesh:
+                      ply_angles: list[float] | str | None = 'QI',
+                      band_width: float | None = None) -> CompositeMesh:
         """Mesh of an open-hole coupon (ASTM D5766 tension, D6484 compression).
 
         A ring of elements around the central hole, mapped from the circle to
@@ -841,6 +842,12 @@ class CompositeMesh:
             Element layers, default the production mesh's (one per ply).
         ply_angles : list of float or str
             Layup, default ``'QI'``.
+        band_width : float, optional
+            Width in mm of a band of two element columns straight across the
+            net section, in place of columns that fan out from the hole
+            (default). The crack of
+            :func:`~porosity_fe.progressive_failure` with a
+            ``fiber_fracture_energy`` runs in it: about 1 mm.
 
         Returns
         -------
@@ -857,7 +864,8 @@ class CompositeMesh:
         return build_open_hole_mesh(
             porosity_field, material, hole_diameter=hole_diameter, width=width,
             length=length, n_circumferential=n_circumferential, n_radial=n_radial,
-            radial_growth=radial_growth, nz=nz, ply_angles=ply_angles)
+            radial_growth=radial_growth, nz=nz, ply_angles=ply_angles,
+            band_width=band_width)
 
     @classmethod
     def for_ilss(cls, porosity_field: PorosityField,

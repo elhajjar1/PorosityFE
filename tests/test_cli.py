@@ -2207,6 +2207,23 @@ class TestOpenHoleOption:
         assert block['notch_criteria']['point_stress_distance_mm'] == 1.0
         assert 0.0 < block['notch_criteria']['point_stress_factor'] < 1.0
 
+    def test_open_hole_strength(self, small_material, tmp_path, capsys, monkeypatch):
+        # A coarser mesh than the option's own, for the time of the test.
+        from porosity_fe import open_hole
+        monkeypatch.setattr(open_hole, 'notched_strength_mesh', lambda *args, **kw:
+                            open_hole.build_open_hole_mesh(
+                                *args, n_circumferential=4, n_radial=3, band_width=1.0, **kw))
+        rc = porosity_fe_analysis.main([
+            '--material', small_material, '--vp', '0.03', '--output-dir', str(tmp_path),
+            '--layup', '[0/90]_s', '--fe', 'tension', '--open-hole', '6',
+            '--fiber-fracture-energy', '80'])
+        assert rc == 0
+        assert 'uniform_spherical: open-hole strength' in capsys.readouterr().out
+        doc = _strict_json(
+            tmp_path / 'porosity_open_hole_strength_tension_uniform_spherical_3pct.json')
+        path = doc['progressive_failure']
+        assert path['fiber_fracture_energy'] == 80.0 and 0.5 < path['retention'] < 1.0
+
     def test_fe_uq_on_the_open_hole(self, small_material, tmp_path, capsys):
         rc = porosity_fe_analysis.main([
             '--material', small_material, '--vp', '0.03', '--output-dir', str(tmp_path),
@@ -2227,6 +2244,13 @@ class TestOpenHoleOption:
           '--correlation-length', '5', '--open-hole', '6'],
          '--open-hole takes --fe-uq compression'),
         (['--open-hole-width', '30'], '--open-hole-width need --open-hole'),
+        (['--fe', 'tension', '--fiber-fracture-energy', '80'],
+         '--fiber-fracture-energy need --open-hole'),
+        (['--fe', 'tension', '--open-hole', '6', '--fiber-fracture-energy', '-1'],
+         '--fiber-fracture-energy must be a positive energy'),
+        (['--fe-uq', 'tension', '--porosity-cov', '0.5', '--correlation-length', '5',
+          '--open-hole', '6', '--fiber-fracture-energy', '80'],
+         'give --fe compression or tension'),
         (['--fe', 'tension', '--open-hole', '-6'], '--open-hole must be a positive'),
         (['--fe', 'tension', '--open-hole', '6', '--point-stress-distance', '0'],
          '--point-stress-distance must be a positive'),

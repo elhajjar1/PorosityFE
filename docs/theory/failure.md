@@ -616,9 +616,116 @@ datasets do not tell the two models apart (2.3 % with either). It takes
 several times the solves of ply discount on a coupon.
 
 **It does not remove the dependence on the element size**, below, and with a
-hole that is worse than with ply discount. Do not read an open-hole strength
-off either: use the notched-strength criteria of {doc}`fe`, "Open-hole
-coupons".
+hole that is worse than with ply discount. For the strength of a coupon with
+a hole give the fibres a fracture energy as well, next, or use the
+notched-strength criteria of {doc}`fe`, "Open-hole coupons".
+
+### Strength of a coupon with a hole
+
+At the edge of a hole the fibres pass their strength long before the coupon
+fails. An element whose fibres let go at once therefore breaks too early, at a
+load that falls with the element size and is the same for a small hole and a
+large one. `fiber_fracture_energy=` makes the fibres take that energy, in N/mm,
+for every mm² of them that breaks ({mod}`porosity_fe.fe.fiber_fracture`):
+
+```python
+mesh = CompositeMesh.for_open_hole(field, material, hole_diameter=6.0, width=36.0,
+                                   length=72.0, n_circumferential=8, n_radial=8,
+                                   ply_angles=[90, 0, 45, -45, -45, 45, 0, 90],
+                                   band_width=1.0)
+path = FESolver(mesh, material, field, ply_angles=...).progressive_failure(
+    'tension', matrix_cracking='density', fiber_fracture_energy=81.5)
+path.ultimate_stress        # over the gross section
+```
+
+or `porosity-analyze --fe tension --open-hole 6 --fiber-fracture-energy 81.5`.
+
+**The law** is the exponential softening of Maimí, Camanho, Mayugo and Dávila
+(NASA/TM-2006-214282, 2006). Beyond the strain $\varepsilon_0$ at which it
+reaches its strength $X$ a ply carries
+$X \exp[-A(\varepsilon/\varepsilon_0 - 1)]$ along its fibres, with
+$A = 2 l X^2 / (2 E_1 G_f - l X^2)$ so that an element $l$ long along the
+fibres takes $G_f / l$ per volume, whatever $l$ is (Bažant's crack band). It is
+followed in steps of 10 % in strain whose peaks lie on the law, and $A$ is
+adjusted so that the steps take the energy exactly. The law reads the
+element's mean fibre stress. Elements near the hole longer than
+$2 E_1 G_f / X^2$ (5.2 mm for IM7/8552) are refused.
+
+**The fibres may break only across the net section**, in one band of elements
+through the centre of the hole; matrix failure is free everywhere. That is an
+assumption, and the result does not converge without it. A 0° ply that
+softens is still held by the plies that do not. On fine elements its softening
+is too gentle to overcome them, so it spreads instead of gathering in one
+crack, every element it reaches takes the energy of a crack, and the strength
+rises with every refinement (374 to 489 MPa over four meshes in a
+two-dimensional trial). The tests
+below all broke across the net section. `band_width=` gives the mesh a band of
+constant width there, about 1 mm.
+
+**The energy is a measured property and has no default.** Published values,
+N/mm:
+
+| Material | Tension | Compression | Source |
+|---|---|---|---|
+| IM7/8552 | 81.5 | 106.3 | Camanho, Maimí and Dávila (2007), compact tension and compression |
+| T300/913 | 89.8 | 78.3 | Pinho, quoted in NASA/TM-2006-214282 |
+
+**Against tests, with nothing fitted.** Open-hole tension of IM7/8552
+$[90/0/\pm45]_{3s}$ laminates, width six times the hole (Camanho, Maimí and
+Dávila, 2007, NTRS 20070035071, Tables 1, 2, 5 and 7). Gross-section strength,
+MPa, from half of $[90/0/45/-45]_s$ held flat at its mid-plane,
+`matrix_cracking='density'`, with 12 x 12 and 8 x 8 elements per quarter of the
+ring:
+
+| Hole, mm | Measured | 12 x 12 | Difference | 8 x 8 | Difference |
+|---|---|---|---|---|---|
+| 2 | 555.7 | 504 | -9 % | 528 | -5 % |
+| 4 | 480.6 | 446 | -7 % | 477 | -1 % |
+| 6 | 438.7 | 411 | -6 % | 436 | -1 % |
+| 8 | 375.7 | 381 | +1 % | 406 | +8 % |
+| 10 | 373.7 | 367 | -2 % | 385 | +3 % |
+
+The mean error is 5.2 % on the finer mesh; the model of that paper has 5.0 % on
+the same tests. The 8 x 8 mesh is 5 to 7 % higher and closer to these tests
+(3.5 %) by that much luck. It is the one `--fiber-fracture-energy` uses, for a
+quarter of the time. At the 6 mm hole the finer mesh has converged, where
+fibres that let go at once give a strength that keeps falling:
+
+| Elements per quarter of the ring | Fracture energy, MPa | Fibres let go at once, MPa |
+|---|---|---|
+| 8 x 8 | 436 | 390 |
+| 12 x 12 | 411 | 300 |
+| 16 x 16 | 409 | 263 |
+
+The width of the band matters less: 426, 436 and 449 MPa for 0.5, 1 and 2 mm
+on the 8 x 8 mesh.
+
+A second material, T300/1034-C with a 6.35 mm hole in a 25.4 mm wide coupon and
+the energy of T300/913 (Tables 1 to 3 and 5 of the report), on the 8 x 8 mesh:
+
+| Laminate | Measured | Predicted | Difference |
+|---|---|---|---|
+| $[0/(\pm45)_3/90_3]_s$ | 235.8 | 230 | -2 % |
+| $[0/(\pm45)_2/90_5]_s$ | 185.8 | 205 | +10 % |
+| $[0/\pm45/90_7]_s$ | 160.0 | 158 | -1 % |
+
+With ply discount in place of the crack density the 2, 6 and 10 mm holes give
+458, 389 and 388 MPa: cracked plies then slide free of their neighbours at the
+edges.
+
+In a separate two-dimensional laminate model (with ply discount) the strength
+at the 6 mm hole stays between 437 and 455 MPa for bands 0.25 to 1 mm wide on
+meshes of 8 x 8 to 24 x 24 elements per quarter; there, fibres that let go at
+once give 308 to 284 MPa, falling with refinement, and the same strength for
+every hole size.
+
+**What it leaves out.** Porosity's effect on the energy: it is taken as given
+at every void content, so porosity acts through the ply strengths and
+stiffness alone, and nothing here is tested on porous notched laminates.
+Splitting and delamination at the hole, which govern laminates with blocks of
+equal plies. Thermal residual stress. Compression runs, but has not been
+compared with tests. A run takes minutes for a few plies: model one repeat of
+a repeated layup.
 
 **The criterion** has to say which mode fails, so Tsai-Wu is refused.
 Maximum stress is the default. Hashin's fibre-tension mode contains the
@@ -639,10 +746,10 @@ independent lamination-theory ply-discount calculation to $10^{-9}$.
 **Limits.**
 
 - By default a failed ply loses its stiffness at once and through the whole
-  element. With either model there is no in-situ strength, no delamination
-  growing from the cracks and no fracture energy, so failure that starts at a
-  stress concentration (a hole, a free edge) depends on the element size.
-  Ultimate tension, MPa:
+  element. With either model of the matrix there is no in-situ strength and no
+  delamination growing from the cracks, and without `fiber_fracture_energy`
+  failure that starts at a stress concentration (a hole, a free edge) depends
+  on the element size. Ultimate tension, MPa:
 
   | Model | Elements | Ply discount, 0.001 | Ply discount, 0.2 | Crack density |
   |---|---|---|---|---|
