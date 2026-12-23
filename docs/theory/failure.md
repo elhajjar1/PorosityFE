@@ -723,9 +723,34 @@ every hole size.
 at every void content, so porosity acts through the ply strengths and
 stiffness alone, and nothing here is tested on porous notched laminates.
 Splitting and delamination at the hole, which govern laminates with blocks of
-equal plies. Thermal residual stress. Compression runs, but has not been
-compared with tests. A run takes minutes for a few plies: model one repeat of
+equal plies. The predictions above have no residual stress: with `delta_T=-155` the
+6 mm hole goes from 436 to 446 MPa (8 x 8 mesh). Compression runs, but has not been compared with tests. A run takes minutes for a few plies: model one repeat of
 a repeated layup.
+
+**With a residual stress.** `progressive_failure(..., delta_T=-125.0)`, also on
+`ultimate_envelope`, starts from the cooled laminate. The residual stress is
+solved again after every failure, because a cracked ply lets go of its share of
+it. That also moves the unloaded laminate, which grows a little longer along
+the 0° plies it had held in compression: `released_strain`, with
+`stress = modulus * (strain - released_strain)`. With `resultants` it is the
+residual stress of the laminate held flat, with `loading` that of the coupon
+standing free ({doc}`thermal`). A first failure at zero load is one the residual
+stress causes by itself.
+
+It moves the first crack a lot and the ultimate load hardly at all.
+AS4/3501-6 $[0/45/-45/90]_s$ at 3 % uniform voids, $\Delta T = -125$ K, MPa
+(fraction of the pristine laminate's in brackets):
+
+| Load | First ply | with $\Delta T$ | Ultimate | with $\Delta T$ |
+|---|---|---|---|---|
+| Tension | 262 (0.775) | 77 (0.506) | 677 (0.890) | 674 (0.889) |
+| Compression | 357 (0.821) | 357 (0.821) | 408 (0.811) | 404 (0.810) |
+| Shear | 178 (0.821) | 76 (0.504) | 303 (0.812) | 297 (0.809) |
+
+The strength of the fibres decides the ultimate load, and the residual stress
+along them is small. Every step of the load path of four laminates under four
+loads, from a 300 K cool-down to a 60 K warming, matches an independent
+lamination-theory calculation to $10^{-8}$.
 
 **The criterion** has to say which mode fails, so Tsai-Wu is refused.
 Maximum stress is the default. Hashin's fibre-tension mode contains the
@@ -761,8 +786,9 @@ independent lamination-theory ply-discount calculation to $10^{-9}$.
 
 - With `strength_degradation='stiffness'` porosity hardly lowers the ply
   strengths, so the ultimate load hardly falls either.
-- No delamination (a mesh with one is refused), no thermal residual stress
-  and no buckling. In compression the ultimate load is a material one.
+- No delamination (a mesh with one is refused) and no buckling. In
+  compression the ultimate load is a material one. No residual stress unless
+  you give a `delta_T`.
 
 ## Interlaminar stresses and delamination onset
 

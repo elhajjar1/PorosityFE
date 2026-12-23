@@ -937,6 +937,38 @@ default, calibrated rule. The last row is the distribution at work: the
 clustered voids sit in the 90° plies at the midplane, whose transverse
 cracking is the first failure in tension along $x$.
 
+**With a residual stress.** `solver.in_plane(delta_T=-125.0)`, or
+`failure_envelope(..., delta_T=...)`, puts the residual stress of that
+temperature change ({doc}`thermal`) under every state. It is the residual
+stress of the same piece of laminate, held flat and free of resultants. One more
+solve on the same factorization, with the lateral faces held, gives the thermal
+load $\mathbf F$ of a unit change; the laminate strain that takes the
+resultants away is its thermal expansion,
+
+$$
+\bar{\boldsymbol\alpha} = \mathbf A^{-1}\,
+\mathbf u_i^\mathsf{T} \mathbf F / (L_x L_y)
+$$
+
+(`response.thermal_expansion()`). Where porosity does not vary in the plane
+both are lamination theory's, to $10^{-9}$. The load acts on top of the
+residual stress, which stays; strains are measured from the cooled laminate.
+`residual_failure_index` is the failure index of the residual stress alone: at
+1 the laminate cracks unloaded and the envelope is a point, with a warning.
+
+**Voids cost more under a residual stress.** They lower the strength across the
+fibres but hardly the residual stress, so they take the same amount from a
+smaller margin. AS4/3501-6 $[0/45/-45/90]_s$ in tension at 3 % uniform voids,
+maximum stress, $\Delta T = -125$ K:
+
+| | No voids, N/mm | 3 % voids, N/mm | Retention |
+|---|---|---|---|
+| Load alone | 338 | 262 | 0.775 |
+| With the residual stress | 153 | 77 | 0.506 |
+
+The residual stress across the fibres is 31 MPa without voids and 30 MPa with
+them, against strengths of 57 and 42 MPa.
+
 **Limits.**
 
 - The envelope is of first-ply failure, the load at which the criterion
@@ -946,8 +978,8 @@ cracking is the first failure in tension along $x$.
   ({doc}`failure`, "Progressive failure").
 - The edges are gripped, so there is no free edge, no free-edge
   interlaminar stress and no curvature of a laminate that is not symmetric.
-- No delamination (a mesh with one is refused) and no thermal residual
-  stress: the envelope is of the mechanical load alone.
+- No delamination (a mesh with one is refused), and no residual stress unless
+  you give a `delta_T`.
 - The limits of the calibrated strength rule apply
   ({doc}`failure`, "Calibrated strengths"), the dependence on where the
   voids are above all.

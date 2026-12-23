@@ -45,7 +45,8 @@ class _ThermalUnitSolution:
 
 def check_layup_for_thermal(mesh: CompositeMesh, material: MaterialProperties,
                             formulation: str,
-                            allow_unresolved_layup: bool) -> None:
+                            allow_unresolved_layup: bool, *,
+                            held_flat: bool = False) -> None:
     """Refuse (or warn about) a thermal solve on an unresolved layup.
 
     Residual stresses come from the ply-to-ply mismatch, so an element
@@ -53,7 +54,8 @@ def check_layup_for_thermal(mesh: CompositeMesh, material: MaterialProperties,
     gives wrong stresses and spurious warping, not just a less
     accurate answer. Also warns when the resolved element layup is
     unsymmetric: the free laminate then warps, which linear theory
-    captures only while the deflection is small next to the thickness.
+    captures only while the deflection is small next to the thickness
+    (not with ``held_flat``, where the edges keep it from warping).
     """
     geometry = getattr(mesh, 'fracture_geometry', None)
     if geometry is not None and geometry.plane_strain:
@@ -83,7 +85,7 @@ def check_layup_for_thermal(mesh: CompositeMesh, material: MaterialProperties,
                        "(allow_unresolved_layup=True).", msg)
     angles = np.asarray(mesh.element_layup, dtype=float)
     angles = (angles + 90.0) % 180.0 - 90.0   # fold to [-90, 90)
-    if not np.allclose(angles, angles[::-1], atol=1e-6):
+    if not held_flat and not np.allclose(angles, angles[::-1], atol=1e-6):
         logger.warning(
             "The element layup [%s] is unsymmetric, so the free laminate "
             "warps under delta_T. The solve is linear: it is valid only "

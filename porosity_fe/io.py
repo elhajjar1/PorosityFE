@@ -305,6 +305,8 @@ _UNITS_PROGRESSIVE_FAILURE = {
         "N/mm (length of the resultant vector)"),
     "retention, reserve": "dimensionless ratio",
     "discount": "fraction of its stiffness a failed ply keeps",
+    "delta_T_K": "K (from the stress-free state, negative for a cool-down)",
+    "released_strain": "dimensionless (strain = stress / modulus + released_strain)",
     "max_crack_density": "matrix cracks per mm across the fibres",
     "fiber_fracture_energy": "N/mm",
     "ply_angle, angles_deg, angle_deg": "degrees",

@@ -264,6 +264,16 @@ residual stress uses about 55 % of the Tsai-Wu capacity of the 90° plies
 ($FI_\text{th} = 0.55$), and the first-ply-failure factor drops from 7.0
 without it to 2.7 with it.
 
+## Envelopes and progressive failure
+
+`FESolver.in_plane`, `failure_envelope`, `progressive_failure` and
+`ultimate_envelope` take the same `delta_T`. Those that load the laminate by
+its resultants hold it flat at its edges, so their residual stress is lamination
+theory's, without the free-edge zone of the free-standing solve above and
+without warping: an unsymmetric laminate is not refused or warned about. See
+{doc}`fe` ("Combined in-plane loading and failure envelopes") and {doc}`failure`
+("Progressive failure") for what the residual stress changes.
+
 ## Caveats
 
 - **Element formulation and bending.** An unsymmetric laminate warps. The

@@ -99,6 +99,10 @@ The laminate and the scope of a run are options:
   a cracked ply keeps (default 0.001, an assumption: try 0.2 as well), and
   ``--progressive-cracking density`` works it out from the crack density
   instead. See :doc:`theory/failure`, "Progressive failure".
+- ``--delta-t K`` puts the residual stress of a temperature change from the
+  stress-free state (negative for a cool-down) under every load of
+  ``--envelope`` and ``--progressive``. It needs a material with thermal
+  expansion coefficients and is never inferred.
 - ``--cycles N`` adds the S-N fatigue factor and ``--service-temperature
   T`` / ``--moisture M`` the hygrothermal one (they need a dry
   glass-transition temperature: ``--tg-dry``, or a ``--material-file``

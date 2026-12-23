@@ -1600,6 +1600,41 @@ class TestFECriterionOption:
             assert message in capsys.readouterr().err
 
 
+class TestDeltaTOption:
+    """``--delta-t``: the residual stress under an envelope or a load path."""
+
+    def _run(self, tmp_path, *argv, material='AS4_3501_6_epoxy'):
+        return porosity_fe_analysis.main([
+            '--material', material, '--vp', '0.02', '--configs', 'uniform_spherical',
+            '--layup', '[0/90]_s', '--output-dir', str(tmp_path), *argv])
+
+    def test_envelope_and_load_path(self, tmp_path, capsys):
+        import jsonschema
+        assert self._run(tmp_path, '--envelope', 'Nx-Ny', '--envelope-directions', '8',
+                         '--progressive', 'tension', '--delta-t', '-100', '--plots') == 0
+        out = capsys.readouterr().out
+        assert 'residual stress of -100 K, itself at a failure index of' in out
+        assert '(max_stress, residual stress of -100 K)' in out
+        for name, key in (('porosity_envelope_Nx_Ny', 'failure_envelope'),
+                          ('porosity_progressive_tension', 'progressive_failure')):
+            doc = _strict_json(tmp_path / f'{name}_uniform_spherical_2pct.json')
+            jsonschema.validate(instance=doc, schema=_results_schema())
+            assert doc[key]['delta_T_K'] == -100.0
+
+    def test_needs_expansion_coefficients(self, tmp_path, capsys):
+        assert self._run(tmp_path, '--progressive', 'tension', '--delta-t', '-100',
+                         material='T800_epoxy') == 2
+        assert 'thermal expansion coefficients' in capsys.readouterr().err
+
+    @pytest.mark.parametrize('argv, message', [
+        (['--delta-t', '-100'], '--delta-t needs --envelope or --progressive'),
+        (['--progressive', 'tension', '--delta-t', 'nan'], 'must be a finite number')])
+    def test_usage_errors(self, tmp_path, capsys, argv, message):
+        with pytest.raises(SystemExit) as exc:
+            self._run(tmp_path, *argv)
+        assert exc.value.code == 2 and message in capsys.readouterr().err
+
+
 class TestProgressiveOption:
     """``--progressive``: the ultimate load of a laminate, or its envelope."""
 
