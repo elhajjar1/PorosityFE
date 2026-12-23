@@ -598,7 +598,7 @@ def notched_strength_mesh(porosity_field: PorosityField,
     """The open-hole coupon as :func:`~porosity_fe.progressive_failure` with a
     ``fiber_fracture_energy`` is best run: a narrow band across the net
     section, coarse elsewhere, two widths long, at a fraction of the default
-    mesh's work."""
+    mesh's work. The strength reads 5 to 7 % above the converged one."""
     return build_open_hole_mesh(
         porosity_field, material, hole_diameter=hole_diameter, width=width, length=2.0 * width,
         n_circumferential=8, n_radial=8, ply_angles=ply_angles,

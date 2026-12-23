@@ -77,7 +77,7 @@ point at that tree). What has landed since, by pull request:
 | #254 | Progressive failure (`FESolver.progressive_failure`, `ultimate_envelope`): ply discount after NASA/TP-1999-209107, checked step for step against lamination theory; the FE tension error falls from 4.3 % to 2.3 % at the ultimate load |
 | #255 | The calibrated strength rule is the FE default (owner's decision, 2026-12-22): FE strengths 6.7 % off over the validation database instead of 21.7 %; `strength_degradation='stiffness'` gives the old results exactly |
 | #256 | Crack density in progressive failure (`matrix_cracking='density'`, opt-in): the stiffness a cracked ply keeps from the stress transfer between its cracks (NASA CR-4472) instead of an assumed fraction, checked against explicit-crack cells and measured densities |
-| #257 | Strength of a coupon with a hole (`progressive_failure(fiber_fracture_energy=)`, opt-in): fibres that take a measured energy to break across the net section (NASA/TM-2006-214282), 3.5 % off five published hole sizes in open-hole tension with nothing fitted |
+| #257 | Strength of a coupon with a hole (`progressive_failure(fiber_fracture_energy=)`, opt-in): fibres that take a measured energy to break across the net section (NASA/TM-2006-214282), 5.2 % off five published hole sizes in open-hole tension with nothing fitted, and converged with the mesh |
 
 Still open:
 

@@ -656,8 +656,9 @@ path = fe.progressive_failure('tension', matrix_cracking='density',
 path.ultimate_stress                                           # over the gross section
 ```
 
-Over five published hole sizes in IM7/8552 (2 to 10 mm) the error is 3.5 % on
-average with nothing fitted. The fibres may break across the net section only,
+Over five published hole sizes in IM7/8552 (2 to 10 mm) the error is 5.2 % on
+average with nothing fitted (12 x 12 elements per quarter; the 8 x 8 mesh above
+reads 5 to 7 % higher in a quarter of the time). The fibres may break across the net section only,
 and the energy has no default. See the [failure theory page](docs/theory/failure.md).
 
 **FE ply strengths.** By default each ply strength follows the calibrated

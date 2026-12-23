@@ -673,21 +673,23 @@ N/mm:
 **Against tests, with nothing fitted.** Open-hole tension of IM7/8552
 $[90/0/\pm45]_{3s}$ laminates, width six times the hole (Camanho, Maimí and
 Dávila, 2007, NTRS 20070035071, Tables 1, 2, 5 and 7). Gross-section strength,
-MPa, from half of $[90/0/45/-45]_s$ held flat at its mid-plane, 8 x 8 elements
-per quarter of the ring, `matrix_cracking='density'`:
+MPa, from half of $[90/0/45/-45]_s$ held flat at its mid-plane,
+`matrix_cracking='density'`, with 12 x 12 and 8 x 8 elements per quarter of the
+ring:
 
-| Hole, mm | Measured | Predicted | Difference |
-|---|---|---|---|
-| 2 | 555.7 | 528 | -5 % |
-| 4 | 480.6 | 477 | -1 % |
-| 6 | 438.7 | 436 | -1 % |
-| 8 | 375.7 | 406 | +8 % |
-| 10 | 373.7 | 385 | +3 % |
+| Hole, mm | Measured | 12 x 12 | Difference | 8 x 8 | Difference |
+|---|---|---|---|---|---|
+| 2 | 555.7 | 504 | -9 % | 528 | -5 % |
+| 4 | 480.6 | 446 | -7 % | 477 | -1 % |
+| 6 | 438.7 | 411 | -6 % | 436 | -1 % |
+| 8 | 375.7 | 381 | +1 % | 406 | +8 % |
+| 10 | 373.7 | 367 | -2 % | 385 | +3 % |
 
-The mean error is 3.5 %; the model of that paper has 5.0 % on the same tests.
-This mesh reads a little high, though. At the 6 mm hole the strength settles
-7 % below the measured one as the mesh is refined, where fibres that let go at
-once give a strength that keeps falling:
+The mean error is 5.2 % on the finer mesh; the model of that paper has 5.0 % on
+the same tests. The 8 x 8 mesh is 5 to 7 % higher and closer to these tests
+(3.5 %) by that much luck. It is the one `--fiber-fracture-energy` uses, for a
+quarter of the time. At the 6 mm hole the finer mesh has converged, where
+fibres that let go at once give a strength that keeps falling:
 
 | Elements per quarter of the ring | Fracture energy, MPa | Fibres let go at once, MPa |
 |---|---|---|

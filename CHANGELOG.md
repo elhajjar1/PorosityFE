@@ -22,8 +22,10 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     spreads over the 0 degree plies and the strength rises with every
     refinement.
   - **What it shows.** Open-hole tension of IM7/8552 laminates with holes of 2
-    to 10 mm (NTRS 20070035071): 3.5 % off on average with nothing fitted, the
-    fall in strength with hole size included.
+    to 10 mm (NTRS 20070035071): 5.2 % off on average with nothing fitted, the
+    fall in strength with hole size included; three T300/1034-C laminates 4.6 %
+    (on a coarser mesh). At the 6 mm hole refining the mesh gives 436, 411 and
+    409 MPa, against 390, 300 and 263 for fibres that let go at once.
   - **`CompositeMesh.for_open_hole(band_width=)`** gives the mesh a band of
     constant width across the net section; the default mesh is unchanged.
   - **Limits.** The energy is a measured input with no default and is not

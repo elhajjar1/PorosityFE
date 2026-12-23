@@ -33,7 +33,7 @@ net section. Matrix failure is free everywhere, as without the energy.
 **Against tests** with nothing fitted: IM7/8552 quasi-isotropic laminates in
 tension with holes of 2 to 10 mm (Camanho, Maimi and Davila, *Prediction of
 size effects in notched laminates using continuum damage mechanics*, 2007,
-NTRS 20070035071), 3.5 % off on average with ``matrix_cracking='density'``.
+NTRS 20070035071), 5.2 % off on average with ``matrix_cracking='density'``.
 See the failure theory page.
 
 **What is left out**: porosity's effect on ``G_f`` (it is the energy as

@@ -379,7 +379,8 @@ class TestOpenHole:
                     reason="several minutes a hole; set POROSITY_FE_NOTCH_BENCH=1")
 class TestPublishedStrengths:
     """Open-hole tension of IM7/8552 [90/0/45/-45]3s, w/d = 6 (Camanho, Maimi
-    and Davila 2007, Table 7), from the ply data alone."""
+    and Davila 2007, Table 7), from the ply data alone. On this mesh; 12 x 12
+    elements give 5 to 7 % less (the failure theory page has both)."""
 
     @pytest.fixture(autouse=True)
     def half_a_laminate(self, monkeypatch):
