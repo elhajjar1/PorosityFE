@@ -24,6 +24,7 @@ from .pipeline import (
     compare_configurations,
     sweep_configurations,
 )
+from .ply_stack import PlyStack
 from .porosity_field import POROSITY_CONFIGS
 from .viz import FEVisualizer
 
@@ -361,6 +362,17 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             "gives the angles, tiled to the plies. The run is then FE only "
             "(--fe and/or --fe-uq, no empirical sweep: its laws take one "
             "material), and the FE JSON gains a ply_stack block."
+        ),
+    )
+    fe.add_argument(
+        "--in-situ", nargs='?', type=float, const=True, default=None, metavar="BETA",
+        help=(
+            "Use in-situ strengths in the FE path: a ply held between others "
+            "cracks later than on its own, the thinner its block the later. "
+            "Needs a measured G_Ic in the material (IM7_8552_epoxy, or "
+            "--material-file). The in-plane shear strength is raised too only "
+            "with BETA, the shear non-linearity in gamma = tau/G12 + "
+            "BETA tau^3 (1/MPa^3, 2.98e-8 for IM7/8552), and a G_IIc."
         ),
     )
     fe.add_argument(
@@ -1792,6 +1804,21 @@ def main(argv: list[str] | None = None) -> int:
                                   explicit_material=explicit_material,
                                   delamination=bool(delamination),
                                   durability=bool(durability), fe_uq=bool(fe_uq))
+        if args.in_situ is not None:
+            if args.fe is None and not (fe_uq or envelope or progressive):
+                raise ValueError("--in-situ acts on the FE path: give --fe, --fe-uq, "
+                                 "--envelope and/or --progressive.")
+            if delamination:
+                raise ValueError("--in-situ does not combine with --delamination.")
+        fe_material = material if stack is None else stack
+        if args.in_situ is not None:
+            from .in_situ import in_situ_stack
+            try:
+                fe_material = in_situ_stack(
+                    fe_material, ply_angles,
+                    shear_nonlinearity=None if args.in_situ is True else args.in_situ)
+            except ValueError as exc:
+                raise ValueError(f"--in-situ: {exc}") from None
     except ValueError as exc:
         parser.error(str(exc))
     # Only what was asked for is passed on, so a default run calls the sweep
@@ -1981,7 +2008,7 @@ def main(argv: list[str] | None = None) -> int:
                 out_path = output_dir / f"porosity_fe_{args.fe}_{name}_{Vp_label}.json"
                 try:
                     logger.info("%s", _run_fe(
-                        args.fe, material if stack is None else stack, ply_angles,
+                        args.fe, fe_material, ply_angles,
                         name, config, Vp, out_path,
                         porosity_degradation=degradation,
                         quiet_solver=not args.verbose,
@@ -1990,7 +2017,7 @@ def main(argv: list[str] | None = None) -> int:
                         **({'open_hole': open_hole} if open_hole else {})))
                     if open_hole and open_hole['fiber_fracture_energy'] is not None:
                         logger.info("%s", _run_open_hole_strength(
-                            args.fe, open_hole, material if stack is None else stack,
+                            args.fe, open_hole, fe_material,
                             ply_angles, name, config, Vp,
                             output_dir / f"porosity_open_hole_strength_{args.fe}_{name}_"
                                          f"{Vp_label}.json",
@@ -2018,7 +2045,7 @@ def main(argv: list[str] | None = None) -> int:
                             / f"porosity_fe_uq_{fe_uq['loading']}_{name}_{Vp_label}.json")
                 try:
                     logger.info("%s", _run_fe_uq(
-                        fe_uq, material if stack is None else stack, ply_angles,
+                        fe_uq, fe_material, ply_angles,
                         name, config, Vp, out_path,
                         porosity_degradation=degradation, seed=args.seed,
                         quiet_solver=not args.verbose,
@@ -2067,7 +2094,7 @@ def main(argv: list[str] | None = None) -> int:
                 stem = f"porosity_envelope_{plane_label}_{name}_{Vp_label}"
                 try:
                     logger.info("%s", _run_envelope(
-                        envelope, material if stack is None else stack, ply_angles,
+                        envelope, fe_material, ply_angles,
                         name, config, Vp, output_dir / f"{stem}.json",
                         porosity_degradation=degradation,
                         quiet_solver=not args.verbose,
@@ -2093,7 +2120,7 @@ def main(argv: list[str] | None = None) -> int:
                 stem = f"porosity_progressive_{load_label}_{name}_{Vp_label}"
                 try:
                     logger.info("%s", _run_progressive(
-                        progressive, material if stack is None else stack, ply_angles,
+                        progressive, fe_material, ply_angles,
                         name, config, Vp, output_dir / f"{stem}.json",
                         porosity_degradation=degradation,
                         quiet_solver=not args.verbose,
@@ -2193,6 +2220,12 @@ def main(argv: list[str] | None = None) -> int:
     if stack is None and laminate:
         logger.info("Laminate: %d plies of %g mm, layup %s", material.n_plies,
                     material.t_ply, args.layup or 'QI')
+    if isinstance(fe_material, PlyStack) and args.in_situ is not None:
+        from .fe.failure import _in_plane_matrix_strengths
+        logger.info("In-situ strengths (FE path), MPa, bottom ply first: Y_t %s; S_12 %s",
+                    *(', '.join(f"{value:.0f}" for value in values) for values in
+                      zip(*map(_in_plane_matrix_strengths, fe_material.ply_materials),
+                          strict=True)))
     logger.info("Porosity levels analyzed: %s",
                 [f"{v*100:.2f}%" for v in args.vp])
     logger.info("Configurations: %s", list(porosity_configs.keys()))

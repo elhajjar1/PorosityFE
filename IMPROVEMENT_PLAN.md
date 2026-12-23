@@ -79,13 +79,13 @@ point at that tree). What has landed since, by pull request:
 | #256 | Crack density in progressive failure (`matrix_cracking='density'`, opt-in): the stiffness a cracked ply keeps from the stress transfer between its cracks (NASA CR-4472) instead of an assumed fraction, checked against explicit-crack cells and measured densities |
 | #257 | Strength of a coupon with a hole (`progressive_failure(fiber_fracture_energy=)`, opt-in): fibres that take a measured energy to break across the net section (NASA/TM-2006-214282), 5.2 % off five published hole sizes in open-hole tension with nothing fitted, and converged with the mesh |
 | #258 | Cure residual stress in the failure envelopes and in progressive failure (`delta_T=`, opt-in): re-solved as plies fail, checked step by step against lamination theory; it halves the first-ply load voids leave and hardly moves the ultimate one |
+| #259 | In-situ strengths (`in_situ_stack`, opt-in): the higher cracking strength of thin plies held between others, from the ply's toughness; matches the published table, too high for blocks of four plies or more |
 
 Still open:
 
-- **Smaller FE follow-ups** (work): in-situ strengths (a thin ply between
-  others cracks later than its own strength says, in progressive failure and
-  in LaRC04); non-linear shear in LaRC04; open-hole compression against tests; the
-  free-edge coupon's dependence on the element size.
+- **Smaller FE follow-ups** (work): non-linear shear in LaRC04; open-hole
+  compression against tests; the free-edge coupon's dependence on the element
+  size; in-situ strengths in the app.
 - The toughness law's placeholder coefficients (#222), the power-law
   exponents, the contact reformulation under a thermal prestress, and the
   1.3.0 release (#217).

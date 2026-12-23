@@ -314,6 +314,10 @@ def degraded_interlaminar_strengths(
     under every criterion; ``porosity_degradation`` changes no strength
     then.
 
+    Both slots are set too for a material with in-situ strengths, from its
+    own ``sigma_2t`` and ``tau_12`` or ``tau_ilss``: neighbouring plies do not
+    hold a crack between the plies closed.
+
     Parameters
     ----------
     material : MaterialProperties
@@ -353,13 +357,15 @@ def degraded_interlaminar_strengths(
     floor = Calibration.STRENGTH_FLOOR_MPA
     Zt0 = material.sigma_3t
     S13_0 = material.tau_13
-    if directional or empirical:
+    in_situ = _has_in_situ(material)
+    if directional or empirical or in_situ:
         if Zt0 is None:
             Zt0 = material.sigma_2t
         if S13_0 is None:
             if criterion not in _S13_STAND_IN:
                 option = ("strength_degradation='empirical'" if empirical
-                          else "porosity_degradation='directional'")
+                          else "porosity_degradation='directional'" if directional
+                          else "A material with in-situ strengths")
                 raise ValueError(
                     f"{option} needs the criterion "
                     f"to pick the S_13 stand-in when material.tau_13 is None; "
@@ -379,9 +385,24 @@ def degraded_interlaminar_strengths(
     return Zt, S13
 
 
+def _has_in_situ(material: MaterialProperties) -> bool:
+    """Whether the material sets an in-situ strength."""
+    return material.sigma_2t_in_situ is not None or material.tau_12_in_situ is not None
+
+
 def _has_interlaminar(material: MaterialProperties) -> bool:
-    """Whether the material sets ``sigma_3t`` or ``tau_13``."""
-    return material.sigma_3t is not None or material.tau_13 is not None
+    """Whether the criteria need the interlaminar strengths passed to them: the
+    material sets ``sigma_3t`` or ``tau_13``, or in-situ strengths, which must
+    not stand in for them."""
+    return (material.sigma_3t is not None or material.tau_13 is not None
+            or _has_in_situ(material))
+
+
+def _in_plane_matrix_strengths(material: MaterialProperties) -> tuple[float, float]:
+    """``(Y_t, S_12)`` of the pristine ply where it is: in situ where set."""
+    return (material.sigma_2t if material.sigma_2t_in_situ is None
+            else material.sigma_2t_in_situ,
+            material.tau_12 if material.tau_12_in_situ is None else material.tau_12_in_situ)
 
 
 def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
@@ -450,6 +471,10 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     ply at the local void content, an assumption; and a first-ply failure
     is not a laminate's strength.
 
+    ``Yt`` and ``S12`` start from the material's in-situ strengths
+    (``sigma_2t_in_situ``, ``tau_12_in_situ``) where it sets them, and take the
+    same factor.
+
     FE vs. empirical divergence
     ---------------------------
     The empirical solver uses calibrated knockdown forms (Judd-Wright,
@@ -479,11 +504,13 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     _check_porosity_degradation(porosity_degradation)
     _check_strength_degradation(strength_degradation)
     mat = material
+    Yt0, S12_0 = _in_plane_matrix_strengths(mat)
     if strength_degradation == 'empirical':
         Xt, Xc, Yt, Yc, S12, S23 = (
-            getattr(mat, name) * empirical_strength_factor(name, elem_Vp)
-            for name in ('sigma_1t', 'sigma_1c', 'sigma_2t', 'sigma_2c', 'tau_12',
-                         'tau_ilss'))
+            value * empirical_strength_factor(name, elem_Vp)
+            for name, value in (('sigma_1t', mat.sigma_1t), ('sigma_1c', mat.sigma_1c),
+                                ('sigma_2t', Yt0), ('sigma_2c', mat.sigma_2c),
+                                ('tau_12', S12_0), ('tau_ilss', mat.tau_ilss)))
     else:
         r_matrix, r_fiber = _strength_ratios(material, void_shape_radii, elem_Vp)
         r_S23 = r_matrix if porosity_degradation != 'directional' else \
@@ -493,9 +520,9 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
 
         Xt = mat.sigma_1t * r_fiber
         Xc = mat.sigma_1c * r_fiber
-        Yt = mat.sigma_2t * r_matrix
+        Yt = Yt0 * r_matrix
         Yc = mat.sigma_2c * r_matrix
-        S12 = mat.tau_12 * r_matrix
+        S12 = S12_0 * r_matrix
         S23 = mat.tau_ilss * r_S23
 
     # Strengths approaching zero make the 1/X reciprocals overflow to

@@ -109,6 +109,21 @@ laminates).
    PlyStack
    parse_ply_stack
 
+In-situ strengths
+-----------------
+
+A thin ply held between others cracks later than on its own.
+:func:`in_situ_stack` gives a laminate whose plies have the strengths of the
+block each is in (:func:`in_situ_strengths`), to use in place of the material in
+the FE path. See :doc:`theory/failure` (In-situ strengths).
+
+.. autosummary::
+   :toctree: api
+   :nosignatures:
+
+   in_situ_stack
+   in_situ_strengths
+
 Open-hole coupons
 -----------------
 

@@ -12,6 +12,22 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **In-situ strengths (FE, opt-in).** A ply held between others cracks later than
+  on its own. `in_situ_stack(material, ply_angles)` gives the laminate with the
+  strengths each ply has where it is, to use in place of the material in every FE
+  analysis; `in_situ_strengths` gives those of one block, and
+  `MaterialProperties.sigma_2t_in_situ` / `tau_12_in_situ` take measured ones.
+  - **Method.** The slit-crack analysis of NASA/TM-2005-213530 from the ply's
+    `G_Ic`, and for the shear strength `G_IIc` and `shear_nonlinearity`. The
+    through-thickness strengths and the constants of LaRC04 stay the ply's own.
+  - **How it was checked.** The four published in-situ strengths of IM7/8552 to
+    0.1 MPa. Against measured cracking of AS4/3501-6 90 degree blocks it is 17
+    and 37 % too high for four and eight plies: use it for thin blocks.
+  - **What it shows.** IM7/8552 quasi-isotropic laminate, 0.125 mm plies: the
+    first ply cracks in tension 70 % later, and voids take the same share of it.
+  - **Where.** `porosity-analyze --in-situ [BETA]`. Not in the app.
+  - **Changed files:** a material file now lists the two new fields, `null`
+    unless set. No result changes without them.
 - **Cure residual stress in failure envelopes and progressive failure (FE,
   opt-in).** `delta_T=` on `FESolver.in_plane`, `failure_envelope`,
   `progressive_failure` and `ultimate_envelope`.

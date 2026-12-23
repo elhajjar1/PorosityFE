@@ -442,12 +442,90 @@ figure, to 1.5 %. Every preset fails at its own uniaxial strengths.
   while the load grows. The shear stays in here.
 - Shear is linear. Real plies soften in shear, which the report shows
   matters most under combined compression and shear.
-- The strengths are the ply's as given. The report's in-situ strengths of
-  embedded plies are not computed.
+- The strengths are the ply's as given unless you ask for the report's
+  in-situ strengths (next section).
 - A ply whose $X_c$ is not below its $G_{12}$ (or whose $S_{12}$ is too
   large a part of $X_c$) cannot kink at $X_c$ and is refused.
 - The load factor has no closed form and is searched numerically: a second
   or two per solve on the production mesh.
+
+## In-situ strengths
+
+A ply held between plies of other angles cracks later than on its own, the
+thinner its block of equal plies the later: a crack in it cannot open freely.
+The transverse tensile and in-plane shear strengths of a unidirectional
+laminate, which every criterion above takes, are then too low for it.
+`in_situ_stack` gives the laminate with the strengths each ply has where it is
+(opt-in, FE path only):
+
+```python
+from porosity_fe import MATERIALS, in_situ_stack
+
+angles = [0, 45, -45, 90, 90, -45, 45, 0]
+ply = dataclasses.replace(MATERIALS['IM7_8552_epoxy'], n_plies=8, t_ply=0.125)
+laminate = in_situ_stack(ply, angles, shear_nonlinearity=2.98e-8)
+# `laminate` in place of `ply` in PorosityField, CompositeMesh and FESolver
+```
+
+or `porosity-analyze --in-situ 2.98e-8`.
+
+**Method.** The slit-crack analysis of the LaRC04 report (its section 3.1,
+after Dvorak and Laws), with
+$\Lambda = 2\,(1/E_2 - \nu_{21}^2/E_1)$ and $t$ the thickness of the block:
+
+| Block | $Y_t$ | $S_{12}$ |
+|---|---|---|
+| Between others | the higher of $\sqrt{8 G_{Ic}/(\pi t \Lambda)}$ and $1.12\sqrt2\,Y_t$ | root of eq. 61 or 55, the higher |
+| At a face | the higher of $1.79\sqrt{G_{Ic}/(\pi t \Lambda)}$ and $Y_t$ | half the energy of eq. 61, or $S_{12}$ |
+| The whole laminate | $Y_t$ | $S_{12}$ |
+
+It needs the ply's $G_{Ic}$, and for the shear strength its $G_{IIc}$ and
+the non-linearity $\beta$ of $\gamma = \tau/G_{12} + \beta\tau^3$. Without
+$\beta$ the shear strength stays the ply's: the formula of a linear ply
+gives 291 MPa for IM7/8552 where the measured $\beta$ gives 130.
+
+**What they enter.** $Y_t$ and $S_{12}$ of every criterion, and through them the
+envelopes and progressive failure. The through-thickness strengths stay the
+ply's, because the neighbours do not hold a crack between the plies closed. So do
+the constants of LaRC04 (its eq. 135 and 141), whose criteria take the in-situ
+strengths as in the report's Table 6. If you have measured in-situ strengths, set
+`sigma_2t_in_situ` and `tau_12_in_situ` of the material yourself.
+
+**What they change.** IM7/8552 $[0/45/-45/90]_s$ of 0.125 mm plies at 3 %
+uniform voids, maximum stress, MPa (fraction of the pristine laminate's in
+brackets):
+
+| Load | First ply | with $Y_t$ in situ | with $S_{12}$ too | Ultimate | with $Y_t$ in situ | with $S_{12}$ too |
+|---|---|---|---|---|---|---|
+| Tension | 298 (0.776) | 513 (0.776) | 513 (0.776) | 742 (0.890) | 742 (0.890) | 816 (0.885) |
+| Compression | 531 (0.808) | 531 (0.808) | 531 (0.808) | 531 (0.808) | 531 (0.808) | 531 (0.808) |
+| Shear | 298 (0.774) | 337 (0.823) | 395 (0.823) | 359 (0.812) | 365 (0.811) | 395 (0.823) |
+
+The load at the first crack rises by up to 70 %. The share voids take of it does
+not, unless another mode comes first.
+
+**Checks.** The four in-situ strengths of IM7/8552 in Camanho, Maimí and Dávila
+(2007, Table 4: 160.2, 101.4, 130.2 and 107.0 MPa) come out to 0.1 MPa.
+
+**Limits.**
+
+- **Thick blocks.** The 90° blocks of three AS4/3501-6 $[0/90_n]_s$ laminates (NASA
+  CR-4472, Fig. 2.10) crack at 97, 77 and 66 MPa for 0.25, 0.51 and 1.02 mm. A
+  $G_{Ic}$ of 0.19 N/mm, chosen to give the first, gives 90 for the other two by
+  the rule for thick blocks, 17 and 37 % too high. Do not count on it for blocks
+  of more than two or three plies.
+- **Porosity** multiplies the in-situ strengths by the same factor as the ply's
+  own. No data say whether it should.
+- **LaRC04 in compression.** The higher shear strength holds the fibres better,
+  so with $\beta$ a ply kinks above its $X_c$: 606 MPa instead of 544 for the
+  laminate above. That follows from the report's criteria; it has not been compared
+  with tests here.
+- **Coupons with a hole.** They do not improve the open-hole predictions below.
+  On the 8 x 8 mesh the 2, 6 and 10 mm holes go from 528, 436 and 385 MPa to 557,
+  446 and 426, against 556, 439 and 374 measured: closer for the smallest, 14 %
+  too high for the largest.
+- The empirical solver takes no in-situ strengths: its laws are fitted to
+  laminates.
 
 ## First-ply-failure load factor
 
@@ -597,8 +675,8 @@ How it was checked:
   (the report's Fig. 2.10), the load at each density is about 6 % off on
   average while the density rises 4 to 19 times, given the strength of the 90°
   plies in each laminate. That strength is 97, 77 and 66 MPa for $n$ = 1, 2 and 4:
-  thin plies crack later than their own strength says (the in-situ effect),
-  which no strength rule predicts and this one does not either.
+  thin plies crack later than their own strength says, which this law does not
+  predict. "In-situ strengths" above goes part of the way.
 - **Measured moduli.** For a glass $[0/90_3]_s$ laminate (Highsmith and
   Reifsnider, the report's Fig. 2.9) the predicted laminate modulus is 8 % too
   high on average. The explicit-crack cells are 7 % too high there too, so
@@ -771,7 +849,8 @@ independent lamination-theory ply-discount calculation to $10^{-9}$.
 **Limits.**
 
 - By default a failed ply loses its stiffness at once and through the whole
-  element. With either model of the matrix there is no in-situ strength and no
+  element. With either model of the matrix the strengths are the ply's own
+  unless you give an `in_situ_stack`, there is no
   delamination growing from the cracks, and without `fiber_fracture_energy`
   failure that starts at a stress concentration (a hole, a free edge) depends
   on the element size. Ultimate tension, MPa:

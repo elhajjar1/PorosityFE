@@ -55,8 +55,9 @@ intact neighbours keeps carrying load between its cracks and cracks further
 as the strain grows; ``matrix_cracking='density'`` follows that
 (:mod:`porosity_fe.fe.ply_cracking`), and needs no fraction.
 
-**What it is not.** Neighbours also keep a thin ply from cracking early (the
-in-situ effect), which is in neither. There is no delamination growing from
+**What it is not.** Neighbours also keep a thin ply from cracking early, which
+is in neither unless the laminate comes from
+:func:`~porosity_fe.in_situ_stack`. There is no delamination growing from
 the cracks and no fracture energy, so failure that starts at a stress
 concentration (a free edge, a hole) depends on the element size, and a
 coupon with free edges on the stiffness a cracked ply is assumed to keep,
