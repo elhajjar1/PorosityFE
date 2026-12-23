@@ -220,7 +220,8 @@ the line add the Whitney-Nuismer point-stress factor (see :doc:`theory/fe`,
 load; measured, no default) adds the strength of the coupon with its hole
 beside the void-free one's, by progressive failure with crack densities, in
 ``porosity_open_hole_strength_<load>_<config>_<Vp>.json``. It takes minutes for
-a few plies: give one repeat of a repeated layup. Its mesh reads 5 to 7 % above
+a few plies: give one repeat of a repeated layup. Its mesh reads 5 to 7 % (in
+compression up to 10 %) above
 the converged strength (see :doc:`theory/failure`, "Strength of a coupon with a
 hole").
 

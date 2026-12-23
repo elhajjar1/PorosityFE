@@ -65,10 +65,16 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     409 MPa, against 390, 300 and 263 for fibres that let go at once.
   - **`CompositeMesh.for_open_hole(band_width=)`** gives the mesh a band of
     constant width across the net section; the default mesh is unchanged.
+  - **In compression** six IM7/8552 coupons (Lee and Soutis, 2008;
+    NASA/TM-20205009618), three hole sizes and three laminates, are 8.0 % off on
+    average with NASA's fracture energy of 61 N/mm and 10 % with the published
+    106.3 N/mm, with nothing fitted.
+  - **Voids and a hole** (a prediction, no test): 3 % voids take 6 % of the
+    open-hole strength in tension and 13 to 14 % in compression, against 14 and
+    19 % without a hole.
   - **Limits.** The energy is a measured input with no default and is not
-    lowered by porosity. No splitting or delamination at the hole. Compression
-    runs but is not checked against tests. Minutes for a few plies, so it is
-    not in the app.
+    lowered by porosity. No splitting or delamination at the hole. Minutes for a
+    few plies, so it is not in the app.
   - **Where.** `porosity-analyze --open-hole D --fiber-fracture-energy G`; the
     export and the results schema carry `fiber_fracture_energy`.
   - **Not changed:** every result without the option, bit for bit.

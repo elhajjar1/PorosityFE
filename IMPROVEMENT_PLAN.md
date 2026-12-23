@@ -80,12 +80,15 @@ point at that tree). What has landed since, by pull request:
 | #257 | Strength of a coupon with a hole (`progressive_failure(fiber_fracture_energy=)`, opt-in): fibres that take a measured energy to break across the net section (NASA/TM-2006-214282), 5.2 % off five published hole sizes in open-hole tension with nothing fitted, and converged with the mesh |
 | #258 | Cure residual stress in the failure envelopes and in progressive failure (`delta_T=`, opt-in): re-solved as plies fail, checked step by step against lamination theory; it halves the first-ply load voids leave and hardly moves the ultimate one |
 | #259 | In-situ strengths (`in_situ_stack`, opt-in): the higher cracking strength of thin plies held between others, from the ply's toughness; matches the published table, too high for blocks of four plies or more |
+| #260 | Open-hole compression against six published IM7/8552 tests (three hole sizes, three laminates): 8.0 % off with NASA's fracture energy, nothing fitted; what 3 % voids do to a coupon with a hole |
 
 Still open:
 
-- **Smaller FE follow-ups** (work): non-linear shear in LaRC04; open-hole
-  compression against tests; the free-edge coupon's dependence on the element
-  size; in-situ strengths in the app.
+- **Smaller FE follow-ups** (work): non-linear shear in LaRC04; the free-edge
+  coupon's dependence on the element size; in-situ strengths in the app.
+- **Porous coupons with a hole** (data): no measured strength is in the database.
+  Rubin and Jerina (1993), cited in the review of Mehdikhani et al. (2019), report
+  open-hole compression up to 15 % voids; the paper is not open access.
 - The toughness law's placeholder coefficients (#222), the power-law
   exponents, the contact reformulation under a thermal prestress, and the
   1.3.0 release (#217).
