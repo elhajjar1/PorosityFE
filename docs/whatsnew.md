@@ -156,6 +156,10 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   assumption;
   `matrix_cracking='density'` works it out from the crack density. See
   {doc}`theory/failure`, "Progressive failure".
+- **In-situ strengths (FE, opt-in)**: a thin ply held between others cracks
+  later than on its own. `in_situ_stack(material, ply_angles)` gives the
+  laminate with those strengths, from the ply's measured toughness. See
+  {doc}`theory/failure`, "In-situ strengths".
 - **Fibre kinking (FE, opt-in)**: `failure_criterion='larc04'` runs the
   NASA LaRC04 criteria, in which the compressive strength of a porous ply
   follows from its shear strength and stiffness. From the calibrated shear

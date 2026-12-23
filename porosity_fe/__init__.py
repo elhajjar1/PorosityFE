@@ -147,6 +147,8 @@ from .homogenization import (  # noqa: F401, E402
     compute_degraded_clt_flexural_modulus as compute_degraded_clt_flexural_modulus,
 )
 from .homogenization import compute_degraded_clt_moduli as compute_degraded_clt_moduli  # noqa: F401, E402
+from .in_situ import in_situ_stack as in_situ_stack  # noqa: F401, E402
+from .in_situ import in_situ_strengths as in_situ_strengths  # noqa: F401, E402
 from .io import _KNOWN_FORMATS as _KNOWN_FORMATS  # noqa: F401, E402
 from .io import FORMAT_ALLOWABLE as FORMAT_ALLOWABLE  # noqa: F401, E402
 from .io import FORMAT_DURABILITY as FORMAT_DURABILITY  # noqa: F401, E402
@@ -314,6 +316,8 @@ __all__ = [
     "critical_energy_release_rate",
     # Hybrid laminates (per-ply material and thickness)
     "PlyStack",
+    "in_situ_stack",
+    "in_situ_strengths",
     "parse_ply_stack",
     # Open-hole coupons and the notch analysis
     "OpenHoleMesh",

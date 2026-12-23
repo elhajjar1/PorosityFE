@@ -99,6 +99,11 @@ The laminate and the scope of a run are options:
   a cracked ply keeps (default 0.001, an assumption: try 0.2 as well), and
   ``--progressive-cracking density`` works it out from the crack density
   instead. See :doc:`theory/failure`, "Progressive failure".
+- ``--in-situ [BETA]`` uses in-situ strengths in the FE path: a ply held
+  between others cracks later than on its own. The material needs a ``G_Ic``;
+  the shear strength is raised only with ``BETA``, the ply's shear
+  non-linearity in 1/MPa\ :sup:`3`, and a ``G_IIc``. See
+  :doc:`theory/failure`, "In-situ strengths".
 - ``--delta-t K`` puts the residual stress of a temperature change from the
   stress-free state (negative for a cool-down) under every load of
   ``--envelope`` and ``--progressive``. It needs a material with thermal

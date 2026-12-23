@@ -2372,3 +2372,39 @@ class TestPliesOption:
         rc = self._main(tmp_path, monkeypatch, '--quiet', '--plies', spec, '--fe', 'tension')
         assert rc == 2
         assert 'different materials' in capsys.readouterr().err
+
+
+class TestInSituOption:
+    """--in-situ: the strengths of plies held between others."""
+
+    def _main(self, tmp_path, monkeypatch, *argv):
+        monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', _TINY_CONFIGS)
+        return porosity_fe_analysis.main(
+            ['--vp', '0.02', '--output-dir', str(tmp_path), '--material', 'IM7_8552_epoxy',
+             '--layup', '[0/90]s', *argv])
+
+    def test_strengths_reach_the_load_path(self, tmp_path, monkeypatch, capsys):
+        import jsonschema
+        first = {}
+        for name, option in (('plain', []), ('held', ['--in-situ', '2.98e-8'])):
+            assert self._main(tmp_path / name, monkeypatch, '--progressive', 'tension', *option) == 0
+            doc = _strict_json(tmp_path / name /
+                               'porosity_progressive_tension_uniform_spherical_2pct.json')
+            jsonschema.validate(instance=doc, schema=_results_schema())
+            first[name] = doc
+        out = capsys.readouterr().out
+        assert 'bottom ply first: Y_t 82, 102, 102, 82; S_12 95, 112, 112, 95' in out
+        assert 'IM7_8552_epoxy' in out          # the empirical sweep still runs
+        assert first['held'] != first['plain']
+
+    @pytest.mark.parametrize('argv, message', [
+        (['--in-situ'], '--in-situ acts on the FE path'),
+        (['--in-situ', '--fe', 'tension', '--delamination', 'strip:1:0:5'],
+         'does not combine with'),
+        (['--in-situ', '--fe', 'tension', '--material', 'T800_epoxy'],
+         '--in-situ: In-situ strengths need the toughness G_Ic of the material'),
+        (['--in-situ', '-1', '--fe', 'tension'], 'shear_nonlinearity must be a positive')])
+    def test_refusals(self, tmp_path, monkeypatch, capsys, argv, message):
+        with pytest.raises(SystemExit):
+            self._main(tmp_path, monkeypatch, *argv)
+        assert message in ' '.join(capsys.readouterr().err.split())

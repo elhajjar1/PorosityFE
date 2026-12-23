@@ -248,8 +248,9 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
         S13 = None if material.tau_13 is None else S13
     else:
         Xt, Xc = material.sigma_1t, material.sigma_1c
-        Yt, Yc = material.sigma_2t, material.sigma_2c
-        S12, S23 = material.tau_12, material.tau_ilss
+        from .fe.failure import _in_plane_matrix_strengths
+        (Yt, S12), Yc, S23 = _in_plane_matrix_strengths(material), material.sigma_2c, \
+            material.tau_ilss
         Zt, S13 = material.sigma_3t, material.tau_13
     return DegradedPly(
         Vp=vp, **values,

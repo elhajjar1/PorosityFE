@@ -274,6 +274,15 @@ the prestress of the load factors; the strain reached is compared in total strai
 (`released_strain` is what failed plies let go of), and
 `tests/test_thermal_failure.py` checks every step against lamination theory.
 
+### In-situ strengths
+
+`porosity_fe/in_situ.py` (`in_situ_stack`, `in_situ_strengths`) sets
+`sigma_2t_in_situ` / `tau_12_in_situ` of the plies of a `PlyStack`. Read `Y_t` and
+`S_12` through `fe.failure.degraded_strengths` (or `_in_plane_matrix_strengths`),
+never `material.sigma_2t`; the ply's own `sigma_2t` and `tau_12` stay the
+stand-ins of `Z_t` and `S_13` and the source of the LaRC04 constants. There is no
+default toughness and no default shear non-linearity.
+
 ### Hybrid laminates
 
 `porosity_fe/ply_stack.py`: a `PlyStack` (per-ply material and thickness,

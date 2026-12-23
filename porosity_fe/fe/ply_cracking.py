@@ -39,8 +39,9 @@ show.
 ``n`` = 1, 2 and 4): one strength per laminate gives the load at each crack
 density to about 6 % on average while the density rises 4 to 19 times. That
 strength is not one number for the three, it is higher the thinner the ply
-(the in-situ effect), and no strength rule predicts that. The ply strengths
-used here are the material's own, so thin plies crack too early.
+(the in-situ effect). The ply strengths used here are the material's own, so
+thin plies crack too early unless it carries in-situ ones
+(:func:`~porosity_fe.in_situ_stack`).
 
 **What is left out.** Cracks are taken to run across the whole width, at
 once. Cracks held closed (compression across the fibres) carry compression

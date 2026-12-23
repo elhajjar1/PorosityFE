@@ -155,6 +155,13 @@ class MaterialProperties:
         interface onset criteria against ``tau_ilss``. When set, every
         criterion uses it for ``tau_13``. Degraded by ``r_m``. Positive and
         finite.
+    sigma_2t_in_situ, tau_12_in_situ : float, optional
+        Transverse tensile and in-plane shear strengths (MPa) of the ply held
+        between others, where they are higher than on a unidirectional
+        laminate. The FE criteria use them for ``Y_t`` and ``S_12``; the
+        stand-ins above and the constants of LaRC04 keep the ply's own.
+        ``None`` (default): ``sigma_2t`` and ``tau_12``. Set by
+        :func:`~porosity_fe.in_situ_stack`, or from a measured value.
 
     Attributes
     ----------
@@ -290,6 +297,11 @@ class MaterialProperties:
     # maximum stress, tau_ilss for Hashin and the interface criteria).
     sigma_3t: float | None = None       # Through-thickness tensile Z_t (MPa)
     tau_13: float | None = None         # Interlaminar shear S_13 (MPa)
+
+    # In-situ strengths (MPa) of a ply between others, for the FE criteria
+    # (porosity_fe.in_situ). None: the unidirectional sigma_2t and tau_12.
+    sigma_2t_in_situ: float | None = None
+    tau_12_in_situ: float | None = None
 
     # A CTE magnitude at or above this (1/K) is taken to be ppm/K passed by
     # mistake: polymer-matrix plies sit roughly between -5e-6 and 6e-5 /K.
@@ -542,8 +554,8 @@ class MaterialProperties:
                 )
 
     def _validate_interlaminar_strengths(self) -> None:
-        """Check the optional interlaminar strengths ``sigma_3t`` and ``tau_13`` (MPa)."""
-        for name in ('sigma_3t', 'tau_13'):
+        """Check the optional interlaminar and in-situ strengths (MPa)."""
+        for name in ('sigma_3t', 'tau_13', 'sigma_2t_in_situ', 'tau_12_in_situ'):
             value = getattr(self, name)
             if value is None:
                 continue

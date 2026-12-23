@@ -50,8 +50,11 @@ Choices where the report leaves one or a 3-D solver needs one:
 - **Through-thickness stress.** The report's matrix-tension criterion has
   no ``sigma_33`` or ``tau_13``. The interlaminar stresses are checked by
   the same delamination mode as the Hashin criterion of this package.
-- **In-situ strengths** are not computed: the ply strengths of the material
-  are used as given, so enter in-situ values there if you have them.
+- **In-situ strengths** are the material's ``sigma_2t_in_situ`` and
+  ``tau_12_in_situ`` (:func:`porosity_fe.in_situ_stack`), used in the criteria
+  as in the report's Table 6; without them the ply's own strengths are. The
+  constants below always take the ply's own (the report's eq. 135 and 141),
+  the friction ``eta_L`` too, which its eq. 138 scales with the in-situ one.
 - Eq. 139 of the report's summary misprints the transverse traction; its
   Eq. 65 is used.
 """

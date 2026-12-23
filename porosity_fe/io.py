@@ -324,6 +324,7 @@ _UNITS_MATERIAL = {
     "E11, E22, E33, G12, G13, G23": "MPa",
     "sigma_1c, sigma_1t, sigma_2t, sigma_2c, tau_12, tau_ilss, sigma_3t, tau_13":
         "MPa",
+    "sigma_2t_in_situ, tau_12_in_situ": "MPa",
     "matrix_modulus, fiber_modulus, fiber_shear_modulus": "MPa",
     "nu12, nu13, nu23, matrix_poisson, fiber_poisson": "dimensionless",
     "t_ply": "mm",
