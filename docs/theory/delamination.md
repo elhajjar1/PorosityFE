@@ -185,8 +185,8 @@ takes up to two more solves, so {meth}`FESolver.solve
 itself (no delaminated pair, or no porosity) is not solved again. The two
 defects need not combine multiplicatively, though on the 1 mm thick
 short-beam specimen of the tests (8-ply AS4/3501-6, uniform 3 % porosity, a
-2 mm strip at the mid-plane) they nearly do: $KD_\text{total} = 0.728$
-against $0.966 \times 0.753 = 0.727$. Under in-plane load, in a linear
+2 mm strip at the mid-plane) they nearly do: $KD_\text{total} = 0.697$
+against $0.923 \times 0.753 = 0.695$. Under in-plane load, in a linear
 static analysis (which does not buckle), an embedded delamination costs
 almost no stiffness; its effect is in the fracture load factor and in the
 buckling load of {meth}`FESolver.buckling <porosity_fe.FESolver.buckling>`
@@ -495,9 +495,9 @@ cycles.
 - The ENF grows unstably under displacement control from $a/L = 0.5$ and
   stably from $a/L = 0.8$, either side of beam theory's $a/L =
   3^{-1/3} = 0.69$, with crack-face contact at every step.
-- A band of 4 % voids ahead of a DCB crack lowers the critical load by 12 %
-  once the front enters it (by less with the toughness knockdown switched
-  off: the rest is the stiffness), and shortens the fatigue steps in it.
+- A band of 4 % voids ahead of a DCB crack lowers the critical load by 14 %
+  once the front enters it (by 2 % with the toughness knockdown switched
+  off: that is the stiffness), and shortens the fatigue steps in it.
 - Fatigue on a straight front gives $\Delta N = \Delta a / (C\,(P/P_c)^{2m})$
   with $P_c$ from the quasi-static analysis, to round-off. On a
   three-dimensional front the carried shares grow the same area in about
@@ -967,10 +967,10 @@ mode II at the front):
 
 | Porosity field | $V_p$ at the front | $G_c$ (N/mm) | $\lambda_c$ |
 |---|---|---|---|
-| `'uniform'`, no knockdown (`None`) | 0.020 | 0.774 | 3.160 |
-| `'uniform'` | 0.020 | 0.585 | 2.747 |
-| `'interface'` (Gaussians at every ply interface) | 0.025 | 0.544 | 2.650 |
-| `'clustered'` at the mid-plane | 0.048 | 0.395 | 2.255 |
+| `'uniform'`, no knockdown (`None`) | 0.020 | 0.774 | 3.127 |
+| `'uniform'` | 0.020 | 0.585 | 2.719 |
+| `'interface'` (Gaussians at every ply interface) | 0.025 | 0.544 | 2.624 |
+| `'clustered'` at the mid-plane | 0.048 | 0.395 | 2.219 |
 
 The front reads the porosity field itself on the crack plane
 ({meth}`CompositeMesh.field_porosity <porosity_fe.CompositeMesh.field_porosity>`),

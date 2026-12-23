@@ -24,11 +24,11 @@ coupon at 3 % voids, as a fraction of the pristine one's (Tsai-Wu):
 
 | Load, void distribution | `'stiffness'` | `'empirical'` |
 |---|---|---|
-| Compression, uniform | 0.989 | 0.802 |
-| Tension, uniform | 1.003 | 0.777 |
-| Shear, uniform | 0.997 | 0.787 |
-| Compression, clustered at the midplane | 0.991 | 0.969 |
-| Tension, clustered at the midplane | 1.008 | 0.588 |
+| Compression, uniform | 0.989 | 0.803 |
+| Tension, uniform | 1.022 | 0.793 |
+| Shear, uniform | 1.008 | 0.796 |
+| Compression, clustered at the midplane | 0.969 | 0.947 |
+| Tension, clustered at the midplane | 1.092 | 0.638 |
 
 A results file or a saved scenario that does not record its rule was written
 when `'stiffness'` was the only one, and is read as that.
@@ -94,12 +94,12 @@ averaged by dataset:
 
 | Property | Datasets | Stiffness heuristic | Calibrated rule | Empirical solver |
 |---|---|---|---|---|
-| Compression | 4 | 19.6 % | 9.9 % | 9.0 % |
-| Tension | 7 | 14.1 % | 4.3 % | 2.3 % |
+| Compression | 4 | 19.7 % | 9.8 % | 9.0 % |
+| Tension | 7 | 14.6 % | 4.0 % | 2.3 % |
 | In-plane shear | 4 | 19.0 % | 10.4 % | 10.4 % |
 | Interlaminar shear | 9 | 31.5 % | 4.9 % | 5.0 % |
 | Transverse tension | 3 | 16.6 % | 8.3 % | 8.3 % |
-| All strengths | 27 | 21.7 % | 6.7 % | 6.0 % |
+| All strengths | 27 | 21.9 % | 6.6 % | 6.0 % |
 
 Read these numbers with three limits in mind:
 
@@ -117,10 +117,10 @@ Read these numbers with three limits in mind:
 - **Local void content.** The coefficients were fitted against the
   specimen-average void content, and here each element reads them at its
   own. For a uniform field the two agree: an 8-ply quasi-isotropic
-  T800/epoxy coupon in compression at 3 % keeps 0.808 of its pristine
+  T800/epoxy coupon in compression at 3 % keeps 0.803 of its pristine
   first-ply-failure load, where the empirical solver gives 0.813. For the
-  same average the result now depends on where the voids are: 0.885 with
-  the voids at the ply interfaces and 0.975 with them clustered at the
+  same average the result now depends on where the voids are: 0.862 with
+  the voids at the ply interfaces and 0.947 with them clustered at the
   midplane, away from the 0° plies that govern. With a random in-plane
   field (point-to-point CoV 0.5, correlation length 5 mm) the weakest
   element governs and 30 draws average 20 % below the uniform field's
@@ -172,7 +172,7 @@ The square-root rule is not derived from a published model or fitted to
 degraded-strength data; it is loosely motivated by Puck-style
 strength–stiffness coupling. Checked against the validation datasets
 (`validate_porosity --fe --fe-strength stiffness`), it loses too little
-strength: the FE first-ply-failure load is off by 21.7 % on average over the
+strength: the FE first-ply-failure load is off by 21.9 % on average over the
 27 strength entries. For the unidirectional laminate of Olivier et al.
 1995 at 10 % voids, $r_f$ is 0.9987 where the coupons have lost a third of
 their tensile strength, and $r_m$ is 0.87, which leaves the short beam
@@ -214,7 +214,7 @@ compressive strength `Zc` takes $r_{Z_t}$.
 
 | T800/epoxy, $V_p = 0.03$ | $Y_t$, $Y_c$, $S_{12}$ | $Z_t$ | $S_{13}$ | $S_{23}$ |
 |---|---|---|---|---|
-| penny, isotropic (default) | 0.935 | 0.935 | 0.935 | 0.935 |
+| penny, any other mapping | 0.935 | 0.935 | 0.935 | 0.935 |
 | penny, directional | 0.935 | 0.800 | 0.873 | 0.873 |
 | cylinder $(3, 1, 1)$, directional | 0.967 | 0.967 | 0.967 | 0.960 |
 | sphere, either | 0.959 | 0.959 | 0.959 | 0.959 |
@@ -224,13 +224,13 @@ strengths (for Tsai-Wu and maximum stress as if `sigma_3t` and `tau_13`
 were set, with the stand-in values), and Hashin's matrix-compression mode,
 which divides $\sigma_2$ by $2 S_{23}$, follows $r_{S_{23}}$ too. On the
 production short-beam specimen with uniform penny porosity at 3 % the Hashin
-first-ply-failure factor drops 13 % (274 to 239) and the Brewer-Lagace onset
-factor from 338 to 309. Like the stiffness mapping it is uncalibrated. The
+first-ply-failure factor drops 13 % against `'isotropic'` (274 to 239) and the
+Brewer-Lagace onset factor from 338 to 309. Like the stiffness mapping it is uncalibrated. The
 results record it, as {attr}`FieldResults.porosity_degradation
 <porosity_fe.FieldResults.porosity_degradation>`, in `summary().details` and
 in the `solver` block of the JSON export, and the onset follows the
 recorded value by default (`delamination_onset(results, mesh, material)`;
-pass `porosity_degradation=` to evaluate it with the other mapping). The app offers the option as the sidebar's "FE porosity
+pass `porosity_degradation=` to evaluate it with another mapping). The app offers the option as the sidebar's "FE porosity
 degradation", and the CLI's delamination screening as
 `porosity-analyze --porosity-degradation directional`.
 
@@ -386,30 +386,30 @@ $\alpha = 8.0$), at 3 % spherical voids:
 
 | Ply | $\varphi_0$ | $G_{12}$ kept | Compressive strength kept | Equivalent $\alpha$ |
 |---|---|---|---|---|
-| T800/epoxy | 2.8° | 0.948 | 0.827 | 6.4 |
-| IM7/8552 | 2.1° | 0.948 | 0.833 | 6.1 |
-| AS4/3501-6 | 2.3° | 0.948 | 0.814 | 6.9 |
-| Glass/epoxy | 6.3° | 0.952 | 0.801 | 7.4 |
+| T800/epoxy | 2.8° | 0.899 | 0.816 | 6.8 |
+| IM7/8552 | 2.1° | 0.903 | 0.821 | 6.6 |
+| AS4/3501-6 | 2.3° | 0.900 | 0.807 | 7.2 |
+| Glass/epoxy | 6.3° | 0.914 | 0.798 | 7.5 |
 
 Most of the loss comes from $S_{12}$ (0.787 kept); the softer $G_{12}$
-alone would cost 0.5 to 2 %. The coefficient fitted separately to
+alone would cost 1 to 3 %. The coefficient fitted separately to
 compression coupons is 6.9, which keeps 0.813. Over the four compression datasets (`validate_porosity --fe
 --fe-criterion larc04`), where kinking governs the
 first failure in all four, the mean absolute error is:
 
 | FE criterion and strength rule | Coefficient fitted to compression data | Error |
 |---|---|---|
-| LaRC04, calibrated shear law | none | 9.0 % |
-| Tsai-Wu, calibrated laws | yes (6.9) | 9.9 % |
+| LaRC04, calibrated shear law | none | 9.3 % |
+| Tsai-Wu, calibrated laws | yes (6.9) | 9.8 % |
 | Empirical solver | yes (6.9) | 9.0 % |
-| LaRC04, stiffness heuristic | none | 13.8 % |
-| Tsai-Wu, stiffness heuristic | none | 19.6 % |
+| LaRC04, stiffness heuristic | none | 12.2 % |
+| Tsai-Wu, stiffness heuristic | none | 19.7 % |
 
 So the compressive loss in these data is what the loss in shear implies.
 That is a prediction across failure modes, unlike the other comparisons on
 this page. It still rests on four datasets and on a shear coefficient
 calibrated at the laminate level, and most of the error is one dataset
-(`cinquin_2007_qi`, 20.7 %), whose three high-void points lose less strength
+(`cinquin_2007_qi`, 21.7 %), whose three high-void points lose less strength
 than every calibrated model predicts.
 
 **The other modes**, reported under the same names as Hashin's:
@@ -498,9 +498,9 @@ brackets):
 
 | Load | First ply | with $Y_t$ in situ | with $S_{12}$ too | Ultimate | with $Y_t$ in situ | with $S_{12}$ too |
 |---|---|---|---|---|---|---|
-| Tension | 298 (0.776) | 513 (0.776) | 513 (0.776) | 742 (0.890) | 742 (0.890) | 816 (0.885) |
-| Compression | 531 (0.808) | 531 (0.808) | 531 (0.808) | 531 (0.808) | 531 (0.808) | 531 (0.808) |
-| Shear | 298 (0.774) | 337 (0.823) | 395 (0.823) | 359 (0.812) | 365 (0.811) | 395 (0.823) |
+| Tension | 304 (0.791) | 524 (0.793) | 524 (0.793) | 742 (0.890) | 742 (0.890) | 815 (0.884) |
+| Compression | 529 (0.806) | 529 (0.806) | 529 (0.806) | 529 (0.806) | 529 (0.806) | 529 (0.806) |
+| Shear | 305 (0.793) | 343 (0.837) | 401 (0.837) | 359 (0.811) | 365 (0.810) | 401 (0.837) |
 
 The load at the first crack rises by up to 70 %. The share voids take of it does
 not, unless another mode comes first.
@@ -518,7 +518,7 @@ not, unless another mode comes first.
 - **Porosity** multiplies the in-situ strengths by the same factor as the ply's
   own. No data say whether it should.
 - **LaRC04 in compression.** The higher shear strength holds the fibres better,
-  so with $\beta$ a ply kinks above its $X_c$: 606 MPa instead of 544 for the
+  so with $\beta$ a ply kinks above its $X_c$: 596 MPa instead of 535 for the
   laminate above. That follows from the report's criteria; it has not been compared
   with tests here.
 - **Coupons with a hole.** They do not improve the open-hole predictions below.
@@ -549,7 +549,7 @@ transverse plies crack early and its fibres carry on.
 ```python
 fe = FESolver(mesh, material, field)
 r = fe.progressive_failure(resultants=(1, 0, 0))    # tension along x
-r.first_ply_stress, r.ultimate_stress               # 372, 831 MPa
+r.first_ply_stress, r.ultimate_stress               # 382, 831 MPa
 r.retention                                         # 0.890 of the pristine laminate's
 fe.ultimate_envelope(('Nx', 'Ny'))                  # the same around a plane
 ```
@@ -592,10 +592,10 @@ laminate's in brackets):
 
 | Laminate, load | First ply | Ultimate |
 |---|---|---|
-| $[0/45/-45/90]_s$, tension | 372 (0.777) | 831 (0.890) |
-| $[0/45/-45/90]_s$, compression | 464 (0.807) | 464 (0.807) |
-| $[0/45/-45/90]_s$, shear | 357 (0.807) | 357 (0.807) |
-| $[0/90]_{2s}$, tension | 478 (0.780) | 1246 (0.890) |
+| $[0/45/-45/90]_s$, tension | 382 (0.797) | 831 (0.890) |
+| $[0/45/-45/90]_s$, compression | 462 (0.805) | 462 (0.805) |
+| $[0/45/-45/90]_s$, shear | 355 (0.804) | 355 (0.804) |
+| $[0/90]_{2s}$, tension | 490 (0.800) | 1245 (0.890) |
 | $[45/-45]_{2s}$, tension | 157 (0.787) | 157 (0.787) |
 
 Where fibres carry the load to the end, the ultimate load falls with the
@@ -604,16 +604,16 @@ failure is a fibre failure, or the laminate has no fibres along the load, it
 is also the last.
 
 Over the seven tension datasets (`validate_porosity --fe
---fe-ultimate`) the error falls from 4.3 % at first-ply failure to
+--fe-ultimate`) the error falls from 4.0 % at first-ply failure to
 2.3 %, the empirical solver's. All of it comes from the two laminates that
-crack early (`elhajjar_2025` 13.9 to 1.4 %, `liu_2006` 3.1 to 1.8 %).
+crack early (`elhajjar_2025` 12.5 to 1.4 %, `liu_2006` 2.2 to 1.8 %).
 Compression, shear and transverse tension do not gain. The fibre-strength
 coefficient behind the ultimate load was fitted to one of these datasets
 (`elhajjar_2025`), so this is not a fully independent prediction.
 
 With the voids clustered at the midplane the two loads part: the first ply
-cracks at 0.587 of the pristine laminate's load, but the ultimate load keeps
-0.987. The voids sit in the 90° plies, which carry little at the end. No
+cracks at 0.646 of the pristine laminate's load, but the ultimate load keeps
+0.977. The voids sit in the 90° plies, which carry little at the end. No
 dataset tests this.
 
 **The stiffness a cracked ply keeps is an assumption.** `PlyDiscount`
@@ -623,15 +623,15 @@ quasi-isotropic laminate above, MPa (retention):
 
 | A cracked ply keeps | Gripped edges | Coupon, free edges (20 mm wide, 8 x 4 elements) |
 |---|---|---|
-| 0.001 | 831 (0.890) | 643 (0.813) |
-| 0.05 | 836 (0.889) | 781 (0.887) |
-| 0.2 | 854 (0.888) | 826 (0.887) |
-| what its crack density leaves (below) | 872 (0.871) | 855 (0.884) |
+| 0.001 | 831 (0.890) | 639 (0.808) |
+| 0.05 | 836 (0.889) | 780 (0.886) |
+| 0.2 | 853 (0.888) | 825 (0.886) |
+| what its crack density leaves (below) | 882 (0.881) | 849 (0.878) |
 
 With gripped edges the choice hardly matters. On the coupon it does, because
 ±45° fibres that end at a free edge are loaded through the matrix: with the
 matrix gone, the 0° plies are nearly alone. (A wider coupon comes closer to
-the gripped value: 760 MPa at 80 mm.) For a coupon's ultimate load use the
+the gripped value: 759 MPa at 80 mm.) For a coupon's ultimate load use the
 crack density below, or run a second value. Fractions at or above `collapse`
 are refused, since the leftover stiffness would then carry a laminate without
 fibres along the load to any stress.
@@ -686,11 +686,11 @@ How it was checked:
 - **The load path** runs at most 3 % below lamination theory with the
   continuous law, because the cracking is followed in steps of 10 % in strain.
 
-What it changes, for the laminate of the table above: 855 MPa on the coupon,
-where the assumed fractions gave anything from 643 to 826, and 872 MPa with
+What it changes, for the laminate of the table above: 849 MPa on the coupon,
+where the assumed fractions gave anything from 639 to 825, and 882 MPa with
 gripped edges instead of 831. A cracked ply holds a share of its *transverse*
 strength, which porosity lowers more than the fibres', so the gripped
-laminate retains a little less (0.871 against 0.890). The seven tension
+laminate retains a little less (0.881 against 0.890). The seven tension
 datasets do not tell the two models apart (2.3 % with either). It takes
 several times the solves of ply discount on a coupon.
 
@@ -844,9 +844,9 @@ voids, on the 8 x 8 mesh:
 
 | Coupon | No voids, MPa | 3 % voids, MPa | Retention | The laminate without a hole |
 |---|---|---|---|---|
-| Tension, 6 mm hole (Camanho's) | 436 | 408 | 0.94 | 0.86 |
-| Compression, 6.35 mm hole (NASA's quasi-isotropic) | 353 | 308 | 0.87 | 0.81 |
-| Compression, 25.4 mm hole (Lee and Soutis's) | 267 | 229 | 0.86 | 0.81 |
+| Tension, 6 mm hole (Camanho's) | 436 | 407 | 0.93 | 0.86 |
+| Compression, 6.35 mm hole (NASA's quasi-isotropic) | 353 | 306 | 0.87 | 0.81 |
+| Compression, 25.4 mm hole (Lee and Soutis's) | 267 | 227 | 0.85 | 0.81 |
 
 A hole hides part of the effect of the voids, because the strength then depends on
 the fracture energy as well as on the strength of the fibres. The energy is
@@ -874,9 +874,9 @@ AS4/3501-6 $[0/45/-45/90]_s$ at 3 % uniform voids, $\Delta T = -125$ K, MPa
 
 | Load | First ply | with $\Delta T$ | Ultimate | with $\Delta T$ |
 |---|---|---|---|---|
-| Tension | 262 (0.775) | 77 (0.506) | 677 (0.890) | 674 (0.889) |
-| Compression | 357 (0.821) | 357 (0.821) | 408 (0.811) | 404 (0.810) |
-| Shear | 178 (0.821) | 76 (0.504) | 303 (0.812) | 297 (0.809) |
+| Tension | 268 (0.793) | 89 (0.582) | 677 (0.889) | 674 (0.889) |
+| Compression | 363 (0.836) | 363 (0.836) | 407 (0.810) | 403 (0.809) |
+| Shear | 182 (0.836) | 87 (0.580) | 303 (0.811) | 297 (0.809) |
 
 The strength of the fibres decides the ultimate load, and the residual stress
 along them is small. Every step of the load path of four laminates under four
@@ -886,7 +886,7 @@ lamination-theory calculation to $10^{-8}$.
 **The criterion** has to say which mode fails, so Tsai-Wu is refused.
 Maximum stress is the default. Hashin's fibre-tension mode contains the
 in-plane shear, so shear in a 0° ply helps break its fibres. Under
-$N_{xy} = 0.4\,N_x$ its ultimate load is 28 % below maximum stress, with
+$N_{xy} = 0.4\,N_x$ its ultimate load is 27 % below maximum stress, with
 which LaRC04 agrees to 2 %. Knight (*Factors Influencing Progressive Failure
 Analysis Predictions for Laminated Composite Structure*, NASA, 2008, Table 1)
 finds the same against tests of two open-hole laminates in tension: maximum

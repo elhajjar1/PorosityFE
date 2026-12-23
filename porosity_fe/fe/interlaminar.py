@@ -40,6 +40,7 @@ from typing import TYPE_CHECKING, Literal
 import numpy as np
 
 from .._types import (
+    _UNRECORDED_POROSITY_DEGRADATION,
     _UNRECORDED_STRENGTH_DEGRADATION,
     PorosityDegradation,
     StrengthDegradation,
@@ -921,14 +922,14 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
     void_shape_radii : tuple, optional
         Void shape of the strength degradation; default that of
         ``mesh.porosity_field``.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}, optional
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}, optional
         Porosity degradation of the strengths (see
         :data:`porosity_fe.PorosityDegradation`). ``None`` (default) takes
         the one the solve used, ``results.porosity_degradation``
         (:attr:`FieldResults.porosity_degradation
         <porosity_fe.FieldResults.porosity_degradation>`; ``'isotropic'``
         for results without it); pass a value to evaluate the onset with
-        the other mapping. With
+        another mapping. With
         ``'directional'`` ``Z_t`` (and ``Zc``) take the through-thickness
         ratio ``r_Zt``, ``S_13`` the ``r_S13`` and ``S_23`` the ``r_S23`` of
         :func:`porosity_fe.fe.failure._interlaminar_strength_ratios`
@@ -986,7 +987,7 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
             f"Unknown onset criterion {criterion!r}. Use one of {list(ONSET_CRITERIA)}.")
     if porosity_degradation is None:
         porosity_degradation = getattr(results, 'porosity_degradation',
-                                       _DEFAULT_POROSITY_DEGRADATION)
+                                       _UNRECORDED_POROSITY_DEGRADATION)
     _check_porosity_degradation(porosity_degradation)
     if strength_degradation is None:
         strength_degradation = getattr(results, 'strength_degradation',

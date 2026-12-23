@@ -240,7 +240,7 @@ def _interlaminar_strength_ratios(
     """Porosity retention ratios ``(r_Zt, r_S13, r_S23)`` of the interlaminar
     strengths ``Z_t``, ``S_13`` and ``S_23`` (and of ``Z_c``).
 
-    With ``'isotropic'`` all three are the matrix ratio ``r_m`` of
+    Without ``'directional'`` all three are the matrix ratio ``r_m`` of
     :func:`_strength_ratios`, whatever the void shape. With
     ``'directional'``, and ``rho_kk = C*_kk / C_m,kk`` the diagonal
     retention of the Mori-Tanaka tensor of the porous matrix in the ply
@@ -284,8 +284,8 @@ def degraded_interlaminar_strengths(
         ) -> tuple[float | None, float | None]:
     """Porosity-degraded optional interlaminar strengths ``(Z_t, S_13)``.
 
-    With ``strength_degradation='stiffness'`` and the default
-    ``porosity_degradation='isotropic'``:
+    With ``strength_degradation='stiffness'`` and a ``porosity_degradation``
+    other than ``'directional'``:
     ``MaterialProperties.sigma_3t`` and ``tau_13`` scaled by the same
     matrix ratio ``r_m`` as the matrix strengths of
     :func:`degraded_strengths`, and floored the same way. A slot is
@@ -326,7 +326,7 @@ def degraded_interlaminar_strengths(
         Void shape of the Mori-Tanaka degradation.
     elem_Vp : float
         Void volume fraction in [0, 1].
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
     criterion : str, optional
         Keyword-only. The criterion the strengths are for, needed with
@@ -437,8 +437,8 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     and analogously for the fiber-direction components via a rule-of-
     mixtures effective-modulus ratio (also taken under a square root).
 
-    With ``porosity_degradation='directional'`` (keyword-only; default
-    ``'isotropic'``, the rule above) the interlaminar shear strength takes
+    With ``porosity_degradation='directional'`` (keyword-only; the other
+    two follow the rule above) the interlaminar shear strength takes
     its own direction's ratio, ``S23 = tau_ilss * r_S23`` with ``r_S23 =
     r_matrix sqrt(rho_44 / rho_66)`` of :func:`_interlaminar_strength_ratios`,
     and :func:`degraded_interlaminar_strengths` always supplies ``Z_t`` and
@@ -449,7 +449,7 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     Heuristic correlation: per-component strength scales as the square
     root of the stiffness retention ratio. Loosely motivated by Puck-
     style strength-stiffness coupling (Puck & Schurmann 2002), but not
-    directly derived from a published model, and 21.7 % off the strengths
+    directly derived from a published model, and 21.9 % off the strengths
     measured on porous laminates (27 sets of tests). Alternative
     scalings exist in the literature -- e.g. linear (``r``), quadratic
     (``r**2``), and Davila-style critical-element forms.
@@ -464,8 +464,8 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     ``Xc`` compression, ``Yt`` transverse tension, ``S12`` and ``Yc``
     in-plane shear, ``S23`` interlaminar shear. The void shape and
     ``porosity_degradation`` do not enter. On the validation database it
-    brings the FE first-ply-failure strengths from a 21.7 % mean absolute
-    error to 6.7 %, against 6.0 % for the empirical solver itself
+    brings the FE first-ply-failure strengths from a 21.9 % mean absolute
+    error to 6.6 %, against 6.0 % for the empirical solver itself
     (``validate_porosity --fe --fe-strength empirical``). The coefficients
     are fitted to laminate coupons up to 5 % voids and applied here to a
     ply at the local void content, an assumption; and a first-ply failure
@@ -488,7 +488,7 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     ----------
     elem_Vp : float
         Element-average void volume fraction in [0, 1].
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
     strength_degradation : {'empirical', 'stiffness'}
         Keyword-only; see :data:`porosity_fe.StrengthDegradation`.
@@ -583,12 +583,11 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         ``(n_elem,)`` array per key of :data:`MODE_KEYS` (0.0 for skipped
         void elements), for ``'hashin'`` and ``'max_stress'``. Tsai-Wu does
         not separate modes and leaves it empty.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         Keyword-only. ``'directional'`` degrades ``Z_t``, ``S_13`` and
         ``S_23`` by their own stiffness ratios
         (:func:`degraded_interlaminar_strengths`,
-        :func:`degraded_strengths`); the default ``'isotropic'`` is the
-        unchanged rule. Pass the value the solve used.
+        :func:`degraded_strengths`); the other two do not. Pass the value the solve used.
     element_material_ids : np.ndarray, optional
         Keyword-only ``(n_elem,)`` index of each element's material in
         ``material.materials`` (``CompositeMesh.elem_material_ids``);
@@ -1524,7 +1523,7 @@ def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray
         offset, and Hashin is solved branch by branch, because a
         pre-stress lets a stress change sign (and a mode switch on) as
         ``lam`` grows. ``None`` (default) is the unchanged path.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         Keyword-only, as for :func:`evaluate_failure`; pass the value the
         solve used.
     element_material_ids : np.ndarray, optional

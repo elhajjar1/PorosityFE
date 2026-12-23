@@ -133,7 +133,8 @@ class TestResults:
     def _kd(**kw):
         pf = PorosityField(MAT, VP, **kw)
         mesh = CompositeMesh(pf, MAT, nx=12, ny=4, nz=MAT.n_plies)
-        return FESolver(mesh, MAT, pf).solve('compression').knockdown
+        # The mapping the recorded values were found with.
+        return FESolver(mesh, MAT, pf, porosity_degradation='isotropic').solve('compression').knockdown
 
     def test_interface_penny_is_the_penny_shape(self):
         """With the mean honoured, interface penny voids lose about as much

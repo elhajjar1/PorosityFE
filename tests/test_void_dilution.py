@@ -155,7 +155,7 @@ class TestAgainstAMeshedCell:
         assert np.all(np.abs(diluted - kept) < 0.6 * np.abs(isotropic - kept))
 
     def test_voids_that_replace_resin(self):
-        """With the fibres where they were ``E11`` hardly moves: the default."""
+        """With the fibres where they were ``E11`` hardly moves."""
         Vf = PLY.fiber_volume_fraction
         kept = _cell_constants(_hexagonal(Vf, 0.05)) / _cell_constants(_hexagonal(Vf, 0.0))
         assert _constants(0.05, 'isotropic')[0] == pytest.approx(kept[0], abs=0.002)
@@ -197,10 +197,11 @@ class TestPly:
         assert b.retention['E11'] == pytest.approx(0.97, abs=1e-3)
 
     def test_card_says_which_thickness(self):
-        text = ' '.join(material_cards(PLY, 0.03, ply_angles=[0, 90, 90, 0],
-                                       porosity_degradation='diluted').replace('**', '').split())
+        text = ' '.join(material_cards(PLY, 0.03, ply_angles=[0, 90, 90, 0])
+                        .replace('**', '').split())
         assert "the constants go with the thickness of the porous laminate" in text
-        assert "porous laminate, not" not in material_cards(PLY, 0.03, ply_angles=[0, 90, 90, 0])
+        assert "porous laminate, not" not in material_cards(
+            PLY, 0.03, ply_angles=[0, 90, 90, 0], porosity_degradation='isotropic')
 
 
 class TestLaminate:
@@ -212,15 +213,16 @@ class TestLaminate:
         ply = dataclasses.replace(PLY, n_plies=8)
         field = PorosityField(ply, 0.04)
         mesh = CompositeMesh(field, ply, nx=3, ny=2, nz=8, ply_angles=TestLaminate.ANGLES)
-        return FESolver(mesh, ply, field, ply_angles=TestLaminate.ANGLES,
-                        porosity_degradation='diluted')
+        return FESolver(mesh, ply, field, ply_angles=TestLaminate.ANGLES)
 
     def test_finite_elements_are_lamination_theory(self, solver):
         ply = solver.material
         E = 1.0 / np.linalg.inv(solver.in_plane().stiffness)[0, 0] / (8 * ply.t_ply)
         clt = compute_degraded_clt_moduli(ply, self.ANGLES, 0.04, porosity_degradation='diluted')
         assert E == pytest.approx(clt['Ex'], rel=1e-9)
-        assert clt['Ex'] < 0.97 * compute_degraded_clt_moduli(ply, self.ANGLES, 0.04)['Ex']
+        assert clt == compute_degraded_clt_moduli(ply, self.ANGLES, 0.04)
+        assert clt['Ex'] < 0.97 * compute_degraded_clt_moduli(
+            ply, self.ANGLES, 0.04, porosity_degradation='isotropic')['Ex']
 
     def test_flexure_specimen(self):
         ply = dataclasses.replace(PLY, n_plies=8)
@@ -245,7 +247,7 @@ class TestAgainstMeasuredModuli:
     @pytest.fixture(scope='class')
     @staticmethod
     def errors():
-        """Mean error in percent by property: default, diluted, no effect."""
+        """Mean error in percent by property: isotropic, diluted, no effect."""
         runs = [run_all_datasets(porosity_degradation=h) for h in ('isotropic', 'diluted')]
         found: dict[str, list] = {}
         for name, entries in runs[0].items():
@@ -257,11 +259,11 @@ class TestAgainstMeasuredModuli:
                         [entry['mae'], runs[1][name][prop]['mae'], 100 * np.mean(np.abs(1 - m) / m)])
         return {prop: np.mean(v, axis=0) for prop, v in found.items()}
 
-    @pytest.mark.parametrize('prop, default, diluted, nothing', [
+    @pytest.mark.parametrize('prop, isotropic, diluted, nothing', [
         ('flexural_modulus', 10.77, 7.86, 10.92), ('tensile_modulus', 1.57, 0.78, 1.66),
         ('transverse_tensile_modulus', 4.06, 3.30, 5.19), ('shear_modulus', 11.85, 11.86, 15.88)])
-    def test_pinned(self, errors, prop, default, diluted, nothing):
-        assert errors[prop] == pytest.approx([default, diluted, nothing], abs=0.006)
+    def test_pinned(self, errors, prop, isotropic, diluted, nothing):
+        assert errors[prop] == pytest.approx([isotropic, diluted, nothing], abs=0.006)
 
     def test_strengths_are_the_headline_ones(self):
         a, b = (run_all_datasets(porosity_degradation=h) for h in ('isotropic', 'diluted'))

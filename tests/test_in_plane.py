@@ -455,7 +455,7 @@ class TestEnvelope:
         np.testing.assert_array_equal(env.governing_ply_angle,
                                       mesh.ply_angles[env.governing_element])
         assert env.criterion == 'tsai_wu' and env.strength_degradation == 'empirical'
-        assert env.porosity_degradation == 'isotropic' and env.thickness == mesh.L_z
+        assert env.porosity_degradation == 'diluted' and env.thickness == mesh.L_z
         assert response.failure_envelope(('Nx', 'Nxy'), 24).resultants.tolist() == \
             env.resultants.tolist()
         via_solver = fe.failure_envelope('Nx-Nxy', 24)
@@ -483,7 +483,8 @@ class TestEnvelope:
         """Porosity shrinks the envelope under the calibrated rule. Under
         the stiffness heuristic the strengths hardly fall while the matrix
         softens, so under load control the first ply can even fail later:
-        the retention sits near 1 and passes it in tension."""
+        the retention sits near 1 and passes it in tension. The load is the
+        stress on the porous laminate's own thickness."""
         layup = QI
         mat, pf, mesh, fe = _model(layup, 0.03)
         response = fe.in_plane()
@@ -492,7 +493,7 @@ class TestEnvelope:
         rule = response.failure_envelope(('Nx', 'Ny'), 36)
         np.testing.assert_array_equal(heuristic.pristine_resultants, rule.pristine_resultants)
         assert np.all(rule.retention < 0.95) and np.all(rule.retention > 0.6)
-        assert np.all(np.abs(heuristic.retention - 1.0) < 0.03)
+        assert np.all(np.abs(heuristic.retention - 1.0) < 0.04)
         assert heuristic.axes['+Nx']['retention'] > 1.0
         assert rule.strength_degradation == 'empirical'
         lowest, angle = rule.min_retention()

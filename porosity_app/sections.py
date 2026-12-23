@@ -50,7 +50,7 @@ def research_methods_used(result: dict) -> list[methods.Method]:
     if result.get("fe_field") is not None:
         if cfg.get("failure_criterion") == "larc04":
             keys.append("larc04")
-        if cfg.get("porosity_degradation", "isotropic") == "directional" \
+        if cfg.get("porosity_degradation") == "directional" \
                 or cfg.get("strength_degradation", _CFG_DEFAULTS["strength_degradation"]) \
                 != _CFG_DEFAULTS["strength_degradation"]:
             keys.append("degradation_options")

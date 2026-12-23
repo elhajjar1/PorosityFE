@@ -119,16 +119,23 @@ def test_fe_sees_interface_clustering_once_the_mesh_resolves_it():
     so the hot spot is gone; its earlier lead over uniform came from the
     18 % of excess porosity the nodes sampled on the peaks. Four layers per
     ply resolve the peaks, and the hot spot comes back: small in the
-    stresses, which the thin layers barely move (the stiffness heuristic
-    sees 0.2 % at most), and a few percent in the index of the calibrated
-    rule, which reads the strength at the local porosity."""
+    stresses while the voids replace resin, because the thin layers barely
+    move them (the stiffness heuristic sees 0.2 % at most), and a few percent
+    in the index of the calibrated rule, which reads the strength at the local
+    porosity. Where the voids thicken the plies (the default) the fibres are
+    diluted with them, so at one strain the clean layers carry the pristine
+    stress and the average layer 1 - Vp of it."""
     ratio = {}
-    for rule in ('stiffness', 'empirical'):
-        index = {d: _fe_max_failure_index(d, nz=96, strength_degradation=rule)
-                 for d in ('uniform', 'interface')}
-        ratio[rule] = index['interface'] / index['uniform']
-    assert 1.0 < ratio['stiffness'] < 1.002
-    assert 1.02 < ratio['empirical'] < 1.07
+    for mapping in ('isotropic', 'diluted'):
+        for rule in ('stiffness', 'empirical'):
+            index = {d: _fe_max_failure_index(d, nz=96, strength_degradation=rule,
+                                              porosity_degradation=mapping)
+                     for d in ('uniform', 'interface')}
+            ratio[mapping, rule] = index['interface'] / index['uniform']
+    assert 1.0 < ratio['isotropic', 'stiffness'] < 1.002
+    assert ratio['diluted', 'stiffness'] == pytest.approx(1.0 / (1.0 - VP), abs=5e-3)
+    assert 1.02 < ratio['isotropic', 'empirical'] < 1.07
+    assert 1.02 < ratio['diluted', 'empirical'] < 1.07
 
 
 def test_empirical_blind_but_fe_sensitive_on_the_same_contrast():

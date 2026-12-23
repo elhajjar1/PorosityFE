@@ -240,13 +240,13 @@ rearranged: on a cross-ply coupon with CoV 0.8 the knockdown of 12 draws
 spreads by less than 0.2 % about the nominal. The first-ply failure load,
 which the weakest point sets, spreads far more. On an 8-ply QI coupon in
 compression (CoV 0.5, 5 mm, 30 draws, seed 0) its interior value averages
-20 % below the uniform field's, with a CoV of 10 %, while the knockdown
-spreads by 0.02 %. The local void content of those draws reaches 13 %,
+20 % below the uniform field's, with a CoV of 9 %, while the knockdown
+spreads by 0.04 %. The local void content of those draws reaches 13 %,
 beyond the 5 % the strength law is fitted to, and the law was fitted against
 specimen averages of coupons whose voids were not uniform either, so read
 that drop as an extrapolation that counts some of the scatter twice. With
 `strength_degradation='stiffness'`, which barely reacts to the local void
-content, the same draws average 0.6 % below with a CoV of 0.4 %
+content, the same draws average 0.5 % below with a CoV of 0.5 %
 ({doc}`failure`, "Calibrated strengths"). Each
 draw reassembles and solves the model: about a second on the production mesh
 of an 8-ply laminate.

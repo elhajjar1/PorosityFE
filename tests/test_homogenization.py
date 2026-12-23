@@ -447,9 +447,12 @@ class TestDegradedCompositeStiffness:
         # At 5% porosity the fiber-dominated E11 barely moves while the
         # matrix-dominated E22 and G12 take significant hits. This is the
         # whole reason this helper exists; if a future refactor inverts
-        # those rates, this test must fail.
+        # those rates, this test must fail. The voids replace resin here; in
+        # the default mapping they thicken the ply, which costs E11 the share
+        # Vp as well (tests/test_void_dilution.py).
         Vp = 0.05
-        C = _degraded_composite_stiffness(Vp, (1, 1, 1), self.mat)
+        C = _degraded_composite_stiffness(Vp, (1, 1, 1), self.mat,
+                                          porosity_degradation='isotropic')
         S = np.linalg.inv(C)
         S_pristine = np.linalg.inv(self.pristine)
         # Engineering moduli come straight off the compliance diagonal.
@@ -544,8 +547,8 @@ class TestCLTDegradation:
 class TestDirectionalDegradation:
     """``porosity_degradation='directional'`` (issue #212, delamination plan
     1.4): the transversely isotropic Mori-Tanaka tensor is kept, each ply
-    constant is degraded from its own matrix direction, and the default
-    ``'isotropic'`` projection is unchanged."""
+    constant is degraded from its own matrix direction, against the
+    ``'isotropic'`` projection."""
 
     PENNY = (3.0, 3.0, 0.3)
     CYL = (3.0, 1.0, 1.0)
@@ -568,22 +571,23 @@ class TestDirectionalDegradation:
         nu13 = (-S[0, 2] / S[0, 0]) / (-S0[0, 2] / S0[0, 0])
         return np.array(moduli), nu12, nu13
 
-    def test_default_is_the_isotropic_projection(self):
-        """Not passing the option is the ``'isotropic'`` mapping, bit for bit."""
+    def test_default_is_the_diluted_projection(self):
+        """Not passing the option is the ``'diluted'`` mapping, bit for bit."""
         mat = MATERIALS['T800_epoxy']
         for radii in self.SHAPES:
             for Vp in (0.01, 0.03, 0.1):
                 C = _degraded_composite_stiffness(Vp, radii, mat)
-                C_iso = _degraded_composite_stiffness(
-                    Vp, radii, mat, porosity_degradation='isotropic')
-                np.testing.assert_array_equal(C, C_iso)
+                C_diluted = _degraded_composite_stiffness(
+                    Vp, radii, mat, porosity_degradation='diluted')
+                np.testing.assert_array_equal(C, C_diluted)
 
     def test_spherical_voids_agree_to_round_off(self):
         """For spheres the Mori-Tanaka tensor is isotropic, so reading its
         directions and projecting it give the same constants."""
         for mat in MATERIALS.values():
             for Vp in (1e-3, 0.03, 0.1, 0.5):
-                C_iso = _degraded_composite_stiffness(Vp, self.SPHERE, mat)
+                C_iso = _degraded_composite_stiffness(
+                    Vp, self.SPHERE, mat, porosity_degradation='isotropic')
                 C_dir = _degraded_composite_stiffness(
                     Vp, self.SPHERE, mat, porosity_degradation='directional')
                 np.testing.assert_allclose(C_dir, C_iso, rtol=1e-12, atol=0.0)

@@ -390,7 +390,7 @@ class TestAgainstCLT:
             r = solver.solve('thermal', delta_T=DT)
             assert _ply_mean_error(solver, r, CROSS_PLY, vp) < 1e-2
             s22.append(r.stress_local[_interior(solver.mesh)][..., 1].mean())
-        assert s22[0] > s22[1] > s22[2] > 0.9 * s22[0]
+        assert s22[0] > s22[1] > s22[2] > 0.8 * s22[0]
 
 
 # --------------------------------------------------------------------------

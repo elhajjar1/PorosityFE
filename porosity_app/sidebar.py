@@ -361,39 +361,42 @@ def _build_strength_degradation_input() -> str:
 
 def _build_porosity_degradation_input(void_shape: str) -> str:
     """FE porosity degradation mapping (``FESolver(porosity_degradation=)``);
-    return its key, ``"isotropic"`` (the default), ``"directional"`` or
-    ``"diluted"``."""
+    return its key, ``"diluted"`` (the default), ``"isotropic"`` or
+    ``"directional"``."""
     choice = st.selectbox(
         "FE porosity degradation",
         options=list(_POROSITY_DEGRADATION_LABELS),
         format_func=_POROSITY_DEGRADATION_LABELS.__getitem__,
         index=0, key="porosity_degradation",
-        help=("How the local porosity degrades the ply stiffness and strengths "
-              "in the FE solve. Isotropic (default): the porous matrix is made "
-              "isotropic, so a void's shape sets how much the matrix "
-              "properties drop but not in which direction. Directional: the "
-              "matrix keeps its directions, so flat (penny) voids lie in the "
-              "ply plane and weaken E33, G13, G23 and the interlaminar "
-              "strengths Z_t, S_13, S_23 more than the in-plane properties. "
-              "Diluted: isotropic, with voids that add to the plies' volume, so "
-              "the same fibres fill less of a thicker laminate "
-              "(theory pages: Micromechanics, Failure). "
+        help=("How the local porosity degrades the ply stiffness in the FE "
+              "solve. Diluted (default): the voids add to the plies' volume, so "
+              "the same fibres fill less of a thicker laminate, and every "
+              "modulus is that of the porous laminate at its own thickness, as "
+              "a test measures it. Isotropic: the voids replace resin; every "
+              "modulus is that at the thickness of the void-free laminate. "
+              "Directional: as isotropic, but the matrix keeps its directions, "
+              "so flat (penny) voids lie in the ply plane and weaken E33, G13, "
+              "G23 and the interlaminar strengths Z_t, S_13, S_23 more than the "
+              "in-plane properties (theory pages: Micromechanics, Failure). "
               + research_note("degradation_options", "Directional degradation")),
     )
     if choice == "diluted":
         st.caption(
-            "Every modulus is that of the porous laminate at its own, larger "
-            "thickness, as a test measures it: give the plies their thickness "
-            "with the voids. The strengths do not change. With void-free plies' "
-            "thickness use the isotropic mapping, which keeps the stiffness per "
-            "unit width.")
-    if choice == "directional":
+            "Enter the ply thickness of the porous laminate, voids included. "
+            "With that of a void-free one the FE stiffness comes out about 1 % "
+            "too low per 1 % voids; the isotropic mapping is for that case.")
+    elif choice == "isotropic":
+        st.caption(
+            "Enter the ply thickness of the void-free laminate. The moduli are "
+            "then higher than a test on the porous laminate gives, which divides "
+            "by its own thickness.")
+    else:
         st.caption(
             "Directional degradation is uncalibrated: it has not been checked "
             "against measured out-of-plane constants of porous laminates. FE "
             "only: the empirical knockdowns and the lamination-theory flexural "
-            "modulus keep the isotropic mapping."
-            + (" Spherical voids give the same results under both mappings; "
+            "modulus take spherical voids."
+            + (" Spherical voids give the same results as the isotropic mapping; "
                "it matters for penny and cylindrical voids."
                if void_shape == "spherical" else ""))
         _mark_research("degradation_options", "Directional degradation")

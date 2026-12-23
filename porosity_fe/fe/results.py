@@ -120,12 +120,12 @@ class FieldResults:
         Element formulation of the solve, ``'hex8i'`` (default, also for
         callers that construct ``FieldResults`` directly) or ``'hex8'``;
         see :class:`FESolver`.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         Porosity degradation mapping of the solve
         (``FESolver(..., porosity_degradation=...)``; see
-        :data:`porosity_fe.PorosityDegradation`): ``'isotropic'`` (default,
-        also for callers that construct ``FieldResults`` directly) or the
-        opt-in ``'directional'``. The stiffness, the failure indices and
+        :data:`porosity_fe.PorosityDegradation`): ``'diluted'`` (default,
+        also for callers that construct ``FieldResults`` directly),
+        ``'isotropic'`` or ``'directional'``. The stiffness, the failure indices and
         the load factors of the solve follow it, and so does
         :meth:`delamination_onset` unless given another mapping.
     strength_degradation : {'empirical', 'stiffness'}

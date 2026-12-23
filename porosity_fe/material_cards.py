@@ -28,7 +28,7 @@ from ._types import (
     StrengthDegradation,
 )
 from ._vp import check_fraction
-from .homogenization import _degraded_composite_stiffness
+from .homogenization import _DEFAULT_POROSITY_DEGRADATION, _degraded_composite_stiffness
 from .materials import MaterialProperties
 from .ply_stack import PlyStack
 from .porosity_field import PorosityField
@@ -163,7 +163,7 @@ _CONSTANTS = ('E11', 'E22', 'E33', 'G12', 'G13', 'G23', 'nu12', 'nu13', 'nu23')
 
 def degraded_ply(material: MaterialProperties, Vp: float, *,
                  void_shape: str | Sequence[float] = 'spherical',
-                 porosity_degradation: PorosityDegradation = 'isotropic',
+                 porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
                  strengths: Literal['degraded', 'pristine'] = 'degraded',
                  strength_degradation: StrengthDegradation =
                  _DEFAULT_STRENGTH_DEGRADATION,
@@ -184,7 +184,7 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
     void_shape : str or three floats
         ``'spherical'`` (default), ``'cylindrical'``, ``'penny'`` or the
         Eshelby radii ``(a1, a2, a3)``.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         See :data:`~porosity_fe.PorosityDegradation`.
     strengths : {'degraded', 'pristine'}
         ``'degraded'`` (default) scales the strengths as the FE failure
@@ -640,7 +640,7 @@ def material_cards(material: MaterialProperties,
                    ply_angles: Sequence[float] | str = 'QI',
                    element: CardElement = 'shell',
                    strengths: CardStrengths = 'degraded',
-                   porosity_degradation: PorosityDegradation = 'isotropic',
+                   porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
                    strength_degradation: StrengthDegradation =
                    _DEFAULT_STRENGTH_DEGRADATION,
                    void_shape: str | Sequence[float] | None = None,
@@ -679,7 +679,7 @@ def material_cards(material: MaterialProperties,
         ``'degraded'`` (default): scaled like the FE failure criteria, by
         ``strength_degradation``. ``'pristine'``: the material's own.
         ``'none'``: not written.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         See :data:`~porosity_fe.PorosityDegradation`.
     strength_degradation : {'empirical', 'stiffness'}
         The rule of the ``'degraded'`` strengths

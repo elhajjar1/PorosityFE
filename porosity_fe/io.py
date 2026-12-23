@@ -20,8 +20,7 @@ import numpy as np
 if TYPE_CHECKING:
     from .results import ConfigArtifacts
 
-from ._types import _UNRECORDED_STRENGTH_DEGRADATION
-from .homogenization import _DEFAULT_POROSITY_DEGRADATION
+from ._types import _UNRECORDED_POROSITY_DEGRADATION, _UNRECORDED_STRENGTH_DEGRADATION
 from .materials import MaterialProperties
 from .porosity_map import PorosityMap
 from .results import ConfigResult
@@ -181,9 +180,10 @@ def _write_json(obj, filename: str | os.PathLike) -> None:
 # fracture_uncertainty=band)``), the band on the fracture load factor from
 # toughness scatter (``FractureLoadFactorBand.summary()``). Also 1.3
 # (delamination plan 1.4, #212), additive: the ``solver`` block of an
-# FE-field export gains ``porosity_degradation`` ('isotropic' or
-# 'directional'); load_results_from_json gives a file without it the
-# default, 'isotropic', the only mapping before the option existed. The
+# FE-field export gains ``porosity_degradation`` ('diluted', 'isotropic' or
+# 'directional'); load_results_from_json gives a file without it
+# 'isotropic', the only mapping before the option existed (not today's
+# default, 'diluted'). The
 # same for ``strength_degradation`` ('stiffness' or 'empirical'), the rule
 # of the degraded ply strengths: 'stiffness', the only rule before the
 # option existed, in a file without it (not today's default, 'empirical').
@@ -725,10 +725,10 @@ def load_results_from_json(filename: str | os.PathLike) -> dict:
     same way.
 
     For the same reason an FE-field export (``format`` ``porosity-fe.fe-fields``)
-    written before ``solver.porosity_degradation`` existed is given its
-    default, ``'isotropic'``: the only mapping before the option was added
-    and the default since (its ``solver`` block is created when the file
-    has none). A file that records the mapping keeps it. A file without
+    written before ``solver.porosity_degradation`` existed is given
+    ``'isotropic'``, the only mapping before the option was added (its
+    ``solver`` block is created when the file has none); the default is now
+    ``'diluted'``. A file that records the mapping keeps it. A file without
     ``solver.strength_degradation`` is given ``'stiffness'``, the rule every
     solve used before the option existed; the default is now
     ``'empirical'``.
@@ -775,6 +775,6 @@ def load_results_from_json(filename: str | os.PathLike) -> dict:
     if fmt == FORMAT_FE_FIELDS:
         solver = data.setdefault('solver', {})
         if isinstance(solver, dict):
-            solver.setdefault('porosity_degradation', _DEFAULT_POROSITY_DEGRADATION)
+            solver.setdefault('porosity_degradation', _UNRECORDED_POROSITY_DEGRADATION)
             solver.setdefault('strength_degradation', _UNRECORDED_STRENGTH_DEGRADATION)
     return data

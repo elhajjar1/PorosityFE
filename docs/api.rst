@@ -549,14 +549,17 @@ type checkers use them; at run time each function validates its own input.
 
 .. py:data:: PorosityDegradation
 
-   ``'isotropic' | 'directional'``, how :class:`FESolver`
-   (``porosity_degradation=``) turns the local porosity into degraded ply
-   stiffness and strengths: the default ``'isotropic'`` projects the
-   Mori-Tanaka tensor of the porous matrix onto an isotropic one;
-   ``'directional'`` keeps it transversely isotropic, so flat (penny) voids
-   weaken the out-of-plane constants and the interlaminar strengths more
-   (opt-in, uncalibrated; see the theory pages on micromechanics and
-   failure). The two agree for spherical voids.
+   ``'diluted' | 'isotropic' | 'directional'``, how :class:`FESolver`
+   (``porosity_degradation=``) and the lamination-theory functions turn the
+   local porosity into a degraded ply stiffness. The default ``'diluted'`` is
+   for voids that thicken the ply: the same fibres fill less of it, and the
+   moduli are those of the porous laminate at its own thickness.
+   ``'isotropic'``, the default before 1.3.0, is for voids that replace resin.
+   Both project the Mori-Tanaka tensor of the porous matrix onto an isotropic
+   one. ``'directional'`` is ``'isotropic'`` with the tensor kept transversely
+   isotropic, so flat (penny) voids weaken the out-of-plane constants and the
+   interlaminar strengths more (opt-in, uncalibrated; see the theory pages on
+   micromechanics and failure); the two agree for spherical voids.
 
 .. py:data:: StrengthDegradation
 

@@ -77,8 +77,8 @@ module and to `__init__.py` (re-export + `__all__` entry).
 `porosity_fe/methods/` (`METHODS`, `Method`) is the one list of what the package
 does, in two sections by evidence; the rule is in its docstring. A new method,
 option or panel goes into `established.py` or `research.py` (research unless its
-effect of porosity has been compared with tests on porous laminates and beats
-assuming that voids do nothing), with a
+effect of porosity has been compared with tests on porous laminates, beats
+assuming that voids do nothing and accounts for most of the measured loss), with a
 section of the same title in `docs/established.md` or `docs/research.md` and a
 line in the README's feature list; `tests/test_methods.py` checks all of it. The
 app places a results panel in the Results or the Research tab, and the CLI marks
@@ -87,9 +87,11 @@ an option group `[research]`, from the list: never decide it at the call site.
 ### Porosity degradation of the stiffness
 
 `porosity_degradation=` has three values (`homogenization.POROSITY_DEGRADATIONS`):
-`'isotropic'` (default: voids replace resin, `V_f` stays), `'directional'` (flat
-voids, uncalibrated) and `'diluted'` (voids thicken the ply: `V_f (1 - Vp)`, the
-moduli at the porous laminate's own thickness). The matrix takes the ply's `Vp`, not
+`'diluted'` (the default by the owner's decision of 2026-12-23: voids thicken the ply,
+`V_f (1 - Vp)`, so thicknesses and moduli are the porous laminate's own), `'isotropic'`
+(the default before: voids replace resin, `V_f` stays) and `'directional'` (flat
+voids, uncalibrated). A result or scenario that records none used `'isotropic'`
+(`_types._UNRECORDED_POROSITY_DEGRADATION`): never read it as the default. The matrix takes the ply's `Vp`, not
 the resin's `Vp / (1 - V_f)`: a cell with every fibre meshed
 (`tests/test_void_dilution.py`) says the latter overshoots. Branch on
 `== 'directional'`, never on `!= 'isotropic'`.
@@ -391,9 +393,9 @@ marks the normalization anchors the MAE and the figures leave out; the README
 copy in `screenshots/` is rendered at `savefig.dpi` 110).
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
 against the strength and modulus datasets, one solve per data point, and
-reports its MAE apart from the headline: 7.20 % on the moduli and 6.67 % on
+reports its MAE apart from the headline: 5.71 % on the moduli and 6.56 % on
 the first-ply-failure strengths (whose coefficients were fitted to these
-data). `--fe-strength stiffness` runs the old heuristic (21.71 %), and
+data). `--fe-strength stiffness` runs the old heuristic (21.88 %), and
 `--fe-ultimate` the ultimate loads. The full-database numbers of both are pinned by tests behind
 `POROSITY_FE_VALIDATION=1` (about a minute each).
 

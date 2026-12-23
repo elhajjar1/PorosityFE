@@ -74,10 +74,15 @@ class TestDegradedPly:
 
     def test_matrix_constants_lose_more_than_the_fibre_one(self, material):
         ply = degraded_ply(material, 0.05)
-        assert ply.retention['E11'] > 0.999
-        assert ply.retention['E22'] < 0.93
-        assert ply.retention['G12'] < 0.93
+        # The voids thicken the ply: its fibres carry what they did.
+        assert ply.retention['E11'] == pytest.approx(0.95, abs=1e-3)
+        assert ply.retention['E22'] < 0.93 * 0.95
+        assert ply.retention['G12'] < 0.93 * 0.95
         assert ply.E22 < material.E22 and ply.G12 < material.G12
+        replacing_resin = degraded_ply(material, 0.05, porosity_degradation='isotropic')
+        assert replacing_resin.retention['E11'] > 0.999
+        assert replacing_resin.retention['E22'] < 0.93
+        assert replacing_resin.retention['G12'] < 0.93
 
     def test_degraded_strengths_are_the_fe_ones(self, material):
         ply = degraded_ply(material, 0.05)
@@ -320,7 +325,8 @@ class TestAbaqus:
         for phrase in ('clustered profile', 'specimen average Vp = 0.02',
                        'clustered at the surface', 'in-plane map averaged',
                        '1 discrete void(s) not included', 'void shape penny',
-                       'isotropic degradation', 'Units: MPa, mm'):
+                       'diluted degradation', 'thickness of the porous laminate',
+                       'Units: MPa, mm'):
             assert phrase in header
         assert 'at (x, y) = (50, 5) mm' in _comments(
             material_cards(laminate, pf, at=(50.0, 5.0)), '**')

@@ -241,7 +241,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--t-ply", type=float, default=None, metavar="MM",
-        help="Ply thickness in mm (default: the preset's).",
+        help=("Ply thickness in mm (default: the preset's); of the porous laminate, "
+              "voids included, unless --porosity-degradation says otherwise."),
     )
     parser.add_argument(
         "--configs", nargs="+", default=None, metavar="NAME",
@@ -730,15 +731,15 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "solve), so G_max / G_c starts at about FRACTION^2."))
     delam.add_argument(
         "--porosity-degradation", choices=POROSITY_DEGRADATIONS, default=None,
-        help=("With --delamination or --fe: how the porosity degrades the ply "
-              "stiffness and strengths in "
+        help=("How the porosity degrades the ply stiffness in "
               "the FE solves (FESolver(porosity_degradation=...)): "
-              f"'{_DELAM_DEFAULT_DEGRADATION}' (default) or 'directional' "
-              "(opt-in, uncalibrated: flat voids weaken E33, G13, G23, Z_t "
-              "and S_13 more than the in-plane properties; spherical voids "
-              "give the same results), or 'diluted' (opt-in: the voids thicken "
-              "the plies, so the moduli are those of the porous laminate at its "
-              "own thickness, closer to tests). Recorded in the JSON."))
+              f"'{_DELAM_DEFAULT_DEGRADATION}' (default: the voids thicken the "
+              "plies, so the moduli are those of the porous laminate at its own "
+              "thickness, and --t-ply is the ply's thickness with its voids), "
+              "'isotropic' (the voids replace resin; the default before 1.3) or "
+              "'directional' (uncalibrated: as isotropic, but flat voids weaken "
+              "E33, G13, G23, Z_t and S_13 more than the in-plane properties). "
+              "Recorded in the JSON."))
     return parser
 
 

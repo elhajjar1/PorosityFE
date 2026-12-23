@@ -83,13 +83,14 @@ point at that tree). What has landed since, by pull request:
 | #260 | Open-hole compression against six published IM7/8552 tests (three hole sizes, three laminates): 8.0 % off with NASA's fracture energy, nothing fitted; what 3 % voids do to a coupon with a hole |
 | #261 | Established and research methods in two sections across the documentation, README, app and command line, from one list (`porosity_fe.METHODS`) that tests keep in step |
 | #262 | Voids that thicken the plies (`porosity_degradation='diluted'`, opt-in): measured moduli 7.3 to 5.8 % off, flexural 10.8 to 7.9 %, nothing fitted; checked against a cell with every fibre meshed |
+| #263 | That mapping as the default (your decision of 2026-12-23): enter the porous laminate's own ply thickness; validation headline 6.44 to 5.96 %, FE moduli 7.20 to 5.71 %; `'isotropic'` gives the old numbers exactly |
 
 Still open:
 
 - **Smaller FE follow-ups** (work): non-linear shear in LaRC04; the free-edge
   coupon's dependence on the element size; in-situ strengths in the app.
-- **Diluted fibres as the default** (decision): closer to every measured modulus but
-  shear, and the thickness of a mesh then means that of the porous laminate.
+- **Thermal expansion of a porous ply** (work): with diluted fibres it should rise about 1 % per
+  1 % voids across the fibres; it is held at the void-free value.
 - **Flexural modulus** (data): the thickness and the fibre content of the porous
   coupons of Tang 1987, Olivier 1995, Liu 2006, Stamopoulos 2016 and Ghiorse 1993, if
   the papers give them; the two cross-ply studies lose more than anything explains.

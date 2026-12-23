@@ -59,7 +59,7 @@ _CFG_KEYS = (
 #: CoVs of the λ_c uncertainty band (``fracture_uq``, one per
 #: :data:`_FRACTURE_UQ_FIELDS` entry; ``None`` for no band); then the FE
 #: porosity degradation mapping (``FESolver(porosity_degradation=)``,
-#: ``"isotropic"`` or the opt-in ``"directional"``; delamination plan 1.4),
+#: ``"diluted"``, ``"isotropic"`` or ``"directional"``),
 #: and the rule of the FE ply strengths (``FESolver(strength_degradation=)``,
 #: ``"empirical"`` or ``"stiffness"``).
 #: Unlike :data:`_CFG_KEYS`, each enters the cache key only when it differs
@@ -87,7 +87,7 @@ _FRACTURE_UQ_SAMPLES = 2000
 #: Config fields that an older config dict may lack, and the value that
 #: absence means (no thermal load, the Tsai-Wu criterion, no delamination,
 #: no toughness, the default toughness law, no onset check, the standard
-#: specimen dimensions, the isotropic porosity degradation).
+#: specimen dimensions, the library's porosity degradation).
 _CFG_DEFAULTS = {"thermal_mode": "off", "delta_T": None,
                  "failure_criterion": "tsai_wu",
                  "delamination": None, "knockdown_split": False,
@@ -130,9 +130,9 @@ _CRITERION_LABELS = {
 #: (``FESolver(porosity_degradation=)``, every value of
 #: :data:`porosity_fe.homogenization.POROSITY_DEGRADATIONS`): key -> label.
 _POROSITY_DEGRADATION_LABELS = {
-    "isotropic": "Isotropic (default)",
+    "diluted": "Diluted: voids thicken the plies (default)",
+    "isotropic": "Isotropic: voids replace resin (default before 1.3)",
     "directional": "Directional: flat voids weaken out of plane (uncalibrated)",
-    "diluted": "Diluted: voids thicken the plies (moduli closer to tests)",
 }
 
 #: Rules of the FE ply strengths offered in the sidebar

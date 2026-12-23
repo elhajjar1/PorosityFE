@@ -171,6 +171,19 @@ class TestComparison:
         assert fp._skipped('fields.crack_front.parts[1].G_II.samples[3]',
                            ('fields.crack_front.parts.G_II',))
         assert not fp._skipped('fields.crack_front.G_IIx', ('fields.crack_front.G_II',))
+        # A name with its index is that entry alone: the driven nodes of the
+        # strip delamination's front stay compared.
+        closed = ('export.fracture.front.psi[10]',)
+        assert fp._skipped('export.fracture.front.psi[10]', closed)
+        assert not fp._skipped('export.fracture.front.psi[1]', closed)
+        assert not fp._skipped('export.fracture.front.psi', closed)
+        cmp = fp._Comparison(fp.RTOL, fp.NOISE)
+        front = [{'fracture': {'front': {'psi': [x] * 10 + [y]}}}
+                 for x, y in ((0.5, 1.0), (0.5, None), (0.6, 1.0))]
+        cmp.case('c', *(_case({}, export=e) for e in front[:2]), {'skip': closed})
+        assert cmp.errors == [] and cmp.n_skipped == 1
+        cmp.case('c', _case({}, export=front[0]), _case({}, export=front[2]), {'skip': closed})
+        assert len(cmp.errors) == 10
         assert fp._float_scale({'a': [1.0, {'b': -7.0}], 'c': 1e12}, 'export.x',
                                ('export.x.c',)) == 7.0
 

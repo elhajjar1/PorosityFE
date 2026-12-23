@@ -337,8 +337,10 @@ def _norm(path: str) -> str:
 
 
 def _skipped(rel: str, skip) -> bool:
-    rel = _norm(rel)
-    return any(rel == s or rel.startswith(s + '.') for s in skip)
+    """Whether a path within a case is skipped: a name covers every index of a
+    list, a name with its index (``psi[10]``) that entry alone."""
+    name = _norm(rel)
+    return any(s in (rel, name) or name.startswith(s + '.') for s in skip)
 
 
 def _float_scale(node, rel: str, skip) -> float:
@@ -470,12 +472,19 @@ class _Comparison:
 #: Fields that are zero by equilibrium or symmetry in a case: their digits
 #: are round-off, which another BLAS kernel changes by more than their own
 #: size, and nothing of the same kind sits beside them to scale them by.
-#: Paths are within the case, list indices dropped.
+#: Paths are within the case; one without a list index covers every entry.
 _REACTIONS = ('fields.reaction_forces', 'export.stiffness.reaction_force_sum_N')
 _MODE_I_FRONT = ('fields.crack_front.G_II', 'fields.crack_front.G_III', 'fields.crack_front.psi',
                  'fields.crack_front.parts.G_II', 'fields.crack_front.parts.G_III')
 _UNDRIVEN_FACTORS = ('fields.crack_front.lambda_c', 'export.fracture.front.lambda_c',
                      'extras.fracture_band.nominal_per_node')
+
+#: Front nodes of the strip delamination whose faces are pressed together: G_T is
+#: +-1e-25 there, and its sign decides whether ``psi`` and ``G_c`` are defined at all.
+#: The export holds both node by node, so the driven nodes stay compared there.
+_CLOSED_FRONT_NODES = ('fields.crack_front.G_c',) + tuple(
+    f'export.fracture.front.{name}[{node}]'
+    for name in ('G_c_N_per_mm', 'psi') for node in (2, 3, 6, 7, 10, 11))
 
 #: Per case: tolerances other than the defaults, the skipped paths, and why.
 _CASE_OPTIONS = {
@@ -484,11 +493,12 @@ _CASE_OPTIONS = {
         'why': "free thermal expansion on the statically determinate (3-2-1) supports: "
                "the reactions are zero by equilibrium"},
     'strip_delamination': {
-        'skip': _MODE_I_FRONT + _UNDRIVEN_FACTORS,
+        'skip': _MODE_I_FRONT + _UNDRIVEN_FACTORS + _CLOSED_FRONT_NODES,
         'why': "a through-width strip front is in mode I (its mode II / III rates and "
                "mixity are round-off), and at front nodes the load hardly drives "
-               "(G_T ~ 1e-24) lambda_c ~ 1e12 is set by round-off; the governing "
-               "factor, G_I, G_T, G_c and the band are compared"},
+               "(G_T ~ 1e-24) lambda_c ~ 1e12 is set by round-off, and so is whether a "
+               "toughness is defined; the governing factor, G_I, G_T, G_c at the driven "
+               "nodes and the band are compared"},
     'dcb': {
         'skip': _REACTIONS + _MODE_I_FRONT, 'rtol': 1e-6, 'noise': 1e-6,
         'why': "the six supports are statically determinate and carry no load, the front "

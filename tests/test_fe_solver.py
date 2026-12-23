@@ -2779,9 +2779,10 @@ class TestIncompatibleModes:
         mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
         pf = PorosityField(mat, 0.03, distribution='clustered')
         mesh = CompositeMesh(pf, mat, nx=6, ny=3, nz=8)
-        # The strength rule of the time, too.
+        # The strength rule and the porosity mapping of the time, too.
         solver = FESolver(mesh, mat, pf, formulation='hex8',
-                          strength_degradation='stiffness')
+                          strength_degradation='stiffness',
+                          porosity_degradation='isotropic')
         compression = solver.solve('compression')
         assert compression.formulation == 'hex8'
         assert compression.knockdown == pytest.approx(
@@ -2804,7 +2805,7 @@ class TestIncompatibleModes:
         assert np.abs(bend.displacement).max() == pytest.approx(
             0.02101703166400384, rel=1e-9)
         # ... and the new default really is a different element.
-        default_bend = FESolver(mesh, mat, pf).solve('flexure_3pt')
+        default_bend = FESolver(mesh, mat, pf, porosity_degradation='isotropic').solve('flexure_3pt')
         assert abs(default_bend.knockdown - bend.knockdown) > 5e-3
 
     def test_membrane_response_nearly_unchanged(self):
@@ -2849,7 +2850,7 @@ class TestIncompatibleModes:
         FESolver.export_results(r, path)
         with open(path, encoding='utf-8') as f:
             assert json.load(f)['solver'] == {'formulation': 'hex8i',
-                                              'porosity_degradation': 'isotropic',
+                                              'porosity_degradation': 'diluted',
                                               'strength_degradation': 'empirical'}
         # FieldResults built directly takes the solver default; an explicit
         # 'hex8' solve is recorded as such.
@@ -2862,7 +2863,7 @@ class TestIncompatibleModes:
         FESolver.export_results(r8, path)
         with open(path, encoding='utf-8') as f:
             assert json.load(f)['solver'] == {'formulation': 'hex8',
-                                              'porosity_degradation': 'isotropic',
+                                              'porosity_degradation': 'diluted',
                                               'strength_degradation': 'empirical'}
 
     def test_assembly_cache_is_keyed_on_formulation(self):

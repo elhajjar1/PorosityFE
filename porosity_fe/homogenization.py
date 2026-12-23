@@ -233,19 +233,20 @@ def _mt_effective_stiffness_cached(C_m_00: float, C_m_33: float, Vp: float,
 
 
 #: Porosity degradation mappings accepted by ``porosity_degradation=`` (see
-#: :data:`porosity_fe.PorosityDegradation`). ``'isotropic'`` projects the
-#: Mori-Tanaka tensor of the porous matrix onto an isotropic one before the
-#: Halpin-Tsai ratios; ``'directional'`` keeps it transversely isotropic and
-#: degrades each ply constant from its own matrix direction; ``'diluted'`` is
-#: ``'isotropic'`` with the voids added to the ply's volume, so that the same
-#: fibres fill a smaller share of it.
-POROSITY_DEGRADATIONS: tuple[str, ...] = ('isotropic', 'directional', 'diluted')
+#: :data:`porosity_fe.PorosityDegradation`), the default first.
+#: ``'isotropic'`` projects the Mori-Tanaka tensor of the porous matrix onto
+#: an isotropic one before the Halpin-Tsai ratios; ``'diluted'`` does the same
+#: with the voids added to the ply's volume, so that the same fibres fill a
+#: smaller share of it; ``'directional'`` keeps the tensor transversely
+#: isotropic and degrades each ply constant from its own matrix direction.
+POROSITY_DEGRADATIONS: tuple[str, ...] = ('diluted', 'isotropic', 'directional')
 
 #: Mapping used when ``porosity_degradation=`` is not given, by
 #: :class:`~porosity_fe.fe.solver.FESolver`, ``GlobalAssembler``,
-#: ``build_element_batch``, ``Hex8Element`` and the failure criteria
-#: alike: the historical isotropic projection.
-_DEFAULT_POROSITY_DEGRADATION: PorosityDegradation = 'isotropic'
+#: ``build_element_batch``, ``Hex8Element``, the failure criteria and the
+#: lamination-theory functions alike (``'isotropic'`` before 1.3.0; what a
+#: result that records none used is ``_types._UNRECORDED_POROSITY_DEGRADATION``).
+_DEFAULT_POROSITY_DEGRADATION: PorosityDegradation = 'diluted'
 
 
 def _check_porosity_degradation(porosity_degradation: str) -> str:
@@ -340,8 +341,8 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
         cylindrical one runs along the fibres).
     mat : MaterialProperties
         Material with constituent properties (E_f, E_m, V_f, etc.).
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}, optional
-        Keyword-only. ``'isotropic'`` (default) takes the isotropic
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}, optional
+        Keyword-only, default ``'diluted'`` (below). ``'isotropic'`` takes the isotropic
         (Voigt-average) projection of the Mori-Tanaka tensor, so one
         ``E_m*``, ``G_m*`` and ``nu_m*`` degrade every ply constant:
         ``E33`` by the ratio of ``E22``, ``G13`` and ``G23`` by that of
@@ -669,7 +670,7 @@ def compute_degraded_clt_moduli(material: MaterialProperties | PlyStack,
     ply_angles : list of float  (degrees)
     Vp : float  void volume fraction in [0, 1] (a percent raises ValueError)
     method : str  ignored (kept for API symmetry); always uses Mori-Tanaka.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
         ``'diluted'`` gives the moduli that a test on the porous laminate
         gives, which divides by its own, larger thickness. (The voids are
@@ -721,7 +722,7 @@ def compute_degraded_clt_flexural_modulus(material: MaterialProperties | PlyStac
     ply_angles : list of float  (degrees)
     Vp : float  void volume fraction in [0, 1] (a percent raises ValueError)
     method : str  ignored; always uses Mori-Tanaka.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         Keyword-only; as for :func:`compute_degraded_clt_moduli`.
 
     Returns

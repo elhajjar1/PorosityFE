@@ -12,23 +12,23 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
-- **Voids that thicken the plies (opt-in).** `porosity_degradation='diluted'`: the
-  voids add to the volume of a ply instead of replacing resin, so the same fibres
-  fill `V_f (1 - Vp)` of it and every modulus is that of the porous laminate at its
-  own thickness, as a test measures it.
-  - **What it shows.** With nothing fitted, the mean error over the 13 measured
-    moduli falls from 7.3 to 5.8 %: flexural 10.8 to 7.9 % (assuming no effect:
-    10.9 %), tensile 1.6 to 0.8 %, transverse 4.1 to 3.3 %, shear 11.9 % as before.
+- **Voids that thicken the plies.** `porosity_degradation='diluted'`, now the default
+  (see "Changed"): the voids add to the volume of a ply instead of replacing resin, so
+  the same fibres fill `V_f (1 - Vp)` of it and every modulus is that of the porous
+  laminate at its own thickness, as a test measures it.
   - **How it was checked.** Against a periodic cell with every fibre, the resin and
-    the voids meshed one by one, which has no mixing rule.
+    the voids meshed one by one, which has no mixing rule: within 0.02 on the fibre
+    and transverse moduli up to 6 % voids that are wider than the fibres (0.05 on the
+    transverse one for small voids between them). In-plane shear overshoots there (0.81
+    kept against 0.87).
   - **What is left.** The thickness and the fibre content of the porous coupons are
-    not in the flexure datasets; the two cross-ply studies lose more than anything
-    here explains (theory page on micromechanics, "Diluted fibres").
+    not in the flexure datasets, and the model loses 2.6 % of the flexural modulus
+    where the tests lost 9.2 % on average; the two cross-ply studies lose more than
+    anything here explains (theory page on micromechanics, "Diluted fibres").
   - **Where.** `FESolver`, `compute_degraded_clt_moduli` and
     `compute_degraded_clt_flexural_modulus` (which take the option now), the
     material cards, `run_all_datasets(porosity_degradation=)`,
     `--porosity-degradation` and the app.
-  - **Not changed:** the default, and every result with it, bit for bit.
 - **Established and research methods, apart.** Every method is now in one of two
   sections by what its answer rests on: compared with tests on porous laminates and
   closer to them than assuming that voids do nothing (or standard theory checked
@@ -2443,6 +2443,46 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   `porosity_fe/__init__.py` as the only literal to bump at release.
 
 ### Changed
+- **Voids thicken the plies by default.** `porosity_degradation='diluted'` is now the
+  default of `FESolver`, `compute_degraded_clt_moduli`,
+  `compute_degraded_clt_flexural_modulus`, `refinement_study`,
+  `fe_porosity_uncertainty`, `material_cards` / `degraded_ply`, the validation run,
+  the CLI and the app. It was `'isotropic'`, voids that replace resin, which stays
+  selectable everywhere and gives the earlier numbers exactly (the FE regression
+  check with it forced passes against the old baseline with a deviation of 0).
+  - **What to do.** Give the plies the thickness of the *porous* laminate, voids
+    included. The strength laws already asked for it, since they were fitted to
+    stresses on the coupons' own section. With a void-free thickness the stiffness
+    comes out about 1 % too low per 1 % voids: use `'isotropic'` there.
+  - **Why.** With nothing fitted, the mean error over the 13 measured moduli falls from
+    7.3 to 5.8 % (assuming no effect: 8.2 %): tensile 1.6 to 0.8 %, transverse 4.1 to
+    3.3 %, flexural 10.8 to 7.9 %, shear 11.9 % as before. Eleven sets come closer;
+    the shear modulus of `cinquin_2007_shear` (4.1 to 6.9 %) and the transverse
+    modulus of `stamopoulos_2016` (2.0 to 4.5 %) do not. The validation headline goes
+    from 6.44 to 5.96 % (5.49 to 5.10 % by point), the FE path from 7.20 to 5.71 % on
+    the moduli and 6.67 to 6.56 % on the strengths.
+  - **What moves.** Every stiffness of a porous model, by roughly 1 % per 1 % voids: the
+    compression knockdown of an 8-ply quasi-isotropic T800/epoxy coupon at 3 %
+    uniform voids goes from 0.992 to 0.960. With it the stresses, buckling (a
+    cross-ply strip with 4 % voids keeps 0.956 of its load, not 0.996), the
+    delamination load factors (about 1 % lower), and the first-ply failure in tension
+    (0.777 to 0.793 of the pristine load, because the cracking plies are softer).
+  - **What does not.** Pristine laminates, the empirical knockdowns, the ply strengths
+    and, where the fibres decide, the ultimate loads (within 0.1 %).
+  - **Regression baseline.** Regenerated: 9,192 of its 15,131 values moved. The
+    directional case and, but for the recorded label, the void-free one did not. At
+    front nodes of a delamination that is pressed shut the energy release rate is
+    round-off, and so was whether a toughness is reported there: the check now names
+    those six nodes.
+  - **Older files keep their meaning.** An FE-field JSON or a saved app scenario
+    without a recorded mapping was made with `'isotropic'` and is read as that (the
+    app says so). `POROSITY_DEGRADATIONS` lists the default first.
+  - **Not modelled.** The thermal expansion of the ply is still that of the void-free
+    one; theory puts it about 1 % higher across the fibres per 1 % voids.
+- **What counts as established.** A method must now also account for most of the loss the
+  tests show, not only be closer to them than assuming that voids do nothing. No method
+  changes section: the flexural modulus, now closer in each of its five sets, gets less
+  than a third of the loss and stays a research method.
 - **FE ply strengths follow the calibrated empirical law by default.**
   `strength_degradation='empirical'` is now the default of `FESolver`,
   `refinement_study`, `fe_porosity_uncertainty`, `material_cards` /
@@ -2460,7 +2500,8 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     strength of a porous model. The interior first-ply-failure load of an
     8-ply quasi-isotropic T800/epoxy coupon at 3 % uniform voids goes from
     0.989 to 0.802 of the pristine one in compression, 1.003 to 0.777 in
-    tension and 0.997 to 0.787 in shear.
+    tension and 0.997 to 0.787 in shear (with `porosity_degradation='isotropic'`;
+    the numbers of this entry are from before the change above).
   - **What does not.** Stiffness, displacements, stresses, the knockdown,
     fracture and buckling results, pristine laminates and everything
     empirical. In the regenerated FE regression baseline 3270 values moved,

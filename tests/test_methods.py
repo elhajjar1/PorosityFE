@@ -120,8 +120,9 @@ class TestTheRule:
     @pytest.fixture(scope='class')
     @staticmethod
     def errors():
-        """Mean error in percent of the model and of assuming no effect of the
-        voids, by property, over the datasets."""
+        """By property, over the datasets, in percent: the mean error of the model
+        and of assuming no effect of the voids, and the mean loss of the model
+        and of the tests."""
         from validation.validate_all import run_all_datasets
         found: dict[str, list] = {}
         for dataset in run_all_datasets().values():
@@ -130,7 +131,8 @@ class TestTheRule:
                 measured = np.asarray(entry['experimental'], dtype=float)[kept]
                 predicted = np.asarray(entry['predicted'], dtype=float)[kept]
                 found.setdefault(name, []).append(
-                    [100 * np.mean(np.abs(p - measured) / measured) for p in (predicted, 1.0)])
+                    [100 * np.mean(np.abs(p - measured) / measured) for p in (predicted, 1.0)]
+                    + [100 * np.mean(1.0 - x) for x in (predicted, measured)])
         return {name: np.mean(v, axis=0) for name, v in found.items()}
 
     def test_established_beats_assuming_no_effect(self, errors):
@@ -143,13 +145,14 @@ class TestTheRule:
                  'transverse_tensile_strength', 'flexural_modulus', 'compression_strength',
                  'shear_strength', 'shear_modulus']
         for name, row in zip(names, rows, strict=True):
-            assert errors[name] == pytest.approx(row, abs=0.051), name
+            assert errors[name][:2] == pytest.approx(row, abs=0.051), name
             if name.endswith('strength') or name == 'ilss':
                 assert errors[name][0] < 0.5 * errors[name][1]
-            elif name != 'flexural_modulus':
-                assert errors[name][0] < errors[name][1]
+            assert errors[name][0] < errors[name][1]
+            if name != 'flexural_modulus':
+                assert errors[name][2] > 0.5 * errors[name][3], name
 
-    def test_the_flexural_modulus_does_not(self, errors):
+    def test_the_flexural_modulus_misses_most_of_the_loss(self, errors):
         """Why it is a research method. If this fails the model has improved."""
-        assert errors['flexural_modulus'][0] > 0.95 * errors['flexural_modulus'][1]
+        assert errors['flexural_modulus'][2:] == pytest.approx([2.6, 9.2], abs=0.05)
         assert method('flexure').section == 'research'

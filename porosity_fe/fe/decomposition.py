@@ -188,7 +188,7 @@ def knockdown_decomposition(
         crack-face pairs in contact.
     formulation : {'hex8i', 'hex8'}
         Element formulation, as :class:`~porosity_fe.FESolver`.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         Porosity degradation mapping, as :class:`~porosity_fe.FESolver`,
         for all three solves (the same value as ``total``'s solve).
     total : FieldResults, optional

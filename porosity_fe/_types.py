@@ -56,22 +56,26 @@ FELoadingMode = Literal['compression', 'tension', 'shear', 'ilss',
 FEFormulation = Literal['hex8', 'hex8i']
 
 #: How the FE path turns the local porosity into a degraded ply stiffness
-#: and degraded ply strengths (:class:`~porosity_fe.fe.solver.FESolver`,
-#: ``porosity_degradation=``): ``'isotropic'`` (the default), which
-#: projects the Mori-Tanaka tensor of the porous matrix onto an isotropic
-#: one before the Halpin-Tsai ratios and scales every matrix strength by
+#: (:class:`~porosity_fe.fe.solver.FESolver` and the lamination-theory
+#: functions, ``porosity_degradation=``): ``'diluted'`` (the default), for voids
+#: that add to the volume of the ply: the Mori-Tanaka tensor of the porous matrix
+#: is projected onto an isotropic one before the Halpin-Tsai ratios, and the same
+#: fibres fill ``V_f (1 - Vp)`` of a thicker ply, so every stiffness is that of the
+#: porous laminate at its own thickness, which is what a test measures;
+#: ``'isotropic'``, the default before 1.3.0, the same for voids that replace resin
+#: (``V_f`` stays: the stiffness at the thickness of the void-free laminate); or
+#: ``'directional'``, as ``'isotropic'`` but keeping the transversely isotropic
+#: Mori-Tanaka tensor, which degrades each ply constant from its own matrix
+#: direction and scales ``Z_t``, ``S_13`` and ``S_23`` by their own stiffness
+#: ratios (delamination plan 1.4). The first two scale every matrix strength by
 #: the in-plane ratio ``r_m``, so a void's shape changes the amount of the
-#: degradation but not its direction; or ``'directional'``, which keeps
-#: the transversely isotropic Mori-Tanaka tensor, degrades each ply
-#: constant from its own matrix direction and scales ``Z_t``, ``S_13`` and
-#: ``S_23`` by their own stiffness ratios (delamination plan 1.4). Both
-#: give the same result for spherical voids. ``'diluted'`` is ``'isotropic'``
-#: for voids that add to the volume of the ply instead of replacing resin: the
-#: same fibres fill ``V_f (1 - Vp)`` of a thicker ply, so every stiffness is
-#: that of the porous laminate at its own thickness, which is what a test
-#: measures; it changes no strength. Source of truth:
+#: degradation but not its direction; ``'isotropic'`` and ``'directional'`` agree
+#: for spherical voids. Source of truth:
 #: ``porosity_fe.homogenization.POROSITY_DEGRADATIONS``.
-PorosityDegradation = Literal['isotropic', 'directional', 'diluted']
+PorosityDegradation = Literal['diluted', 'isotropic', 'directional']
+#: The mapping behind a result or a saved scenario that does not record one: it was
+#: written when ``'isotropic'`` was the only one. Never the default.
+_UNRECORDED_POROSITY_DEGRADATION: PorosityDegradation = 'isotropic'
 
 #: How the FE path turns the local porosity into degraded ply strengths
 #: (:class:`~porosity_fe.fe.solver.FESolver`, ``strength_degradation=``):
