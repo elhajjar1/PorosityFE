@@ -1070,6 +1070,10 @@ def envelope_summary(out: dict) -> tuple[list, list[dict], str]:
         f"beside the "
         f"same laminate without voids. First-ply failure is not the strength of a "
         f"multidirectional laminate, and the model has no free edge.")
+    if envelope.delta_T is not None:
+        caption += (f" The residual stress of the {envelope.delta_T:g} K temperature "
+                    f"change is under every load; alone it is at a failure index of "
+                    f"{envelope.residual_failure_index:.3f}.")
     return rows, table, caption
 
 
@@ -1139,6 +1143,9 @@ def progressive_summary(out) -> tuple[list, list[dict], str]:
                     "calibrated law in the sidebar for the effect of porosity.")
     if limited:
         caption += " The step limit was reached, so the load is a lower bound."
+    if out.delta_T is not None:
+        caption += (f" The residual stress of the {out.delta_T:g} K temperature change is "
+                    f"under the load, and cracked plies let go of their share of it.")
     return rows, table, caption
 
 

@@ -88,12 +88,20 @@ from ..io import (
 )
 from ..mesh import CompositeMesh
 from ..ply_stack import element_materials
-from . import _knockdown, _postprocess, failure
+from . import _knockdown, _postprocess, _thermal, failure
 from ._constrained_solve import free_dof_system, solve_constrained
-from ._load_cases import apply_boundary_conditions
+from ._load_cases import _check_delta_T, apply_boundary_conditions
 from .assembler import BoundaryHandler, GlobalAssembler, _mesh_ties
+from .batch import assemble_load_vector, thermal_stress_moduli
 from .fiber_fracture import FRACTURE_LOADINGS, FiberBand
-from .in_plane import _MIN_DIRECTIONS, IN_PLANE_RESULTANTS, _plane
+from .in_plane import (
+    _MIN_DIRECTIONS,
+    IN_PLANE_RESULTANTS,
+    _finite,
+    _plane,
+    lamina_cte,
+    thermal_state,
+)
 from .ply_cracking import N_LEVELS, PlyCracks, next_level
 
 if TYPE_CHECKING:
@@ -195,7 +203,8 @@ class ProgressiveFailure:
     Stresses are laminate averages (MPa) along the load: the coupon's axial
     or shear stress, or the length of ``(N_x, N_y, N_xy) / thickness`` for
     in-plane resultants. Strains are the ones that do work with them, so
-    ``stress = modulus * strain``.
+    ``stress = modulus * strain`` (less :attr:`released_strain` with a
+    ``delta_T``).
 
     Attributes
     ----------
@@ -238,6 +247,13 @@ class ProgressiveFailure:
         the highest load, with ``matrix_cracking='density'``.
     fiber_fracture_energy : float or None
         N/mm, as given.
+    delta_T : float or None
+        Temperature change (K) whose residual stress is under the load.
+    released_strain : np.ndarray or None
+        ``(n_steps + 1,)`` how far the unloaded laminate has moved along the
+        load at each step (and after the last), its failed plies having let
+        go of their share of the residual stress. ``stress = modulus *
+        (strain - released_strain)``; zeros without a ``delta_T``.
     failure_criterion, strength_degradation, porosity_degradation : str
         As in :class:`~porosity_fe.FESolver`.
     thickness : float
@@ -273,6 +289,8 @@ class ProgressiveFailure:
     matrix_cracking: str = 'discount'
     crack_density: np.ndarray | None = field(default=None, repr=False)
     fiber_fracture_energy: float | None = None
+    delta_T: float | None = None
+    released_strain: np.ndarray | None = field(default=None, repr=False)
 
     @property
     def n_steps(self) -> int:
@@ -308,14 +326,21 @@ class ProgressiveFailure:
 
     @property
     def reserve(self) -> float:
-        """Ultimate over first-failure load: what is left after it."""
+        """Ultimate over first-failure load: what is left after it
+        (``inf`` where a residual stress causes the first failure at no
+        load, 1 where it leaves nothing either)."""
+        if self.first_ply_stress == 0.0:
+            return math.inf if self.ultimate_stress > 0.0 else 1.0
         return self.ultimate_stress / self.first_ply_stress
 
     @property
     def retention(self) -> float | None:
-        """Ultimate load over the pristine laminate's."""
-        return None if self.pristine is None else \
-            self.ultimate_stress / self.pristine.ultimate_stress
+        """Ultimate load over the pristine laminate's (``nan`` where a
+        residual stress leaves that one none)."""
+        if self.pristine is None:
+            return None
+        reference = self.pristine.ultimate_stress
+        return self.ultimate_stress / reference if reference > 0.0 else math.nan
 
     def curve(self) -> tuple[np.ndarray, np.ndarray]:
         """Strain and stress of the path a displacement-controlled test
@@ -327,14 +352,17 @@ class ProgressiveFailure:
                 continue
             if held > 0.0:
                 x.append(held)
-                y.append(held * float(self.modulus[k]))
+                y.append((held - self._released(k)) * float(self.modulus[k]))
             held = float(self.strain[k])
             x.append(held)
             y.append(float(self.stress[k]))
         if self.stop == 'collapsed':
             x.append(held)
-            y.append(held * self.residual_modulus)
+            y.append((held - self._released(self.n_steps)) * self.residual_modulus)
         return np.array(x), np.array(y)
+
+    def _released(self, step: int) -> float:
+        return 0.0 if self.released_strain is None else float(self.released_strain[step])
 
     def summary(self) -> dict[str, Any]:
         """The result as plain Python values, for a report or an export."""
@@ -349,6 +377,7 @@ class ProgressiveFailure:
             'max_crack_density': None if self.crack_density is None
             else float(self.crack_density.max()),
             'fiber_fracture_energy': self.fiber_fracture_energy,
+            'delta_T_K': self.delta_T,
             'collapse': self.collapse, 'load_tolerance': self.load_tolerance,
             'thickness': self.thickness,
             'n_steps': self.n_steps, 'stop': self.stop,
@@ -356,15 +385,17 @@ class ProgressiveFailure:
             'ultimate_stress': self.ultimate_stress,
             'ultimate_strain': self.ultimate_strain,
             'ultimate_mode': self.ultimate_mode,
-            'reserve': self.reserve,
+            'reserve': _finite(self.reserve),
             'steps': {
                 'strain': self.strain.tolist(), 'stress': self.stress.tolist(),
                 'modulus': self.modulus.tolist(), 'mode': list(self.mode),
                 'ply_angle': self.ply_angle.tolist(),
+                'released_strain': [self._released(k) for k in range(self.n_steps)],
                 'n_failed': {name: self.n_failed[:, k].tolist()
                              for k, name in enumerate(DAMAGE_MODES)},
             },
-            'retention': self.retention,
+            'retention': None if self.retention is None
+            or not math.isfinite(self.retention) else self.retention,
             'pristine': None if self.pristine is None else self.pristine.summary(),
         }
         return out
@@ -412,7 +443,8 @@ class _DamagedModel:
     def __init__(self, fe_solver: FESolver, mesh: CompositeMesh, discount: PlyDiscount,
                  solver: Literal['direct', 'cg', 'minres'], rtol: float,
                  matrix_cracking: str = 'discount', loading: str | None = None,
-                 fiber_fracture_energy: float | None = None) -> None:
+                 fiber_fracture_energy: float | None = None,
+                 delta_T: float | None = None) -> None:
         self.mesh = mesh
         self.cracks = PlyCracks(mesh, fe_solver._laminate) \
             if matrix_cracking == 'density' else None
@@ -420,6 +452,9 @@ class _DamagedModel:
         self.radii = fe_solver.porosity_field.void_shape_radii
         self.porosity_degradation = fe_solver.porosity_degradation
         self.strength_degradation = fe_solver.strength_degradation
+        #: The temperature change and the lamina CTEs of its residual stress.
+        self.delta_T = delta_T
+        self._alpha = None if delta_T is None else lamina_cte(fe_solver)
         self._factors = discount._factors
         self._assembler = GlobalAssembler(
             mesh, self.laminate, fe_solver.porosity_field,
@@ -507,17 +542,39 @@ class _DamagedModel:
                                                self.mesh, u)[1]
         return u, stress
 
-    def coupon(self, loading: str, damage: _Damage) -> tuple[np.ndarray, float]:
-        """Ply stresses at a unit applied strain, and the modulus."""
+    def coupon(self, loading: str, damage: _Damage
+               ) -> tuple[np.ndarray, float, np.ndarray | None, float]:
+        """Ply stresses at a unit applied strain, the modulus, and of
+        ``delta_T`` the residual stress and the strain along the load: those of
+        the coupon standing free with its failed plies, as in
+        :meth:`FESolver.solve`."""
         self._apply(damage)
         strain = -1.0 if loading == 'compression' else 1.0
         constrained, F = apply_boundary_conditions(self._bcs, loading, strain, 0.0)
         u, stress = self._field(constrained, F)
         volume = float(self.mesh.L_x * self.mesh.L_y * self.mesh.L_z)
-        return stress, float(u @ (self._assembler.stiffness() @ u)) / volume
+        modulus = float(u @ (self._assembler.stiffness() @ u)) / volume
+        if self.delta_T is None:
+            return stress, modulus, None, 0.0
+        assert self._alpha is not None
+        batch = self._assembler.element_batch()
+        solved = _thermal.unit_solution(
+            self._assembler.stiffness(), batch, self.mesh, self._bcs.free_bcs(),
+            self._alpha, solve=self._solve)
+        # The free strain that works with the load, by reciprocity: the work
+        # of the thermal load through the displacement the load causes.
+        thermal_load = assemble_load_vector(batch, batch.thermal_loads(
+            thermal_stress_moduli(batch, self.mesh, self._alpha)), len(u))
+        return (stress, modulus,
+                self.delta_T * _postprocess.rotate_to_local(self.mesh.ply_angles,
+                                                            solved.stress_global),
+                self.delta_T * float(u @ thermal_load) / (modulus * volume))
 
-    def in_plane(self, damage: _Damage) -> tuple[np.ndarray, np.ndarray]:
-        """Ply stresses of the three unit laminate strains, and ``A``."""
+    def in_plane(self, damage: _Damage
+                 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, np.ndarray]:
+        """Ply stresses of the three unit laminate strains, ``A``, and of
+        ``delta_T`` the residual stress and the laminate strain: those of the
+        laminate held flat and free of resultants, with its failed plies."""
         self._apply(damage)
         u, stress = [], []
         for strain in np.eye(3):
@@ -527,12 +584,21 @@ class _DamagedModel:
         states = np.stack(u)
         A = states @ (self._assembler.stiffness() @ states.T) \
             / float(self.mesh.L_x * self.mesh.L_y)
-        return np.stack(stress), 0.5 * (A + A.T)
+        A = 0.5 * (A + A.T)
+        if self.delta_T is None:
+            return np.stack(stress), A, None, np.zeros(3)
+        assert self._alpha is not None
+        free = thermal_state(
+            self._assembler.stiffness(), self._assembler.element_batch(), self.mesh,
+            self._bcs, self._solve, states, A, self._alpha)
+        return (np.stack(stress), A, self.delta_T * free.stress_local,
+                self.delta_T * free.expansion)
 
 
-#: Ply stresses for a unit strain along the load, and the modulus, of a
-#: damaged model.
-_State = Callable[[_Damage], tuple[np.ndarray, float]]
+#: Of a damaged model: ply stresses for a unit strain along the load, the
+#: modulus, and the residual stress and strain along the load of ``delta_T``
+#: (``None`` and 0 without one).
+_State = Callable[[_Damage], tuple[np.ndarray, float, np.ndarray | None, float]]
 
 
 def _failures(model: _DamagedModel, stress: np.ndarray, damage: _Damage,
@@ -608,21 +674,25 @@ def _advance(model: _DamagedModel, damage: _Damage, stress: np.ndarray,
     return _Damage(failed, level, closed, fiber), kind
 
 
-def _solve_state(state: _State, damage: _Damage) -> tuple[np.ndarray, float, _Damage]:
-    """Stresses and modulus of ``damage`` with the cracks closed that the
-    load holds closed."""
-    stress, modulus = state(damage)
+def _solve_state(state: _State, damage: _Damage, held: float = 0.0
+                 ) -> tuple[np.ndarray, float, np.ndarray | None, float, _Damage]:
+    """``state(damage)`` with the cracks closed that the load holds closed:
+    the load alone, or with a residual stress the two at ``held``, the strain
+    reached less the unloaded, undamaged laminate's."""
+    stress, modulus, residual, free = state(damage)
     if not damage.level.any():
-        return stress, modulus, damage
+        return stress, modulus, residual, free, damage
     for _ in range(_MAX_CLOSURE):
-        across = stress[:, :, 1].mean(axis=1)
+        total = stress if residual is None else \
+            residual + max(held - free, 0.0) * stress
+        across = total[:, :, 1].mean(axis=1)
         clear = (damage.level > 0) & (np.abs(across) > _NEITHER * np.abs(across).max())
         closed = np.where(clear, across < 0.0, damage.closed)
         if np.array_equal(closed, damage.closed):
             break
         damage = replace(damage, closed=closed)
-        stress, modulus = state(damage)
-    return stress, modulus, damage
+        stress, modulus, residual, free = state(damage)
+    return stress, modulus, residual, free, damage
 
 
 def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: float,
@@ -633,21 +703,29 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
     n = mesh.n_elements
     damage = _Damage.none(n)
     rows: dict[str, list] = {key: [] for key in (
-        'strain', 'stress', 'modulus', 'n_failed', 'mode', 'element')}
-    held = peak = 0.0
+        'strain', 'stress', 'modulus', 'released_strain', 'n_failed', 'mode', 'element')}
+    held = peak = cooled = shift = 0.0
     at_peak, best, stop = damage, 0, 'max_steps'
     modulus = float('nan')
     for step in range(max_steps + 1):
-        stress, modulus, damage = _solve_state(state, damage)
-        if step and held * modulus < collapse * peak:
+        stress, modulus, residual, free, damage = _solve_state(state, damage, held + cooled)
+        if not step:
+            cooled = free
+        # Failed plies let go of their share of the residual stress, which
+        # moves the unloaded laminate: ``shift`` along the load. The load
+        # is on what is left of the strain reached.
+        shift = free - cooled
+        if peak > 0.0 and (held - shift) * modulus < collapse * peak:
             stop = 'collapsed'
             break
         if step == max_steps:
             break
         carried = model.carried(stress, damage)
+        # The residual stress stays as the load grows on top of it.
+        prestress = None if residual is None else model.carried(residual, damage)
         factors = failure._element_load_factors(
             carried, mesh.porosity, mesh.elements, model.laminate, model.radii,
-            criterion, mesh.void_elements,
+            criterion, mesh.void_elements, prestress_local=prestress,
             porosity_degradation=model.porosity_degradation,
             element_material_ids=getattr(mesh, 'elem_material_ids', None),
             strength_degradation=model.strength_degradation, minimum_only=True)
@@ -657,12 +735,13 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
             break
         if strain * modulus > peak:
             peak, best, at_peak = strain * modulus, step, damage
-        level = max(held, strain) * (1.0 + tolerance)
-        hit, kind, index, modes = _failures(model, level * carried, damage, criterion)
+        level = max(held - shift, strain) * (1.0 + tolerance)
+        reached = level * carried if prestress is None else prestress + level * carried
+        hit, kind, index, modes = _failures(model, reached, damage, criterion)
         first = int(np.argmin(factors))
         hit[first] = True
         before = damage
-        damage, kind = _advance(model, damage, level * carried, hit, kind)
+        damage, kind = _advance(model, damage, reached, hit, kind)
         # Name the step after a failure that is final, if there is one, not
         # after a ply that cracks a little further.
         if model.cracks is not None or model.band is not None:
@@ -670,14 +749,15 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
                                    | (damage.fiber > before.fiber) & hit)
             if final.size and first not in final:
                 first = int(final[np.argmax(index[final])])
-        rows['strain'].append(strain)
+        rows['strain'].append(strain + shift)
         rows['stress'].append(strain * modulus)
         rows['modulus'].append(modulus)
+        rows['released_strain'].append(shift)
         rows['n_failed'].append([int(np.count_nonzero(hit & (kind == k)))
                                  for k in range(3)])
         rows['mode'].append(modes[first])
         rows['element'].append(first)
-        held = max(held, strain)
+        held = max(held, strain + shift)
         logger.debug("Progressive failure step %d: strain %.4g, stress %.4g MPa, "
                      "%d element(s) fail (%s).", step, strain, strain * modulus,
                      np.count_nonzero(hit), modes[first])
@@ -694,6 +774,7 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
     return {
         'strain': np.array(rows['strain']), 'stress': np.array(rows['stress']),
         'modulus': np.array(rows['modulus']),
+        'released_strain': np.append(rows['released_strain'], shift),
         'n_failed': np.array(rows['n_failed'], dtype=int),
         'mode': tuple(rows['mode']), 'element': element,
         'ply_angle': np.asarray(mesh.ply_angles, dtype=float)[element],
@@ -804,7 +885,7 @@ def progressive_failure(
         failure_criterion: Literal['max_stress', 'hashin', 'larc04'] = 'max_stress',
         discount: PlyDiscount | None = None,
         matrix_cracking: Literal['discount', 'density'] = 'discount',
-        fiber_fracture_energy: float | None = None,
+        fiber_fracture_energy: float | None = None, delta_T: float | None = None,
         reference: bool = True, collapse: float = 0.5, load_tolerance: float = 0.02,
         max_steps: int = 300,
         solver: Literal['direct', 'cg', 'minres'] = 'direct', rtol: float = 1e-9,
@@ -850,6 +931,16 @@ def progressive_failure(
         across the net section, and soften instead of letting go. It is a
         measured property and has no default: 81.5 in tension and 106.3 in
         compression for IM7/8552 (Camanho, Maimi and Davila, 2007).
+    delta_T : float, optional
+        Temperature change from the stress-free state in K, negative for a
+        cool-down. Its residual stress is then under every load, and is
+        solved again as plies fail, since a cracked ply lets go of its share
+        of it. With ``resultants`` it is that of the laminate held flat; with
+        ``loading`` that of the coupon standing free, as in
+        :meth:`~porosity_fe.FESolver.solve`, which doubles the work. Strains
+        and stresses are the load's, from the cooled laminate, and a failure
+        at no load is one the residual stress causes by itself. Needs the
+        lamina CTEs and one element layer per ply. Never inferred.
     reference : bool
         Follow the pristine laminate too, for
         :attr:`ProgressiveFailure.retention` (doubles the work).
@@ -880,6 +971,11 @@ def progressive_failure(
             f"got {loading!r}.")
     direction = None if resultants is None else _checked_direction(resultants)
     _check_fiber_fracture(fe_solver.mesh, fiber_fracture_energy, loading, failure_criterion)
+    dT = _check_delta_T('progressive failure', delta_T, fe_solver._laminate)
+    if dT is not None:
+        _thermal.check_layup_for_thermal(fe_solver.mesh, fe_solver.material,
+                                         fe_solver.formulation, False,
+                                         held_flat=direction is not None)
     discount = _check_options(fe_solver, failure_criterion, discount, matrix_cracking,
                               collapse, load_tolerance, max_steps)
     mesh = fe_solver.mesh
@@ -889,19 +985,19 @@ def progressive_failure(
 
     def path(on: CompositeMesh, pristine: ProgressiveFailure | None) -> ProgressiveFailure:
         model = _DamagedModel(fe_solver, on, discount, solver, rtol, matrix_cracking,
-                              loading, fiber_fracture_energy)
+                              loading, fiber_fracture_energy, dT)
         thickness = float(on.L_z)
 
-        def state(damage: _Damage) -> tuple[np.ndarray, float]:
+        def state(damage: _Damage) -> tuple[np.ndarray, float, np.ndarray | None, float]:
             if direction is None:
                 assert loading is not None
                 return model.coupon(loading, damage)
-            units, A = model.in_plane(damage)
+            units, A, residual, free = model.in_plane(damage)
             strain = np.linalg.solve(A, direction)
             # The strain that works with the load: N = L n, so e = n . strain.
             compliance = float(direction @ strain)
             return (np.tensordot(strain / compliance, units, axes=1),
-                    1.0 / (compliance * thickness))
+                    1.0 / (compliance * thickness), residual, float(direction @ free))
 
         found = _follow(model, state, criterion=failure_criterion, collapse=collapse,
                         tolerance=load_tolerance, max_steps=int(max_steps))
@@ -918,7 +1014,7 @@ def progressive_failure(
             collapse=float(collapse), load_tolerance=float(load_tolerance),
             discount=discount, matrix_cracking=matrix_cracking,
             fiber_fracture_energy=None if fiber_fracture_energy is None
-            else float(fiber_fracture_energy),
+            else float(fiber_fracture_energy), delta_T=dT,
             failure_criterion=failure_criterion,
             strength_degradation=fe_solver.strength_degradation,
             porosity_degradation=fe_solver.porosity_degradation,
@@ -966,6 +1062,8 @@ class UltimateEnvelope:
         The stiffness a failed ply keeps.
     matrix_cracking : str
         ``'discount'`` or ``'density'``, as given.
+    delta_T : float or None
+        Temperature change (K) whose residual stress is under every load.
     collapse, load_tolerance : float
         As given to :func:`ultimate_envelope`.
     failure_criterion, strength_degradation, porosity_degradation : str
@@ -990,6 +1088,7 @@ class UltimateEnvelope:
     porosity_degradation: str
     thickness: float
     matrix_cracking: str = 'discount'
+    delta_T: float | None = None
 
     def _points(self, factors: np.ndarray) -> np.ndarray:
         return factors[:, None] * _unit(self.angles)
@@ -1011,13 +1110,20 @@ class UltimateEnvelope:
 
     @property
     def retention(self) -> np.ndarray:
-        """Ultimate load over the pristine laminate's, along each direction."""
-        return self.load_factors / self.pristine_load_factors
+        """Ultimate load over the pristine laminate's, along each direction
+        (``nan`` where a residual stress leaves that one none)."""
+        reference = self.pristine_load_factors
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return np.where(reference > 0.0, self.load_factors / reference, np.nan)
 
     @property
     def reserve(self) -> np.ndarray:
-        """Ultimate over first-ply-failure load, along each direction."""
-        return self.load_factors / self.first_ply_load_factors
+        """Ultimate over first-ply-failure load, along each direction
+        (``inf`` where a residual stress causes the first failure at no
+        load, 1 where it leaves nothing either)."""
+        first, load = self.first_ply_load_factors, self.load_factors
+        with np.errstate(divide='ignore', invalid='ignore'):
+            return np.where(first > 0.0, load / first, np.where(load > 0.0, np.inf, 1.0))
 
     @property
     def axes(self) -> dict[str, dict[str, float]]:
@@ -1036,8 +1142,11 @@ class UltimateEnvelope:
 
     def min_retention(self) -> tuple[float, float]:
         """The lowest :attr:`retention` and its direction in degrees."""
-        k = int(np.argmin(self.retention))
-        return float(self.retention[k]), float(np.degrees(self.angles[k]))
+        retention = self.retention
+        if np.all(np.isnan(retention)):
+            return math.nan, math.nan
+        k = int(np.nanargmin(retention))
+        return float(retention[k]), float(np.degrees(self.angles[k]))
 
     def summary(self) -> dict[str, Any]:
         """The envelope as plain Python values, for a report or an export."""
@@ -1049,6 +1158,7 @@ class UltimateEnvelope:
             'porosity_degradation': self.porosity_degradation,
             'discount': self.discount.to_dict(),
             'matrix_cracking': self.matrix_cracking,
+            'delta_T_K': self.delta_T,
             'collapse': self.collapse, 'load_tolerance': self.load_tolerance,
             'thickness': self.thickness,
             'angles_deg': np.degrees(self.angles).tolist(),
@@ -1057,9 +1167,12 @@ class UltimateEnvelope:
             'first_ply_load_factors': self.first_ply_load_factors.tolist(),
             'pristine_first_ply_load_factors':
                 self.pristine_first_ply_load_factors.tolist(),
-            'retention': self.retention.tolist(), 'reserve': self.reserve.tolist(),
-            'mode': list(self.mode), 'stop': list(self.stop), 'axes': self.axes,
-            'min_retention': {'value': lowest, 'angle_deg': direction},
+            'retention': [_finite(v) for v in self.retention],
+            'reserve': [_finite(v) for v in self.reserve],
+            'mode': list(self.mode), 'stop': list(self.stop),
+            'axes': {name: {key: _finite(v) for key, v in point.items()}
+                     for name, point in self.axes.items()},
+            'min_retention': {'value': _finite(lowest), 'angle_deg': _finite(direction)},
         }
 
 
@@ -1088,6 +1201,7 @@ def ultimate_envelope(
         failure_criterion: Literal['max_stress', 'hashin', 'larc04'] = 'max_stress',
         discount: PlyDiscount | None = None,
         matrix_cracking: Literal['discount', 'density'] = 'discount',
+        delta_T: float | None = None,
         collapse: float = 0.5, load_tolerance: float = 0.02, max_steps: int = 300,
         solver: Literal['direct', 'cg', 'minres'] = 'direct', rtol: float = 1e-9,
 ) -> UltimateEnvelope:
@@ -1115,13 +1229,16 @@ def ultimate_envelope(
         n[columns] = _unit(np.array([angle]))[0]
         return progressive_failure(
             fe_solver, resultants=n, failure_criterion=failure_criterion,
-            discount=discount, matrix_cracking=matrix_cracking, collapse=collapse,
-            load_tolerance=load_tolerance, max_steps=max_steps, solver=solver, rtol=rtol)
+            discount=discount, matrix_cracking=matrix_cracking, delta_T=delta_T,
+            collapse=collapse, load_tolerance=load_tolerance, max_steps=max_steps,
+            solver=solver, rtol=rtol)
 
     # Work in the plane scaled by the loads on the axes, in which the outline
     # is about as wide as it is high: a direction is its phase there.
     axes = [follow(angle) for angle in 0.5 * np.pi * np.arange(4)]
     size = [0.5 * (axes[k].ultimate_stress + axes[k + 2].ultimate_stress) for k in (0, 1)]
+    # A residual stress can leave no strength along an axis.
+    size = [value if value > 0.0 else max(*size, 1.0) for value in size]
     paths = dict(zip(0.5 * np.pi * np.arange(4), axes, strict=True))
 
     def angle_of(phase: float) -> float:
@@ -1159,4 +1276,4 @@ def ultimate_envelope(
         load_tolerance=float(load_tolerance), failure_criterion=failure_criterion,
         strength_degradation=fe_solver.strength_degradation,
         porosity_degradation=fe_solver.porosity_degradation, thickness=thickness,
-        matrix_cracking=matrix_cracking)
+        matrix_cracking=matrix_cracking, delta_T=found[0].delta_T)

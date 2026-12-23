@@ -855,7 +855,8 @@ class FESolver:
             strength_degradation=strength_rule,
         )
 
-    def in_plane(self, *, solver: Literal['direct', 'cg', 'minres'] = 'direct',
+    def in_plane(self, *, delta_T: float | None = None,
+                 solver: Literal['direct', 'cg', 'minres'] = 'direct',
                  rtol: float = 1e-9) -> InPlaneResponse:
         """Response of this model to combined in-plane loading.
 
@@ -868,7 +869,9 @@ class FESolver:
         (:meth:`InPlaneResponse.results`), and first-ply-failure envelopes
         (:meth:`InPlaneResponse.failure_envelope`). Three solves on one
         factorization, which the ``'shear'`` load case shares; see
-        :func:`~porosity_fe.in_plane_response`.
+        :func:`~porosity_fe.in_plane_response`. With ``delta_T`` (K from
+        the stress-free state, negative for a cool-down) every state and
+        envelope carries the residual stress of the laminate held flat.
 
         Examples
         --------
@@ -881,17 +884,18 @@ class FESolver:
         >>> biaxial = response.results(resultants=(200.0, 100.0, 0.0))   # N/mm  # doctest: +SKIP
         >>> envelope = response.failure_envelope(('Nx', 'Ny'))      # doctest: +SKIP
         """
-        return _in_plane.in_plane_response(self, solver=solver, rtol=rtol)
+        return _in_plane.in_plane_response(self, delta_T=delta_T, solver=solver, rtol=rtol)
 
     def failure_envelope(self, plane: Sequence[str] | str = ('Nx', 'Ny'),
-                         n_directions: int = 72, *,
+                         n_directions: int = 72, *, delta_T: float | None = None,
                          solver: Literal['direct', 'cg', 'minres'] = 'direct',
                          rtol: float = 1e-9, **envelope_kwargs) -> FailureEnvelope:
         """First-ply-failure envelope of this model over a plane of stress
         resultants, beside the pristine laminate's:
-        ``self.in_plane().failure_envelope(...)``. Keep the response of
+        ``self.in_plane().failure_envelope(...)``, with the residual stress
+        of ``delta_T`` if one is given. Keep the response of
         :meth:`in_plane` to draw several planes from one set of solves."""
-        return self.in_plane(solver=solver, rtol=rtol).failure_envelope(
+        return self.in_plane(delta_T=delta_T, solver=solver, rtol=rtol).failure_envelope(
             plane, n_directions, **envelope_kwargs)
 
     def progressive_failure(self, loading: str | None = None, *,

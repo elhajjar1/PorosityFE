@@ -233,7 +233,9 @@ is superposition. `A = U K U^T / (L_x L_y)`. With porosity that does not
 vary in the plane it is lamination theory, which the tests check to 1e-10;
 keep that check when touching it. Envelope directions are spaced along the
 pristine outline (never assume evenly spaced angles), the uniaxial four
-always included. It refuses a delaminated mesh and takes no `delta_T`.
+always included. It refuses a delaminated mesh. With `delta_T` the residual
+state (`thermal_state`) is the laminate's held flat and free of resultants, not
+the free-standing one of `_thermal.unit_solution`.
 
 ### Progressive failure
 
@@ -267,6 +269,10 @@ spreads and nothing converges. The staircase's peaks must lie on the law (an
 energy-averaged step hardens on fine meshes) and the band reads the element
 mean of the fibre stress. The energy has no default. The published open-hole
 strengths are behind `POROSITY_FE_NOTCH_BENCH=1` (`tests/test_fiber_fracture.py`).
+With `delta_T` the residual stress is solved again for every damage state and is
+the prestress of the load factors; the strain reached is compared in total strain
+(`released_strain` is what failed plies let go of), and
+`tests/test_thermal_failure.py` checks every step against lamination theory.
 
 ### Hybrid laminates
 

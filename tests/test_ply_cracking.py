@@ -376,17 +376,17 @@ class TestLoadPath:
         damage = dataclasses.replace(progressive._Damage.none(4), level=np.full(4, 5))
 
         def state(d):
-            stress, A = model.in_plane(d)
+            stress, A, *_ = model.in_plane(d)
             strain = np.linalg.solve(A, [-1.0, 0.0, 0.0])
-            return np.tensordot(strain, stress, axes=1), 1.0
+            return np.tensordot(strain, stress, axes=1), 1.0, None, 0.0
 
-        stress, _, found = progressive._solve_state(state, damage)
+        stress, *_, found = progressive._solve_state(state, damage)
         assert np.all(stress[:, :, 1] < 0) and np.all(found.closed)
         kept, factor = model.cracks.state(found.level, found.closed)
         assert np.all(kept[:, 1] == 1) and np.all(factor[:, 1] == 1)
         assert np.all(kept[:, 5] < 1) and np.all(factor[:, 5] > 1)
         opened = progressive._solve_state(
-            lambda d: (-state(d)[0], 1.0), dataclasses.replace(found))[2]
+            lambda d: (-state(d)[0], 1.0, None, 0.0), dataclasses.replace(found))[-1]
         assert not opened.closed.any()
 
     @pytest.mark.parametrize('criterion', ['max_stress', 'hashin', 'larc04'])

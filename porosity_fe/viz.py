@@ -50,6 +50,8 @@ def _progressive_note(result) -> str:
     energy = getattr(result, 'fiber_fracture_energy', None)
     if energy is not None:
         note += f", fibre fracture energy {energy:g} N/mm"
+    if result.delta_T is not None:
+        note += f", residual stress of {result.delta_T:g} K"
     if result.matrix_cracking == 'density':
         return f"{note}; matrix cracking by crack density"
     keep = result.discount
@@ -536,6 +538,8 @@ class FEVisualizer:
         if envelope.fixed != 0.0:
             fixed = symbol[envelope.fixed_resultant]
             note += f"; ${letter}_{{{fixed}}}$ = {envelope.fixed * scale:.3g} {unit}"
+        if envelope.delta_T is not None:
+            note += f"; residual stress of {envelope.delta_T:g} K"
         ax.text(0.0, 1.015, note, transform=ax.transAxes, ha='left', va='bottom',
                 fontsize=9, color=_ENVELOPE_NOTE)
         plt.tight_layout()

@@ -863,11 +863,17 @@ def envelope_unavailable_reason(result: dict) -> str | None:
     return None
 
 
+def _residual_delta_T(cfg: dict) -> float | None:
+    """The temperature change whose residual stress an analysis puts under its
+    mechanical load; ``None`` without one."""
+    return cfg.get("delta_T") if cfg.get("thermal_mode", "off") == "combined" else None
+
+
 def run_envelope(result: dict, plane: str) -> dict:
     """The first-ply-failure envelope of an analysis' coupon over ``plane``
-    (a key of :data:`ENVELOPE_PLANES`), with the analysis' criterion and
-    strength rule: ``{"response": InPlaneResponse, "envelope":
-    FailureEnvelope}``."""
+    (a key of :data:`ENVELOPE_PLANES`), with the analysis' criterion,
+    strength rule and residual stress: ``{"response": InPlaneResponse,
+    "envelope": FailureEnvelope}``."""
     cfg = result["config"]
     solver = FESolver(result["mesh"], result["material"], result["porosity_field"],
                       ply_angles=cfg["angles"],
@@ -875,7 +881,7 @@ def run_envelope(result: dict, plane: str) -> dict:
                       porosity_degradation=cfg.get(
                           "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
                       **_strength_rule(cfg))
-    response = solver.in_plane()
+    response = solver.in_plane(delta_T=_residual_delta_T(cfg))
     return {"response": response, "envelope": response.failure_envelope(plane)}
 
 
@@ -904,8 +910,8 @@ def run_progressive(result: dict, load: str, matrix: float = 0.001,
     """Progressive failure of an analysis' laminate under ``load`` (a key of
     :data:`PROGRESSIVE_LOADS`), its edges following the laminate strain: a
     ``ProgressiveFailure``, or an ``UltimateEnvelope`` for a plane. Uses the
-    analysis' strength rule and its criterion, maximum stress in place of
-    Tsai-Wu; ``matrix`` is the stiffness fraction a cracked ply keeps with
+    analysis' strength rule, residual stress and criterion, maximum stress in
+    place of Tsai-Wu; ``matrix`` is the stiffness fraction a cracked ply keeps with
     ``cracking="discount"``, and is not read with ``"density"``."""
     cfg = result["config"]
     solver = FESolver(result["mesh"], result["material"], result["porosity_field"],
@@ -915,7 +921,7 @@ def run_progressive(result: dict, load: str, matrix: float = 0.001,
                       **_strength_rule(cfg))
     criterion = cfg.get("failure_criterion", "tsai_wu")
     options = {"failure_criterion": "max_stress" if criterion == "tsai_wu" else criterion,
-               "matrix_cracking": cracking}
+               "matrix_cracking": cracking, "delta_T": _residual_delta_T(cfg)}
     if cracking == "discount":
         options["discount"] = PlyDiscount(matrix=matrix)
     direction = PROGRESSIVE_LOADS[load][1]

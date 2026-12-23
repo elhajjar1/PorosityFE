@@ -485,6 +485,16 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "fraction at the first crack; density, the ply keeps carrying "
               "load between its cracks and cracks further as the strain grows, "
               "with no fraction to choose."))
+    cure = parser.add_argument_group(
+        "thermal residual stress (FE)",
+        "Opt-in: the residual stress of a temperature change under every load "
+        "of --envelope and --progressive.")
+    cure.add_argument(
+        "--delta-t", type=float, default=None, metavar="K",
+        help=("Temperature change from the stress-free state in K, negative for "
+              "a cool-down (e.g. -157 from a 177 C cure to 20 C). Needs a "
+              "material with thermal expansion coefficients (AS4_3501_6_epoxy, "
+              "or alpha_1 and alpha_2 in --material-file). Never inferred."))
     dur = parser.add_argument_group(
         "fatigue and environment (empirical)",
         "Opt-in: the knockdown of every strength mode and law after load "
@@ -722,7 +732,7 @@ def _progressive_options(args) -> dict:
         raise ValueError("--progressive-cracking density works out the stiffness a cracked "
                          "ply keeps: leave out --progressive-matrix.")
     return {'load': args.progressive, 'criterion': args.progressive_criterion or _PROGRESSIVE_CRITERIA[0],
-            'matrix': kept, 'cracking': cracking}
+            'matrix': kept, 'cracking': cracking, 'delta_T': args.delta_t}
 
 
 def _envelope_options(args) -> dict:
@@ -741,7 +751,7 @@ def _envelope_options(args) -> dict:
     if n < 8:
         raise ValueError(f"--envelope-directions must be at least 8, got {n}.")
     return {'plane': args.envelope, 'n_directions': int(n),
-            'criterion': args.envelope_criterion}
+            'criterion': args.envelope_criterion, 'delta_T': args.delta_t}
 
 
 def _open_hole_options(args) -> dict:
@@ -1191,7 +1201,7 @@ def _run_progressive(options: dict, material, ply_angles, name: str, config: dic
                else {'strength_degradation': strength_degradation}))
         how: dict = {
             'failure_criterion': options['criterion'],
-            'matrix_cracking': options['cracking'],
+            'matrix_cracking': options['cracking'], 'delta_T': options.get('delta_T'),
             'discount': PlyDiscount() if options['matrix'] is None
             else PlyDiscount(matrix=options['matrix'])}
         load = options['load']
@@ -1221,7 +1231,9 @@ def _run_progressive(options: dict, material, ply_angles, name: str, config: dic
                     f"retention {low:.3f} at {angle:.0f} deg")
     finally:
         logger.setLevel(level)
-    return f"{text} ({options['criterion']}{rule}) -> {out_path.name}"
+    cooled = "" if options.get('delta_T') is None \
+        else f", residual stress of {options['delta_T']:g} K"
+    return f"{text} ({options['criterion']}{rule}{cooled}) -> {out_path.name}"
 
 
 def _run_envelope(options: dict, material, ply_angles, name: str, config: dict,
@@ -1249,7 +1261,7 @@ def _run_envelope(options: dict, material, ply_angles, name: str, config: dict,
             porosity_degradation=porosity_degradation,
             **({} if strength_degradation is None
                else {'strength_degradation': strength_degradation}))
-        response = solver.in_plane()
+        response = solver.in_plane(delta_T=options.get('delta_T'))
         envelope = response.failure_envelope(
             options['plane'], options['n_directions'],
             **({} if options['criterion'] is None
@@ -1273,6 +1285,9 @@ def _run_envelope(options: dict, material, ply_angles, name: str, config: dict,
             f"{envelope.region} elements"
             + ("" if envelope.strength_degradation == _DEFAULT_STRENGTH_DEGRADATION
                else f", strength rule {envelope.strength_degradation}")
+            + ("" if envelope.delta_T is None
+               else f", residual stress of {envelope.delta_T:g} K, itself at a failure "
+                    f"index of {envelope.residual_failure_index:.3f}")
             + ") at " + "; ".join(point(n) for n in envelope.axes)
             + (f". Lowest retention {lowest:.3f} at {angle:.0f} deg"
                if math.isfinite(lowest) else "")
@@ -1767,6 +1782,12 @@ def main(argv: list[str] | None = None) -> int:
         fe_criterion = _criterion_option(args)
         envelope = _envelope_options(args)
         progressive = _progressive_options(args)
+        if args.delta_t is not None:
+            if not (envelope or progressive):
+                raise ValueError("--delta-t needs --envelope or --progressive.")
+            if not math.isfinite(args.delta_t):
+                raise ValueError(f"--delta-t must be a finite number of kelvin, got "
+                                 f"{args.delta_t!r}.")
         stack = _ply_stack_option(args, materials, custom_material,
                                   explicit_material=explicit_material,
                                   delamination=bool(delamination),

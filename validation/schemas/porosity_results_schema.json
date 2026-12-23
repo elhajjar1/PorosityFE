@@ -445,7 +445,7 @@
     },
     "failure_envelope": {
       "type": "object",
-      "description": "Failure-envelope export (format porosity-fe.failure-envelope, schema_version 1.3): FailureEnvelope.summary() of FESolver.failure_envelope, the first-ply-failure envelope of the FE model under combined in-plane loading, all four edges following the affine displacement of a laminate strain. plane [two of Nx, Ny, Nxy]; fixed {the third resultant: its constant value, N/mm}; criterion; strength_degradation; porosity_degradation; region ('interior' or 'all': the elements the first failure is taken over); thickness_mm; n_directions; angles_deg (direction of each ray in the plane, from the first axis); resultants and pristine_resultants ([N_x, N_y, N_xy] in N/mm at first failure along each ray, of the model and of the laminate without porosity; null where a ray has no finite length); strains ([eps_x, eps_y, gamma_xy] at the envelope points); retention (porous over pristine ray length, null where undefined); governing_ply, governing_ply_angle_deg and governing_mode (the ply and, for the criteria that separate modes, the mode of the first failure along each ray; null for Tsai-Wu); axes (the four uniaxial points, e.g. '+Nx': load, pristine_load in N/mm and retention); min_retention {value, angle_deg}. First-ply failure is not the strength of a multidirectional laminate.",
+      "description": "Failure-envelope export (format porosity-fe.failure-envelope, schema_version 1.3): FailureEnvelope.summary() of FESolver.failure_envelope, the first-ply-failure envelope of the FE model under combined in-plane loading, all four edges following the affine displacement of a laminate strain. plane [two of Nx, Ny, Nxy]; fixed {the third resultant: its constant value, N/mm}; criterion; strength_degradation; porosity_degradation; region ('interior' or 'all': the elements the first failure is taken over); thickness_mm; delta_T_K (temperature change from the stress-free state in K whose residual stress, of the laminate held flat and free of resultants, is under every load; null or absent without one) with residual_failure_index and pristine_residual_failure_index (highest failure index of that residual stress alone over the region; at 1 or more the envelope is a point); n_directions; angles_deg (direction of each ray in the plane, from the first axis); resultants and pristine_resultants ([N_x, N_y, N_xy] in N/mm at first failure along each ray, of the model and of the laminate without porosity; null where a ray has no finite length); strains ([eps_x, eps_y, gamma_xy] at the envelope points); retention (porous over pristine ray length, null where undefined); governing_ply, governing_ply_angle_deg and governing_mode (the ply and, for the criteria that separate modes, the mode of the first failure along each ray; null for Tsai-Wu); axes (the four uniaxial points, e.g. '+Nx': load, pristine_load in N/mm and retention); min_retention {value, angle_deg}. First-ply failure is not the strength of a multidirectional laminate.",
       "properties": {
         "plane": {"type": "array", "items": {"type": "string", "enum": ["Nx", "Ny", "Nxy"]}, "minItems": 2, "maxItems": 2},
         "fixed": {"type": "object", "additionalProperties": {"type": "number"}},
@@ -454,6 +454,9 @@
         "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional"]},
         "region": {"type": "string", "enum": ["interior", "all"]},
         "thickness_mm": {"type": "number", "exclusiveMinimum": 0},
+        "delta_T_K": {"type": ["number", "null"]},
+        "residual_failure_index": {"type": ["number", "null"], "minimum": 0},
+        "pristine_residual_failure_index": {"type": ["number", "null"], "minimum": 0},
         "n_directions": {"type": "integer", "minimum": 8},
         "angles_deg": {"type": "array", "items": {"type": "number"}},
         "resultants": {"type": "array", "items": {"type": "array", "items": {"type": ["number", "null"]}, "minItems": 3, "maxItems": 3}},
@@ -470,7 +473,7 @@
     },
     "in_plane": {
       "type": "object",
-      "description": "Optional block of a failure-envelope export: InPlaneResponse.summary(), the in-plane stiffness the envelope came from. stiffness and pristine_stiffness (3 x 3 A in N/mm, (N_x, N_y, N_xy) = A (eps_x, eps_y, gamma_xy), of the model and of the laminate without porosity, the laminate held flat); engineering_constants and pristine_engineering_constants (Ex, Ey, Gxy in MPa, nu_xy); retention (Ex, Ey, Gxy porous over pristine); thickness_mm; plate_mm [length, width].",
+      "description": "Optional block of a failure-envelope export: InPlaneResponse.summary(), the in-plane stiffness the envelope came from. stiffness and pristine_stiffness (3 x 3 A in N/mm, (N_x, N_y, N_xy) = A (eps_x, eps_y, gamma_xy), of the model and of the laminate without porosity, the laminate held flat); delta_T_K, thermal_expansion and pristine_thermal_expansion ((alpha_x, alpha_y, alpha_xy) in 1/K of the laminate held flat, null without a delta_T_K); engineering_constants and pristine_engineering_constants (Ex, Ey, Gxy in MPa, nu_xy); retention (Ex, Ey, Gxy porous over pristine); thickness_mm; plate_mm [length, width].",
       "properties": {
         "stiffness": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "minItems": 3, "maxItems": 3},
         "pristine_stiffness": {"type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}, "minItems": 3, "maxItems": 3},
@@ -478,13 +481,16 @@
         "pristine_engineering_constants": {"type": "object", "additionalProperties": {"type": "number"}},
         "retention": {"type": "object", "additionalProperties": {"type": "number"}},
         "thickness_mm": {"type": "number", "exclusiveMinimum": 0},
+        "delta_T_K": {"type": ["number", "null"]},
+        "thermal_expansion": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
+        "pristine_thermal_expansion": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
         "plate_mm": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
       },
       "required": ["stiffness", "pristine_stiffness", "engineering_constants", "thickness_mm"]
     },
     "progressive_failure": {
       "type": "object",
-      "description": "Progressive-failure export (format porosity-fe.progressive-failure, schema_version 1.3): ProgressiveFailure.summary() of FESolver.progressive_failure, the ply-discount load path of the FE model to its ultimate load. loading (a coupon load case, or in_plane with direction, the unit vector (N_x, N_y, N_xy)); steps, one entry per solve just before its failures: strain, stress (laminate average along the load, MPa), modulus (secant, MPa), mode and ply_angle of the first element to fail, n_failed elements per failure; first_ply_stress and ultimate_stress (MPa); reserve, their ratio; retention, ultimate over the pristine laminate's; discount, the fraction of its stiffness a failed ply keeps (not fitted to data); matrix_cracking, what matrix cracks cost a ply (discount, or density: the ply keeps carrying load between its cracks; absent means discount) and max_crack_density, the highest at the ultimate load (cracks per mm, null with discount); fiber_fracture_energy, the energy the fibres take to break across the net section of an open-hole coupon (N/mm, null where they let go at once; ultimate_stress is then over the gross section); stop (collapsed, no_more_failures, or max_steps: the ultimate load is then a lower bound); pristine, the same record of the laminate without porosity, or null.",
+      "description": "Progressive-failure export (format porosity-fe.progressive-failure, schema_version 1.3): ProgressiveFailure.summary() of FESolver.progressive_failure, the ply-discount load path of the FE model to its ultimate load. loading (a coupon load case, or in_plane with direction, the unit vector (N_x, N_y, N_xy)); steps, one entry per solve just before its failures: strain, stress (laminate average along the load, MPa), modulus (secant, MPa), mode and ply_angle of the first element to fail, n_failed elements per failure; first_ply_stress and ultimate_stress (MPa); reserve, their ratio; retention, ultimate over the pristine laminate's; discount, the fraction of its stiffness a failed ply keeps (not fitted to data); matrix_cracking, what matrix cracks cost a ply (discount, or density: the ply keeps carrying load between its cracks; absent means discount) and max_crack_density, the highest at the ultimate load (cracks per mm, null with discount); fiber_fracture_energy, the energy the fibres take to break across the net section of an open-hole coupon (N/mm, null where they let go at once; ultimate_stress is then over the gross section); delta_T_K, the temperature change from the stress-free state (K) whose residual stress is under the load, null or absent without one: strains and stresses are then the load's, from the cooled laminate, a first_ply_stress of 0 is a failure the residual stress causes before any load, and reserve is null there; steps.released_strain is how far the unloaded laminate has moved as failed plies let go of the residual stress (stress = modulus (strain - released_strain)); stop (collapsed, no_more_failures, or max_steps: the ultimate load is then a lower bound); pristine, the same record of the laminate without porosity, or null.",
       "properties": {
         "loading": {"type": "string", "enum": ["tension", "compression", "shear", "in_plane"]},
         "direction": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
@@ -504,7 +510,8 @@
         "ultimate_stress": {"type": "number"},
         "ultimate_strain": {"type": "number"},
         "ultimate_mode": {"type": "string"},
-        "reserve": {"type": "number", "minimum": 1},
+        "reserve": {"type": ["number", "null"], "minimum": 1},
+        "delta_T_K": {"type": ["number", "null"]},
         "steps": {"type": "object", "properties": {"strain": {"type": "array", "items": {"type": "number"}}, "stress": {"type": "array", "items": {"type": "number"}}, "modulus": {"type": "array", "items": {"type": "number"}}, "mode": {"type": "array", "items": {"type": "string"}}, "ply_angle": {"type": "array", "items": {"type": "number"}}, "n_failed": {"type": "object"}}, "required": ["strain", "stress", "modulus", "mode"]},
         "retention": {"type": ["number", "null"]},
         "pristine": {"type": ["object", "null"]}
@@ -519,8 +526,9 @@
         "angles_deg": {"type": "array", "items": {"type": "number"}},
         "load_factors": {"type": "array", "items": {"type": "number"}},
         "pristine_load_factors": {"type": "array", "items": {"type": "number"}},
-        "retention": {"type": "array", "items": {"type": "number"}},
-        "reserve": {"type": "array", "items": {"type": "number"}},
+        "retention": {"type": "array", "items": {"type": ["number", "null"]}},
+        "reserve": {"type": "array", "items": {"type": ["number", "null"]}},
+        "delta_T_K": {"type": ["number", "null"]},
         "mode": {"type": "array", "items": {"type": "string"}},
         "stop": {"type": "array", "items": {"type": "string"}},
         "min_retention": {"type": "object"},

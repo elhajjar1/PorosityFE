@@ -12,6 +12,27 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Cure residual stress in failure envelopes and progressive failure (FE,
+  opt-in).** `delta_T=` on `FESolver.in_plane`, `failure_envelope`,
+  `progressive_failure` and `ultimate_envelope`.
+  - **Method.** The residual stress of the laminate held flat and free of
+    resultants (of the coupon standing free with `loading=`), under every load.
+    Progressive failure solves it again after each failure, since a cracked ply
+    lets go of its share, and reports how far that moves the unloaded laminate
+    (`released_strain`). `InPlaneResponse.thermal_expansion()` is new.
+  - **What it shows.** AS4/3501-6 quasi-isotropic laminate, 3 % voids, a 125 K
+    cool-down: the first ply cracks in tension at 77 MPa instead of 262, and
+    voids cost it half of the void-free load instead of a quarter (retention
+    0.506 against 0.775), because they lower the strength but hardly the residual
+    stress. The ultimate load moves by 1 %.
+  - **How it was checked.** The residual state and every step of 256 load paths
+    against an independent lamination-theory calculation.
+  - **Where.** `porosity-analyze --delta-t K` with `--envelope` or
+    `--progressive`; `delta_T_K` in the exports and the results schema.
+  - **App.** With the residual stress switched on in the sidebar, the envelope
+    and progressive-failure panels now include it; they left it out before.
+  - **Not changed:** every library and command-line result without a `delta_T`,
+    bit for bit.
 - **Strength of a coupon with a hole (FE, opt-in).**
   `progressive_failure(fiber_fracture_energy=G)` on an open-hole mesh makes the
   fibres take `G` (N/mm) to break instead of letting go at once
