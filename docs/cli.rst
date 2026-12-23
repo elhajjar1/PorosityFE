@@ -24,6 +24,10 @@ JSON object of the :class:`~porosity_fe.MaterialProperties` fields (MPa,
 mm, fractions). The name stored in the file, or the file's own, labels the
 run. It replaces ``--material`` and applies to every option below.
 
+``--list-methods`` prints what the tool can do in its two sections,
+:doc:`established` and :doc:`research`, with the evidence for each method. In
+``--help`` the option groups of research methods are marked ``[research]``.
+
 The laminate and the scope of a run are options:
 
 - ``--layup SPEC`` and ``--t-ply MM`` set the laminate: ``'QI'`` (the
@@ -289,9 +293,9 @@ pipeline's, and adds an "FE path" section to
 ``validation_detail_report.md``. The headline MAE and the PNG do not
 change. Over the bundled datasets the FE moduli are off by 7.2 %, as
 laminate theory is, and the FE first-ply-failure strengths by 6.7 %, against
-6.0 % for the empirical pipeline. The strength coefficients were fitted to
-these datasets, so this shows that the FE path reproduces them and is not an
-independent check; the report says so.
+6.0 % for the empirical pipeline. Both use the same strength coefficients, so
+this shows that the FE path reproduces them and is not an independent check;
+the report says so.
 
 ``--fe-strength stiffness`` (with ``--fe``) runs the FE solver with the
 uncalibrated strength heuristic that was the default before 1.3.0

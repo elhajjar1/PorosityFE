@@ -476,8 +476,10 @@ below the threshold. Normalizing by $G_c$ makes the porosity speed the
 growth through the toughness at the front alone, at the same $C$ and $m$.
 **No Paris coefficients ship**: they depend on the material, the stress
 ratio $R$ and the mode mixity of the tests that fitted them, the rate here
-depends on $G_\text{max}$ only, and no data say whether porosity changes $C$
-or $m$.
+depends on $G_\text{max}$ only, and what porosity does to $C$ and $m$ is open:
+Carraro et al. (2015) found the growth curves of a porous laminate unchanged, Hakim
+et al. (2017) half the energy release rate at which growth starts after $10^6$
+cycles.
 
 **Verification** (`tests/test_delamination_growth.py`):
 

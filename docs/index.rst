@@ -72,6 +72,22 @@ disposition (``recommend_disposition(Vp_percent, ...)``,
 Contents
 --------
 
+Every method is in one of two sections, by what its answer rests on. The
+**established** ones have been compared with tests on porous laminates and are
+closer to them than assuming that voids do nothing, or are standard theory
+checked against exact solutions. The **research** ones rest on an assumption
+about voids that has not been tested or that the tests do not bear out.
+``porosity-analyze
+--list-methods`` prints both lists, and the web app keeps the research results
+in a tab of their own.
+
+.. toctree::
+   :maxdepth: 2
+   :caption: Methods
+
+   established
+   research
+
 .. toctree::
    :maxdepth: 2
    :caption: User guide

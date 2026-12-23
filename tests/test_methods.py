@@ -1,0 +1,155 @@
+"""The established and the research methods (:mod:`porosity_fe.methods`): one
+list, which the documentation, the README and the command line follow."""
+
+import importlib
+import re
+import warnings
+from functools import reduce
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import porosity_fe
+from porosity_fe.cli import _build_arg_parser, main
+from porosity_fe.methods import METHODS, SECTION_MEANING, method
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _page(path):
+    """A page without its code blocks."""
+    return re.sub(r'```.*?```', '', (ROOT / path).read_text(encoding='utf-8'), flags=re.S)
+
+
+class TestList:
+    def test_keys_and_sections(self):
+        assert len({m.key for m in METHODS}) == len({m.title for m in METHODS}) == len(METHODS)
+        assert list(SECTION_MEANING) == ['established', 'research']
+        order = [list(SECTION_MEANING).index(m.section) for m in METHODS]
+        assert order == sorted(order) and set(order) == {0, 1}
+
+    @pytest.mark.parametrize('entry', METHODS, ids=lambda m: m.key)
+    def test_every_field_is_filled(self, entry):
+        for name in ('summary', 'evidence', 'limits'):
+            text = getattr(entry, name)
+            assert len(text) > 20 and 'TODO' not in text and text.endswith('.'), name
+            assert not re.search(r'[`*]|\s\s|\n', text), name
+        assert entry.entry_points and entry.docs
+
+    @pytest.mark.parametrize('entry', METHODS, ids=lambda m: m.key)
+    def test_names_options_and_pages_exist(self, entry):
+        for name in entry.entry_points:
+            if name.split('.')[0].islower() and '.' in name:    # in a module of its own
+                importlib.import_module('porosity_fe.' + name.split('.')[0])
+            reduce(getattr, name.split('.'), porosity_fe)
+        options = {o for a in _build_arg_parser()._actions for o in a.option_strings}
+        assert set(entry.options) <= options
+        page, _, anchor = entry.docs.partition('#')
+        headings = re.findall(r'^#+ (.+)$', (ROOT / f'docs/{page}.md').read_text(
+            encoding='utf-8'), flags=re.M)
+        slugs = [re.sub(r'[^\w\- ]', '', h.lower()).strip().replace(' ', '-') for h in headings]
+        assert not anchor or anchor in slugs
+
+    def test_lookup(self):
+        assert method(METHODS[0].key) is METHODS[0]
+        with pytest.raises(KeyError, match="No method 'magic'"):
+            method('magic')
+
+
+class TestEverythingFollowsTheList:
+    @pytest.mark.parametrize('section', list(SECTION_MEANING))
+    def test_documentation_page(self, section):
+        found = re.findall(r'^## (.+)$', _page(f'docs/{section}.md'), flags=re.M)
+        titles = [m.title for m in METHODS if m.section == section]
+        assert found[:len(titles)] == titles
+        others = {m.title for m in METHODS if m.section != section}
+        assert not others & set(found)
+
+    @pytest.mark.parametrize('section', list(SECTION_MEANING))
+    def test_readme(self, section):
+        text = _page('README.md').split(f'\n### {section.capitalize()}\n', 1)[1]
+        text = re.split(r'\n#{1,3} ', text)[0]
+        found = re.findall(r'^- \*\*(.+?)\*\*', text, flags=re.M)
+        assert found == [m.title for m in METHODS if m.section == section]
+
+    def test_command_line_lists_them(self, capsys):
+        assert main(['--list-methods']) == 0
+        out = capsys.readouterr().out
+        established, research = out.split('\nRESEARCH\n')
+        for m in METHODS:
+            assert ('\n' + m.title + '\n' in established) == (m.section == 'established')
+            assert ('\n' + m.title + '\n' in research) == (m.section == 'research')
+
+    def test_option_groups_are_marked(self):
+        groups = {g.title: {o for a in g._group_actions for o in a.option_strings}
+                  for g in _build_arg_parser()._action_groups}
+        marked = set().union(*(v for k, v in groups.items() if k.endswith('[research]')))
+        assert {'--progressive', '--delam-growth', '--envelope'} <= marked
+        assert not marked & {'--fe', '--material-cards', '--vp'}
+
+    def test_packaged(self):
+        import tomllib
+        packages = tomllib.loads((ROOT / 'pyproject.toml').read_text(encoding='utf-8'))[
+            'tool']['setuptools']['packages']
+        for init in (ROOT / 'porosity_fe').rglob('__init__.py'):
+            assert '.'.join(init.parent.relative_to(ROOT).parts) in packages
+
+    def test_every_option_belongs_to_a_method(self):
+        """Every option of an opt-in group is on the list."""
+        claimed = {o for m in METHODS for o in m.options}
+        for group in _build_arg_parser()._action_groups[2:]:
+            for action in group._group_actions:
+                assert claimed & set(action.option_strings), action.option_strings
+
+    @pytest.mark.parametrize('section', list(SECTION_MEANING))
+    def test_the_snippets_run(self, section, tmp_path, monkeypatch, capsys):
+        """The Python blocks of a page, in order, in an empty directory."""
+        monkeypatch.chdir(tmp_path)
+        text = (ROOT / f'docs/{section}.md').read_text(encoding='utf-8')
+        blocks = re.findall(r'```python\n(.*?)```', text, flags=re.S)
+        assert len(blocks) > 8
+        namespace: dict = {}
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            for block in blocks:
+                exec(compile(block, f'docs/{section}.md', 'exec'), namespace)
+
+
+class TestTheRule:
+    @pytest.fixture(scope='class')
+    @staticmethod
+    def errors():
+        """Mean error in percent of the model and of assuming no effect of the
+        voids, by property, over the datasets."""
+        from validation.validate_all import run_all_datasets
+        found: dict[str, list] = {}
+        for dataset in run_all_datasets().values():
+            for name, entry in dataset.items():
+                kept = ~np.asarray(entry['baseline'], dtype=bool)
+                measured = np.asarray(entry['experimental'], dtype=float)[kept]
+                predicted = np.asarray(entry['predicted'], dtype=float)[kept]
+                found.setdefault(name, []).append(
+                    [100 * np.mean(np.abs(p - measured) / measured) for p in (predicted, 1.0)])
+        return {name: np.mean(v, axis=0) for name, v in found.items()}
+
+    def test_established_beats_assuming_no_effect(self, errors):
+        """The strengths by far, the in-plane moduli by less; the README has the
+        numbers."""
+        table = _page('README.md').split('Assuming no effect of voids |\n', 1)[1]
+        rows = [[float(x) for x in re.findall(r'([\d.]+)%', line)]
+                for line in table.splitlines()[1:10]]
+        names = ['ilss', 'tensile_strength', 'tensile_modulus', 'transverse_tensile_modulus',
+                 'transverse_tensile_strength', 'flexural_modulus', 'compression_strength',
+                 'shear_strength', 'shear_modulus']
+        for name, row in zip(names, rows, strict=True):
+            assert errors[name] == pytest.approx(row, abs=0.051), name
+            if name.endswith('strength') or name == 'ilss':
+                assert errors[name][0] < 0.5 * errors[name][1]
+            elif name != 'flexural_modulus':
+                assert errors[name][0] < errors[name][1]
+
+    def test_the_flexural_modulus_does_not(self, errors):
+        """Why it is a research method. If this fails the model has improved."""
+        assert errors['flexural_modulus'][0] > 0.95 * errors['flexural_modulus'][1]
+        assert method('flexure').section == 'research'

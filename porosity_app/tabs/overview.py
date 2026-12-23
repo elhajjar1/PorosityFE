@@ -5,11 +5,35 @@ Split out of ``app.py`` (#224); ``app`` re-exports every name.
 
 from __future__ import annotations
 
+import re
+
 import streamlit as st
 
+from porosity_fe import methods
+
 from ..config import _PLATE_DEFAULT, _README_URL, _cfg_plate, calibration_note
+from ..sections import panel_tab
 from ..sidebar import _offer_nz_fix
 from ..summaries import _crack_front, delamination_text
+
+
+def _plain(text: str) -> str:
+    """``text`` with its Markdown characters escaped, so it shows as written."""
+    return re.sub(r"([\\`*_~$\[\]])", r"\\\1", text)
+
+
+def _build_methods_expander() -> None:
+    """Every method with its summary, the two sections side by side."""
+    with st.expander("What is established and what is research"):
+        meanings = methods.SECTION_MEANING
+        for (section, meaning), column in zip(meanings.items(), st.columns(len(meanings)),
+                                              strict=True):
+            with column:
+                st.markdown(f"**{section.capitalize()}**")
+                st.caption(meaning)
+                st.markdown("\n".join(
+                    f"- **{_plain(m.title)}**: {_plain(m.summary)}"
+                    for m in methods.METHODS if m.section == section))
 
 
 def _build_overview_tab(result: dict | None, layup_for_title: str):
@@ -38,19 +62,21 @@ def _build_overview_tab(result: dict | None, layup_for_title: str):
           sections are drawn with the thickness exaggerated, and the axis
           label gives the factor)
         - **Results** — empirical knockdown bar chart with the FE stiffness
-          knockdown overlaid, the short-beam, flexure and thermal
-          residual-stress results of the FE solve, the defect results
-          (delamination front, fracture load factor, knockdown by defect,
-          interface onset, fracture specimens) when requested, an
-          uncertainty analysis and an optional mesh-convergence check
+          knockdown overlaid, the results of the FE solve (failure,
+          short-beam, flexure and thermal residual stress), further analyses
+          on request, and an optional mesh-convergence check
         - **Stress** — FE stress in the ply axes for a chosen component,
           opening on the one that governs the load case
         - **Export** — download the empirical knockdown sweep as JSON or
           CSV, the FE field as a VTU file for ParaView, or generate an NCR
           validation summary (PDF / Markdown / JSON) with a recommended MRB
           disposition path
+        - **Research** — the results of the methods listed as research
+          below: they may be right, but are not a basis for accepting a
+          part on their own
         """
     )
+    _build_methods_expander()
     if result is None:
         st.info("No results yet. Adjust the sidebar and press **Run analysis**.")
         return
@@ -88,7 +114,8 @@ def _build_overview_tab(result: dict | None, layup_for_title: str):
     front = _crack_front(result)
     if front is not None and front.toughness_uncalibrated:
         st.warning("⚠ The fracture results use the uncalibrated placeholder "
-                   "toughness knockdown (Results tab, Defects).")
+                   f"toughness knockdown ({panel_tab('porous_toughness')} tab, "
+                   "Defects).")
     if result.get("fe_skipped_reason"):
         reason = result["fe_skipped_reason"]
         st.warning(

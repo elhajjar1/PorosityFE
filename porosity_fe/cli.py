@@ -8,6 +8,7 @@ import json
 import logging
 import math
 import sys
+import textwrap
 from pathlib import Path
 
 import numpy as np
@@ -18,6 +19,7 @@ from .delamination import Delamination
 from .homogenization import _DEFAULT_POROSITY_DEGRADATION, POROSITY_DEGRADATIONS
 from .io import save_results_to_json
 from .materials import MATERIALS
+from .methods import METHODS, SECTION_MEANING, method
 from .pipeline import (
     _laminate_material,
     _resolve_n_jobs,
@@ -167,6 +169,27 @@ class _DefaultsHelpFormatter(argparse.ArgumentDefaultsHelpFormatter):
         if action.default is None:
             return action.help
         return super()._get_help_string(action)
+
+
+def _group_title(title: str, key: str) -> str:
+    """An option group's title, marked when its method is a research one."""
+    return title + (' [research]' if method(key).section == 'research' else '')
+
+
+def _methods_text() -> str:
+    """``--list-methods``: every method under its section."""
+    fill = textwrap.TextWrapper(width=88, initial_indent='    ', subsequent_indent='    ').fill
+    lines = []
+    for section, meaning in SECTION_MEANING.items():
+        lines += ['=' * 88, section.upper(), '=' * 88, textwrap.fill(meaning, 88), '']
+        for entry in METHODS:
+            if entry.section == section:
+                lines += [entry.title, fill(entry.summary), fill('Evidence: ' + entry.evidence),
+                          fill('Limits: ' + entry.limits)]
+                if entry.options:
+                    lines.append(fill('Options: ' + ', '.join(entry.options)))
+                lines.append('')
+    return '\n'.join(lines).rstrip()
 
 
 def _build_arg_parser() -> argparse.ArgumentParser:
@@ -322,6 +345,15 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="List the available material presets and exit.",
     )
     parser.add_argument(
+        "--list-methods",
+        action="store_true",
+        help=(
+            "List what PorosityFE can do in its two sections, established and "
+            "research, with the evidence for each method, and exit. Option "
+            "groups below marked [research] belong to the second."
+        ),
+    )
+    parser.add_argument(
         "--jobs",
         type=int,
         default=1,
@@ -399,7 +431,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     hole = parser.add_argument_group(
-        "open-hole coupon (FE)",
+        _group_title("open-hole coupon (FE)", 'open_hole'),
         "Opt-in: run --fe compression / tension (and --fe-uq) on the open-hole "
         "coupon (ASTM D5766 / D6484) instead of the plain one, meshed around "
         "the hole; the FE JSON gains an open_hole block: the stress "
@@ -425,10 +457,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "(N/mm, in the sense of the load), beside the void-free "
               "coupon's, in porosity_open_hole_strength_<load>_<config>_<Vp>"
               ".json. A measured property with no default: 81.5 in tension "
-              "and 106.3 in compression for IM7/8552. Model one repeat of a "
-              "repeated layup: minutes for eight plies."))
+              "and 61 in compression for IM7/8552. Model one repeat of a "
+              "repeated layup: minutes for four plies, a quarter of an hour "
+              "for eight. A research method, like --point-stress-distance."))
     buck = parser.add_argument_group(
-        "linear buckling (FE)",
+        _group_title("linear buckling (FE)", 'buckling'),
         "Opt-in: the buckling load of every analysed configuration at each "
         "porosity level, on the production coupon, against the void-free "
         "laminate, written to porosity_buckling_<loading>_<config>_<Vp>.json.")
@@ -440,7 +473,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "one free to sway. Two FE solves per configuration and level, "
               "one void-free reference."))
     env = parser.add_argument_group(
-        "first-ply-failure envelope (FE)",
+        _group_title("first-ply-failure envelope (FE)", 'envelope'),
         "Opt-in: the first-ply-failure envelope of every analysed "
         "configuration under combined in-plane loading, beside the void-free "
         "laminate's, at each porosity level, written to "
@@ -464,7 +497,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help=(f"Failure criterion of the envelope: "
               f"{', '.join(_FE_CRITERIA)} (default tsai_wu)."))
     pro = parser.add_argument_group(
-        "progressive failure (FE)",
+        _group_title("progressive failure (FE)", 'progressive'),
         "Opt-in: the ultimate load of every analysed configuration, following "
         "the ply failures after the first one, beside the void-free "
         "laminate's, at each porosity level, written to "
@@ -498,7 +531,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "load between its cracks and cracks further as the strain grows, "
               "with no fraction to choose."))
     cure = parser.add_argument_group(
-        "thermal residual stress (FE)",
+        _group_title("thermal residual stress (FE)", 'thermal'),
         "Opt-in: the residual stress of a temperature change under every load "
         "of --envelope and --progressive.")
     cure.add_argument(
@@ -508,7 +541,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "material with thermal expansion coefficients (AS4_3501_6_epoxy, "
               "or alpha_1 and alpha_2 in --material-file). Never inferred."))
     dur = parser.add_argument_group(
-        "fatigue and environment (empirical)",
+        _group_title("fatigue and environment (empirical)", 'fatigue_environment'),
         "Opt-in: the knockdown of every strength mode and law after load "
         "cycles and at a service temperature and moisture, at each porosity "
         "level, written to porosity_durability_<Vp>.json. With "
@@ -553,7 +586,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help="Dry glass-transition temperature in deg C for the hygrothermal "
              "factor, replacing the material's T_g_dry (no preset sets one).")
     cards = parser.add_argument_group(
-        "material cards",
+        _group_title("material cards", 'material_cards'),
         "Opt-in: the porosity-degraded ply properties of every analysed "
         "configuration at each porosity level as solver material cards, "
         "written to porosity_cards_<config>_<Vp>.inp (Abaqus) or .bdf "
@@ -578,7 +611,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         ),
     )
     feuq = parser.add_argument_group(
-        "FE uncertainty over random porosity fields",
+        _group_title("FE uncertainty over random porosity fields", 'porosity_fields'),
         "Opt-in: a Monte Carlo of FE solves of every analysed configuration "
         "at each porosity level, each with its own seeded random in-plane "
         "void map of the same average (lognormal, --porosity-cov from point "
@@ -604,7 +637,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         help=("Correlation length of the void field in mm: points much closer "
               "have nearly the same void content. Required with --fe-uq."))
     uq = parser.add_argument_group(
-        "uncertainty quantification",
+        _group_title("uncertainty quantification", 'uncertainty'),
         "Propagate input scatter through the empirical Judd-Wright knockdown "
         "for every loading mode and write porosity_uq_<Vp>.json per level.")
     uq.add_argument(
@@ -626,7 +659,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--uq-strength-cov", type=float, default=0.05, metavar="COV",
         help="CoV of each mode's pristine strength, as a fraction (0.05 = 5%%).")
     delam = parser.add_argument_group(
-        "delamination screening (FE)",
+        _group_title("delamination screening (FE)", 'porous_toughness'),
         "Opt-in: an FE solve of the coupon (production mesh, the laminate of "
         "--layup) with an explicit delamination at each porosity level, written to "
         "porosity_delamination_<Vp>.json: the FE results with the fracture "
@@ -1740,6 +1773,9 @@ def main(argv: list[str] | None = None) -> int:
 
     materials = _resolve_via_shim('MATERIALS', MATERIALS)
 
+    if args.list_methods:
+        print(_methods_text())
+        return 0
     if args.list_materials:
         for name in sorted(materials):
             print(name)

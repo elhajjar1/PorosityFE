@@ -284,8 +284,8 @@ class MaterialProperties:
 
     # Interlaminar fracture toughness (N/mm = kJ/m^2) and the
     # Benzeggagh-Kenane exponent for the mixed-mode growth criterion of an
-    # explicit delamination (delamination plan, phase 2.6). Optional, no
-    # preset values; G_IIIc = None means G_IIIc = G_IIc.
+    # explicit delamination (delamination plan, phase 2.6). Optional, set in
+    # the IM7_8552_epoxy preset only; G_IIIc = None means G_IIIc = G_IIc.
     G_Ic: float | None = None           # Mode I toughness (N/mm)
     G_IIc: float | None = None          # Mode II toughness (N/mm)
     G_IIIc: float | None = None         # Mode III toughness (N/mm)

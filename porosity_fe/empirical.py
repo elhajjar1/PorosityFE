@@ -123,9 +123,11 @@ class Calibration:
     # ------------------------------------------------------------------
     # Empirical Vp -> strength knockdown coefficients (QI-calibrated)
     # ------------------------------------------------------------------
-    # QI-calibrated coefficients (Elhajjar 2025, Sci. Rep. 15:25977). The
-    # calibration coupon is ``[0/45/90/-45/0]_s``; a least-squares fit of
-    # ``ln(KD)`` vs ``Vp`` on that dataset alone gives alpha = 6.95
+    # QI-calibrated coefficients (compression and tension: Elhajjar 2025, Sci.
+    # Rep. 15:25977, 0.5 to 10 % voids; it has no shear or ILSS strengths, and
+    # what those two were fitted to is not on record). The calibration coupon
+    # is ``[0/45/90/-45/0]_s``; a least-squares fit of ``ln(KD)`` vs ``Vp`` on
+    # that dataset alone, through 1 at its baseline, gives alpha = 6.95
     # (compression) and 4.21 (tension), close to the shipped 6.9 / 3.9, so
     # the tables are effectively raw coupon fits (the old comment that they
     # were "tuned with the layup scaling already applied" is not supported

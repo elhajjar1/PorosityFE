@@ -72,6 +72,18 @@ The package re-exports its full public API from `porosity_fe/__init__.py` — th
 API page documents. Adding a public symbol means adding it both to its
 module and to `__init__.py` (re-export + `__all__` entry).
 
+### Established and research methods
+
+`porosity_fe/methods/` (`METHODS`, `Method`) is the one list of what the package
+does, in two sections by evidence; the rule is in its docstring. A new method,
+option or panel goes into `established.py` or `research.py` (research unless its
+effect of porosity has been compared with tests on porous laminates and beats
+assuming that voids do nothing), with a
+section of the same title in `docs/established.md` or `docs/research.md` and a
+line in the README's feature list; `tests/test_methods.py` checks all of it. The
+app places a results panel in the Results or the Research tab, and the CLI marks
+an option group `[research]`, from the list: never decide it at the call site.
+
 ### Two solver paths, one mesh
 
 Both solvers consume the same `PorosityField` + `CompositeMesh` + `MaterialProperties`
@@ -381,8 +393,9 @@ The app lives in the `porosity_app/` package (#224): `config` (sidebar
 keys, defaults, cache key, labels), `scenario` (saved scenarios and the
 custom-material state), `runners` (`run_analysis`, the FE solve, the
 cached wrappers), `summaries` (result tables), `convergence`, `plots`,
-`sidebar`, `tabs/` (one module per tab plus `common`) and `render`
-(`_render`). A module imports only modules of a lower layer, in that
+`sections` (which tab a panel is in, from `porosity_fe.METHODS`), `sidebar`,
+`tabs/` (one module per tab plus `common`; the panels of the Results and the
+Research tab are all in `tabs/results.py`, `_PANELS`) and `render` (`_render`). A module imports only modules of a lower layer, in that
 order (`tests/test_app_package.py`). `app.py` is the entry point
 (`streamlit run app.py`): it calls `matplotlib.use("Agg")` and adjusts
 `sys.path` **before** importing `porosity_fe` and `porosity_app` — this is

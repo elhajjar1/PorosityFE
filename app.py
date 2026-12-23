@@ -336,6 +336,17 @@ from porosity_app.tabs.results import (  # noqa: E402, F401
     _build_uq_expander,
     _stop_comparing,
 )
+from porosity_app.sections import (  # noqa: E402, F401
+    RESEARCH_TAB,
+    RESULTS_TAB,
+    is_research,
+    panel_tab,
+    research_methods_used,
+    research_note,
+)
+from porosity_app.tabs.research import (  # noqa: E402, F401
+    _build_research_tab,
+)
 from porosity_app.tabs.stress import (  # noqa: E402, F401
     _build_stress_tab,
     _sync_stress_component,

@@ -21,6 +21,7 @@ from porosity_fe import (
 )
 
 from .config import _FLEXURE_MODES, _FRACTURE_MODES, calibration_note
+from .sections import panel_tab
 from .summaries import _crack_front, _distribution_text, _growth_level, front_order
 
 
@@ -525,7 +526,8 @@ def plot_results(result: dict, layup_str: str):
                 "thermal-only solve has no stiffness knockdown (n/a)")
         if fracture:
             note = ("Solid bars = strength knockdown (at mean Vp); the FE "
-                    f"{fe_loading.upper()} specimen's results are under Defects")
+                    f"{fe_loading.upper()} specimen's results are under Defects "
+                    f"in the {panel_tab('porous_toughness')} tab")
     if flexure:
         note += ("\nFLEXURE: FE beam-stiffness knockdown only; there is no "
                  "empirical flexure model")

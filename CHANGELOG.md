@@ -12,6 +12,28 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Established and research methods, apart.** Every method is now in one of two
+  sections by what its answer rests on: compared with tests on porous laminates and
+  closer to them than assuming that voids do nothing (or standard theory checked
+  against exact solutions), or resting on an assumption about voids that no test
+  here checks or that the tests do not bear out.
+  - **One list.** `porosity_fe.METHODS`, each `Method` with its summary, evidence
+    and limits. The documentation ("Established methods", "Research methods"),
+    the README, the app and `porosity-analyze --list-methods` follow it, and
+    tests keep them in step.
+  - **App.** Research results have a tab of their own; the Results tab says when
+    a run used a research method.
+  - **Found by the audit behind it.** The flexural modulus of a porous laminate is
+    10.8 % off its tests, no better than assuming that voids do nothing (10.9 %);
+    the README's validation table now has that column for every property. The
+    90 % band of `--uq` holds 58 % of the measured strengths with its default
+    scatters (86 % with the scatter of the strength). Both are research methods.
+  - **Corrected on the way:** where the coefficients come from (the calibration
+    dataset has compression and tension only), what it covers (up to 10 % voids),
+    the compression fracture energy that `--fiber-fracture-energy` suggests (61,
+    not 106.3 N/mm), the preset that carries a toughness, and two broken formulas
+    on the fatigue page.
+  - **Not changed:** every number, option and file format.
 - **In-situ strengths (FE, opt-in).** A ply held between others cracks later than
   on its own. `in_situ_stack(material, ply_angles)` gives the laminate with the
   strengths each ply has where it is, to use in place of the material in every FE

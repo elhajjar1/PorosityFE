@@ -40,16 +40,16 @@ mean stress $m$ and amplitude $a$, both over the static strength $S_0$,
 the line runs from the calibrated point at $r_0 = 0.1$,
 
 $$
-(m_0, a_0) = \left(x\,rac{1 + r_0}{2},\ x\,rac{1 - r_0}{2}ight),
-\qquad x = KD_	ext{fat}(N),
+(m_0, a_0) = \left(x\,\frac{1 + r_0}{2},\ x\,\frac{1 - r_0}{2}\right),
+\qquad x = KD_\text{fat}(N),
 $$
 
 to the static strength $(1, 0)$. A cycle at load ratio $r$ with maximum
 $s$ has $m = s(1 + r)/2$ and $a = s(1 - r)/2$, so on the line
 
 $$
-KD_	ext{fat}(N, r) = rac{2k}{(1 - r) + k(1 + r)},
-\qquad k = rac{a_0}{1 - m_0} = rac{x(1 - r_0)}{2 - x(1 + r_0)} .
+KD_\text{fat}(N, r) = \frac{2k}{(1 - r) + k(1 + r)},
+\qquad k = \frac{a_0}{1 - m_0} = \frac{x(1 - r_0)}{2 - x(1 + r_0)} .
 $$
 
 At $r = r_0$ it is the calibrated curve, and at $r = 1$ (no cycling) it is

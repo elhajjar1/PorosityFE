@@ -11,10 +11,12 @@ import streamlit as st
 
 from .config import _config_to_key
 from .runners import run_analysis_cached
+from .sections import RESEARCH_TAB, RESULTS_TAB
 from .sidebar import _DEFAULT_LAYUP, _build_sidebar_inputs, _validate_layup_inline
 from .tabs.export import _build_export_tab
 from .tabs.figures import _build_mesh_tab, _build_profile_tab
 from .tabs.overview import _build_overview_tab
+from .tabs.research import _build_research_tab
 from .tabs.results import _build_results_tab
 from .tabs.stress import _build_stress_tab
 
@@ -61,7 +63,8 @@ def _render():
     result = st.session_state.get("result")
     layup_for_title = st.session_state.get("layup_str", layup_str)
 
-    tabs = st.tabs(["Overview", "Profile", "Mesh", "Results", "Stress", "Export"])
+    tabs = st.tabs(["Overview", "Profile", "Mesh", RESULTS_TAB, "Stress", "Export",
+                    RESEARCH_TAB])
     with tabs[0]:
         _build_overview_tab(result, layup_for_title)
     with tabs[1]:
@@ -74,3 +77,5 @@ def _render():
         _build_stress_tab(result)
     with tabs[5]:
         _build_export_tab(result, layup_for_title)
+    with tabs[6]:
+        _build_research_tab(result)
