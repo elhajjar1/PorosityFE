@@ -177,6 +177,8 @@ from .materials import MaterialProperties as MaterialProperties  # noqa: F401, E
 from .mesh import CompositeMesh as CompositeMesh  # noqa: F401, E402
 from .mesh import FlexureGeometry as FlexureGeometry  # noqa: F401, E402
 from .mesh import check_mesh_quality as check_mesh_quality  # noqa: F401, E402
+from .methods import METHODS as METHODS  # noqa: F401, E402
+from .methods import Method as Method  # noqa: F401, E402
 from .open_hole import OpenHoleAnalysis as OpenHoleAnalysis  # noqa: F401, E402
 from .open_hole import OpenHoleGeometry as OpenHoleGeometry  # noqa: F401, E402
 from .open_hole import OpenHoleMesh as OpenHoleMesh  # noqa: F401, E402
@@ -221,6 +223,9 @@ from .void_geometry import VOID_SHAPES as VOID_SHAPES  # noqa: F401, E402
 from .void_geometry import VoidGeometry as VoidGeometry  # noqa: F401, E402
 
 __all__ = [
+    # The established and the research methods
+    "METHODS",
+    "Method",
     # Plot style / label constants (#53)
     "LABEL_KNOCKDOWN",
     "LABEL_MAE_PCT",

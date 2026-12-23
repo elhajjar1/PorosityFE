@@ -21,27 +21,53 @@ Manufacturing defects like porosity are inevitable in composite structures. Engi
 
 ## Features
 
-- **Two porosity types**: Distributed microporosity (continuous field) + discrete macrovoids (explicit geometry)
-- **Three distribution models**: Uniform, clustered (midplane/surface/quarter), interface-concentrated
-- **In-plane porosity maps**: a C-scan or CT grid of void content, or a background with local zones, resolved by the FE path (`PorosityMap`, `PorosityField.from_map`), or a seeded random field of a given CoV and correlation length (`PorosityField.random`)
-- **FE uncertainty and sensitivity ranking**: a Monte Carlo of FE solves over random porosity fields (`fe_porosity_uncertainty`, `--fe-uq`), and a ranking of which scattered inputs drive each output, in both uncertainty studies (`sensitivity_ranking`)
-- **Three void morphologies**: Spherical, cylindrical (prolate), penny-shaped (oblate)
-- **Loading modes**: empirical compression, tension, shear, ILSS and transverse tension (plus the mode I and II toughness screening modes); FE compression, tension, shear, ILSS (ASTM D2344), three- and four-point flexure (ASTM D7264), thermal residual stress, and the DCB / ENF / MMB fracture specimens
-- **Three empirical knockdown models**: Judd-Wright (exponential), power-law, linear
-- **Allowable porosity**: the largest void content that still retains a required strength, per mode and law, with the governing one in the NCR summary
-- **Progressive failure (FE)**: the load a laminate carries after its first ply has failed, and the envelope of ultimate loads, by ply discount from the published NASA method, checked step for step against lamination theory, or with the stiffness of a cracked ply from its crack density (`FESolver.progressive_failure`, `FESolver.ultimate_envelope`, `--progressive`, the app's Results tab)
-- **Combined in-plane loading and failure envelopes (FE)**: any combination of N_x, N_y and N_xy on the coupon from three solves, the in-plane stiffness against lamination theory, and the first-ply-failure envelope of the porous laminate beside the pristine one's (`FESolver.in_plane`, `FESolver.failure_envelope`, `--envelope`, the app's Results tab)
-- **Linear buckling (FE)**: the buckling load of the compression or shear coupon, lowered by the degraded stiffness where the voids are, and the sublaminate buckling over a delamination (`FESolver.buckling`, `--buckling`, the app's Results tab)
-- **Open-hole coupons (FE)**: the ASTM D5766 / D6484 coupon meshed around its hole, the stress concentration against Lekhnitskii's orthotropic plate, and the Whitney-Nuismer notched-strength factors, with the voids where they are (`CompositeMesh.for_open_hole`, `open_hole_analysis`, `--open-hole`, the app's Results tab)
-- **In-situ strengths (FE, opt-in)**: `in_situ_stack(material, ply_angles)` gives thin plies held between others the higher cracking strength they have there, from the ply's measured toughness; use it in place of the material (CLI `--in-situ`). Too high for blocks of more than two or three plies
-- **Hybrid laminates (FE)**: every ply its own material and thickness (carbon with glass face plies, thin plies inside thick ones), each element with its own stiffness, porosity micromechanics, strengths and CTEs, and the weaker side governing at an interface between two materials (`PlyStack`, `--plies`, the app's Results tab)
-- **Delamination growth (FE)**: the crack grown node by node from its VCCT front, quasi-statically (the critical load against the crack, stable or unstable) or by a Paris law with your coefficients (the crack against the cycles), through porous regions that lower the toughness (`FESolver.delamination_growth`, `--delam-growth`, the app's Results tab)
-- **Material cards for another solver**: the porosity-degraded ply as Abaqus keywords or Nastran `MAT8` / `MAT9` entries, one material per distinct ply void content, with the ply table (`material_cards`, `--material-cards`)
-- **Two solver tiers**: Empirical correlations (fast) + 3D finite element (detailed)
-- **Nine material presets**: T800/epoxy, T700/epoxy, E-glass/epoxy, IM7/8551, T300/934, CF/PEEK, AS4/3501-6, HTA/EHkF420 and IM7/8552 (or define your own)
-- **Discrete void modeling**: Explicit ellipsoidal voids with elasticity-based (Eshelby cavity solution) stress concentration factors
-- **Delamination as a separate defect**: an explicit interlaminar crack with VCCT energy release rates, a mixed-mode growth load factor, a porosity-dependent toughness (uncalibrated placeholder law), the knockdown split by defect, the DCB / ENF / MMB fracture specimens and an NCR fracture-margin disposition (app, CLI and Python API)
-- **Tsai-Wu failure criterion**: Full 3D multiaxial strength evaluation
+Every method is in one of two sections, by what its answer rests on. `porosity-analyze --list-methods` prints them with the evidence for each, the documentation has a page for each section, and the web app keeps the research results in a tab of their own.
+
+### Established
+
+Compared with tests on porous laminates and closer to them than assuming that voids do nothing, or standard theory that assumes nothing further about voids and is checked against exact solutions or published benchmarks.
+
+- **Empirical strength knockdowns**: Judd-Wright (exponential), power-law and linear laws for compression, tension, shear, ILSS and transverse tension, calibrated up to 5 % voids (`EmpiricalSolver`)
+- **Ply and laminate stiffness**: the porous ply by Mori-Tanaka micromechanics and the laminate by lamination theory (`compute_degraded_clt_moduli`)
+- **FE coupon solve and first-ply failure**: a 3-D solve of the tension, compression or shear coupon with every element at its own void content, and its first-ply-failure load by Tsai-Wu, Hashin or maximum stress (`FESolver`, `--fe`)
+- **Short-beam shear specimen**: the interlaminar shear test of ASTM D2344 (`CompositeMesh.for_ilss`, `short_beam_shear`, `--fe ilss`)
+- **Allowable porosity**: the largest void content that still retains a required strength, per mode and law, with the governing one in the NCR summary (`--required-knockdown`)
+- **Coefficients fitted to your own data**: `alpha`, `n` or `beta` from your own strength-porosity data, with their uncertainty (`fit_knockdown`)
+- **Thermal residual stress**: the stress a temperature change leaves in the laminate, alone or under a load (`FESolver.solve('thermal', delta_T=...)`, `--delta-t`)
+- **Combined in-plane loading**: the stiffness and the ply stresses under any combination of N_x, N_y and N_xy, from three solves (`FESolver.in_plane`)
+- **Open-hole stress concentration**: the ASTM D5766 / D6484 coupon meshed around its hole, against Lekhnitskii's orthotropic plate (`CompositeMesh.for_open_hole`, `open_hole_analysis`, `--open-hole`)
+- **Energy release rates and fracture specimens**: an explicit delamination with its VCCT energy release rates, and the DCB, ENF and MMB specimens (`Delamination`, `CompositeMesh.for_dcb`)
+- **Material cards for another solver**: the porosity-degraded ply as Abaqus keywords or Nastran `MAT8` / `MAT9` entries, one material per ply void content (`material_cards`, `--material-cards`)
+
+### Research
+
+The effect of voids rests on an assumption that no test here checks, or the tests do not bear it out, or the comparison was with void-free laminates only, or the coefficients are placeholders. A research method may be right, but it is not on its own a basis for accepting a part.
+
+- **First-ply-failure envelopes**: the loads at which the first ply of the porous laminate fails under combined loads, beside the pristine one's (`FESolver.failure_envelope`, `--envelope`)
+- **Progressive failure and ultimate load**: the load a laminate carries after its first ply has failed, by ply discount from the published NASA method, and the envelope of ultimate loads (`FESolver.progressive_failure`, `FESolver.ultimate_envelope`, `--progressive`)
+- **Crack density in progressive failure**: the stiffness a cracked ply keeps, from the density of its cracks instead of a fixed fraction (`matrix_cracking='density'`)
+- **Open-hole strength**: the strength of a coupon with a hole, from the measured energy that breaking its fibres takes (`fiber_fracture_energy=`) or from the Whitney-Nuismer factors
+- **In-situ strengths**: the higher cracking strength of thin plies held between others, from the ply's toughness (`in_situ_stack`, `--in-situ`)
+- **Fibre kinking (LaRC04)**: compressive strength from the kinking of misaligned fibres, so that it follows the porous ply's shear strength (`failure_criterion='larc04'`)
+- **Hybrid laminates**: every ply its own material and thickness, carbon with glass face plies for example (`PlyStack`, `--plies`)
+- **Flexural modulus and the flexure specimens**: from lamination theory or the three- and four-point specimens of ASTM D7264; the loss that tests on porous laminates show is missed (`CompositeMesh.for_flexure`, `--fe flexure_3pt`)
+- **Linear buckling**: the buckling load of the compression or shear coupon, lowered by the degraded stiffness where the voids are (`FESolver.buckling`, `--buckling`)
+- **Porosity-dependent toughness and the delamination margin**: the load at which a delamination grows when voids lower the toughness; the default law's coefficients are placeholders (`ToughnessKnockdown`, `--delamination`)
+- **Delamination growth, static and fatigue**: the crack grown node by node, statically or by a Paris law with your coefficients (`FESolver.delamination_growth`, `--delam-growth`)
+- **Interface onset and free-edge delamination**: stress-based onset at the ply interfaces and O'Brien's free-edge energy release rate (`delamination_onset`, `obrien_edge_delamination`)
+- **Where the voids are, and their shape**: voids clustered through the thickness, a C-scan or CT grid of void content, seeded random fields of it and the scatter of the FE result over them, and long or flat voids (`PorosityMap`, `fe_porosity_uncertainty`, `--fe-uq`)
+- **Discrete voids and their stress concentration**: single ellipsoidal voids placed in the laminate, with their elastic stress concentration (`VoidGeometry`)
+- **Uncertainty of the empirical knockdown**: Latin hypercube sampling of the inputs' scatter through the empirical knockdown, and a ranking of which input drives it; the default scatters are assumed and give too narrow a band (`propagate_uncertainty`, `--uq`)
+- **Fatigue and environment**: screening factors for load cycles, temperature and moisture on top of the porosity knockdown (`FatigueModel`, `--cycles`, `--service-temperature`)
+- **Layup scaling above the quasi-isotropic calibration**: how the fibre-dominated knockdowns change away from the quasi-isotropic laminates they were fitted to
+- **Directional and stiffness-based degradation options**: void-shape-dependent stiffness by direction, and strengths that follow the stiffness (`porosity_degradation='directional'`, `strength_degradation='stiffness'`)
+- **NCR disposition path**: a suggested use-as-is, repair or reject path from void-content bands that are illustrative, not a standard (`reporting.recommend_disposition`)
+
+### Inputs
+
+- **Porosity**: a void content with a uniform, clustered (midplane, surface, quarter) or interface-concentrated distribution through the thickness, and spherical, cylindrical or penny-shaped voids
+- **Materials**: nine presets (T800/epoxy, T700/epoxy, E-glass/epoxy, IM7/8551, T300/934, CF/PEEK, AS4/3501-6, HTA/EHkF420 and IM7/8552), or your own
+- **Two solvers**: empirical correlations (fast) and 3-D finite elements (detailed)
 
 ## Visualizations
 
@@ -873,7 +899,7 @@ KD = max(1 - beta * Vp, 0)
 
 #### QI-calibrated coefficients (Elhajjar 2025)
 
-The coefficients come from the Elhajjar (2025) `[0/45/90/-45/0]_s` coupons. A least-squares fit of `ln(KD)` vs `Vp` on that dataset alone gives `alpha` = 6.95 (compression) and 4.21 (tension), close to the shipped values. Every quasi-isotropic and in-plane isotropic layup uses them unscaled:
+The compression and tension coefficients come from the Elhajjar (2025) `[0/45/90/-45/0]_s` coupons (0.5 to 10 % voids). A least-squares fit of `ln(KD)` vs `Vp` on that dataset alone, through 1 at its least porous coupons, gives `alpha` = 6.95 and 4.21, close to the shipped values. It has no shear or ILSS strengths, and the repository does not record what those two values were fitted to; they are 10.4 % and 5.0 % off other tests (four and nine datasets). Every quasi-isotropic and in-plane isotropic layup uses them unscaled:
 
 | Loading mode | `alpha` (Judd-Wright) | `n` (Power-Law) | `beta` (Linear) |
 |---|---|---|---|
@@ -945,7 +971,7 @@ remains available as a legacy descriptor.
 
 #### Validity bounds
 
-The calibration data covers `Vp ≲ 0.05`. Beyond that, both forms should be treated as extrapolations. `Vp` alone does not capture void *morphology* (size, aspect ratio, clustering), which is a known source of scatter — use the FE solver path when spatial stress-concentration detail is needed.
+The coefficients are meant for `Vp ≲ 0.05`, where most of the data lie. Beyond that, both forms should be treated as extrapolations. `Vp` alone does not capture void *morphology* (size, aspect ratio, clustering), which is a known source of scatter — use the FE solver path when spatial stress-concentration detail is needed.
 
 #### Allowable porosity
 
@@ -1069,17 +1095,19 @@ or in-process via `validation/validate_all.py`.
 
 **Model scope (validated properties):**
 
-| Property | # papers | Overall MAE |
-|---|---|---|
-| ILSS (short-beam shear) | 9 | 5.0% |
-| Tensile strength | 7 | 2.3% |
-| Tensile modulus | 3 | 1.6% |
-| Transverse tensile modulus | 3 | 4.1% |
-| Transverse tensile strength | 3 | 8.3% |
-| Flexural modulus (D-matrix CLT) | 5 | 10.8% |
-| Compression strength | 4 | 9.0% |
-| Shear strength | 4 | 10.4% |
-| Shear modulus (A-matrix CLT) | 2 | 11.9% |
+| Property | # papers | Overall MAE | Assuming no effect of voids |
+|---|---|---|---|
+| ILSS (short-beam shear) | 9 | 5.0% | 35.7% |
+| Tensile strength | 7 | 2.3% | 14.0% |
+| Tensile modulus | 3 | 1.6% | 1.7% |
+| Transverse tensile modulus | 3 | 4.1% | 5.2% |
+| Transverse tensile strength | 3 | 8.3% | 18.9% |
+| Flexural modulus (D-matrix CLT) | 5 | 10.8% | 10.9% |
+| Compression strength | 4 | 9.0% | 20.8% |
+| Shear strength | 4 | 10.4% | 23.6% |
+| Shear modulus (A-matrix CLT) | 2 | 11.9% | 15.9% |
+
+The last column is what a model that ignores the voids would score, and says whether the error in the middle means anything. For the strengths it does. For the flexural modulus it does not: the coupons lost 9.2 % on average and the model loses 0.1 %, so the flexural modulus of a porous laminate is a research method here.
 
 The compression and shear rows include Cinquin et al. 2007 (ICCM-16; `cinquin_2007_qi`, `cinquin_2007_shear`), whose porosity was made with foaming agents and is read exactly from the PDF's vector charts. Its quasi-isotropic coupons keep 0.79 to 0.83 of their compression strength at 7.8 to 11 % voids, where the Judd-Wright law, calibrated to 5 %, falls to 0.46 to 0.58: that dataset's compression MAE is 21.3 %, 6.8 % over its points up to 2.1 %. Its ±45 coupons lose about 25 % of their in-plane shear strength by 0.8 % voids, faster than the law (MAE 14.7 %). The quasi-isotropic graphite/epoxy of Uhl et al. 1988 (`uhl_1988`) loses 10.6 % from 0.34 to 4.05 % voids, within the bound, where the law gives 22.6 % (MAE 8.7 %). The ±45 T700GC/M21 coupons of Olivier et al. 2007 (`olivier_2007_shear`) keep their in-plane shear strength to about 2.7 % voids and lose 28 % near 6 %, where the law loses it from the start (MAE 15.3 %); their void contents are the paper's legend values, acid digestion of the [0]_8 plates of the same cure runs, about a point above the image-analysis values of the ±45 plates.
 

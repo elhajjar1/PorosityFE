@@ -11,6 +11,7 @@ matplotlib.use("Agg")
 from porosity_app import plots as app_plots
 from porosity_app import runners as app_runners
 from porosity_app import summaries as app_summaries
+from porosity_app.sections import research_note
 
 pytestmark = pytest.mark.filterwarnings("ignore:Mesh has .* highly distorted")
 
@@ -66,7 +67,13 @@ def test_summary_and_plot(result, out):
     labels = [r[0] for r in rows]
     assert labels == ["K_T (FE)", "K_T (Lekhnitskii-Tan)", "First-ply failure load factor"]
     assert "without the hole" in rows[2][2] and "none ships" in caption
-    rows, _ = app_summaries.open_hole_summary(out, None, d0=1.0, unnotched_strength=600.0)
+    # The stress concentration and the notched strength are two methods: the
+    # caption marks the strength by its own section.
+    note = research_note("open_hole_strength", "The strength of a coupon with a hole")
+    assert "is a research method" not in caption
+    rows, caption = app_summaries.open_hole_summary(out, None, d0=1.0,
+                                                    unnotched_strength=600.0)
+    assert caption.endswith(note or "none ships.")
     values = {r[0]: r[1] for r in rows}
     factor = out["analysis"].point_stress_factor(1.0)
     assert values["Point-stress factor at 1 mm"] == f"{factor:.4f}"

@@ -1,4 +1,7 @@
-"""The Results tab and its expanders.
+"""The Results tab, and the results panels of the Results and Research tabs.
+
+A panel carries the key of its method (:data:`_PANELS`); the method's section
+decides which of the two tabs shows it.
 
 Split out of ``app.py`` (#224); ``app`` re-exports every name.
 """
@@ -58,6 +61,13 @@ from ..runners import (
     run_uq_cached,
 )
 from ..scenario import REFERENCE_KEY, comparison_rows, scenario_summary
+from ..sections import (
+    RESEARCH_TAB,
+    RESULTS_TAB,
+    panel_tab,
+    research_methods_used,
+    research_note,
+)
 from ..sidebar import _offer_nz_fix, _seed
 from ..summaries import (
     durability_table,
@@ -91,24 +101,39 @@ def _build_results_tab(result: dict | None, layup_for_title: str):
     extrapolated = calibration_note(result["config"]["Vp"])
     if extrapolated:
         st.warning(f"⚠ {extrapolated}")
+    note = _research_caption(result)
+    if note:
+        st.caption(note)
     _show_figure(plot_results(result, layup_for_title), "knockdown_results",
                  "dl_png_results")
-    _build_fe_failure_results(result)
-    _build_short_beam_results(result)
-    _build_flexure_results(result)
-    _build_thermal_results(result)
-    _build_defect_results(result)
-    _build_scenario_comparison(result)
-    _build_durability_expander(result)
-    _build_buckling_expander(result)
-    _build_envelope_expander(result)
-    _build_progressive_expander(result)
-    _build_open_hole_expander(result)
-    _build_hybrid_expander(result)
-    _build_growth_expander(result)
-    _build_uq_expander(result)
-    _build_fe_uq_expander(result)
-    _build_convergence_expander(result)
+    _build_panels(RESULTS_TAB, result)
+
+
+def _research_caption(result: dict) -> str:
+    """What of the run is research, for the top of the Results tab: the
+    methods behind its numbers, and the defect and flexure results shown in the
+    Research tab. Empty for a run that has none."""
+    parts = []
+    used = research_methods_used(result)
+    if used:
+        parts.append("Research methods behind this run's numbers: "
+                     + "; ".join(m.title for m in used)
+                     + ". The Overview tab says what that means.")
+    if panel_tab(_DEFECTS_KEY) == RESEARCH_TAB and (
+            result.get("delamination") is not None
+            or any(s is not None for s in _defect_summaries(result))):
+        parts.append(f"The delamination, fracture and interface-onset results "
+                     f"are in the {RESEARCH_TAB} tab.")
+    if result.get("fe_flexure") is not None and panel_tab("flexure") == RESEARCH_TAB:
+        parts.append(f"The flexure results are in the {RESEARCH_TAB} tab.")
+    return " ".join(parts)
+
+
+def _build_panels(tab: str, result: dict) -> None:
+    """The panels of ``tab`` (Results or Research), in their fixed order."""
+    for key, build in _PANELS:
+        if panel_tab(key) == tab:
+            build(result)
 
 
 def _build_buckling_expander(result: dict) -> None:
@@ -277,7 +302,9 @@ def _build_open_hole_expander(result: dict) -> None:
             "Point-stress distance d0 (mm)", min_value=0.01, max_value=20.0, value=None,
             step=0.1, key="oh_d0", placeholder="from notched tests",
             help="The material's characteristic distance (about 1 mm in Whitney and "
-                 "Nuismer's data); no default.")
+                 "Nuismer's data); no default. "
+                 + research_note("open_hole_strength",
+                                 "The strength of a coupon with a hole"))
         strength = c[3].number_input(
             "Unnotched laminate strength (MPa)", min_value=1.0, max_value=1e5, value=None,
             step=10.0, key="oh_strength", placeholder="optional",
@@ -645,13 +672,17 @@ def _build_thermal_results(result: dict) -> None:
     st.caption(caption)
 
 
+def _defect_summaries(result: dict) -> tuple:
+    """The parts of the Defects block, each ``None`` when it was not
+    requested: fracture specimen, front, knockdown split, interface onset."""
+    return (fe_fracture_test_summary(result), fe_delamination_summary(result),
+            fe_decomposition_summary(result), fe_onset_summary(result))
+
+
 def _build_defect_results(result: dict) -> None:
     """The Defects block: fracture specimen, delamination front, knockdown
     decomposition and interface onset (nothing when none was requested)."""
-    test = fe_fracture_test_summary(result)
-    front = fe_delamination_summary(result)
-    split = fe_decomposition_summary(result)
-    onset = fe_onset_summary(result)
+    test, front, split, onset = _defect_summaries(result)
     if test is None and front is None and split is None and onset is None:
         if result.get("delamination") is not None and result.get("fe_field") is None:
             st.warning("The delamination's FE solve was skipped: "
@@ -836,3 +867,30 @@ def _build_fe_uq_expander(result: dict) -> None:
         if table:
             st.dataframe(table, hide_index=True, use_container_width=True)
         st.caption(sensitivity_caption(ranking))
+
+
+#: Method key of the Defects block.
+_DEFECTS_KEY = "porous_toughness"
+
+#: Every panel below the knockdown chart, in display order, with the key of
+#: its method in :data:`porosity_fe.methods.METHODS`: the method's section
+#: puts it in the Results or the Research tab. ``None`` is a panel that is no
+#: method of its own and stays in Results.
+_PANELS = (
+    ("fe_coupon", _build_fe_failure_results),
+    ("short_beam", _build_short_beam_results),
+    ("flexure", _build_flexure_results),
+    ("thermal", _build_thermal_results),
+    (_DEFECTS_KEY, _build_defect_results),
+    (None, _build_scenario_comparison),
+    ("fatigue_environment", _build_durability_expander),
+    ("buckling", _build_buckling_expander),
+    ("envelope", _build_envelope_expander),
+    ("progressive", _build_progressive_expander),
+    ("open_hole", _build_open_hole_expander),
+    ("hybrid", _build_hybrid_expander),
+    ("delamination_growth", _build_growth_expander),
+    ("uncertainty", _build_uq_expander),
+    ("porosity_fields", _build_fe_uq_expander),
+    (None, _build_convergence_expander),
+)

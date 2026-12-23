@@ -13,6 +13,23 @@ each class.
 
 .. currentmodule:: porosity_fe
 
+Established and research methods
+--------------------------------
+
+``METHODS`` is the list of what the package does, each entry a :class:`Method`
+with its section (``'established'`` or ``'research'``), the evidence for it and
+the names that run it. See :doc:`established` and :doc:`research`.
+
+.. py:data:: METHODS
+
+   Every :class:`Method`, the established ones first.
+
+.. autosummary::
+   :toctree: api
+   :nosignatures:
+
+   Method
+
 Materials and porosity
 ----------------------
 

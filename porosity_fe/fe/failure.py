@@ -449,8 +449,8 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     Heuristic correlation: per-component strength scales as the square
     root of the stiffness retention ratio. Loosely motivated by Puck-
     style strength-stiffness coupling (Puck & Schurmann 2002), but not
-    directly derived from a published model and not validated against
-    experimental degraded-strength data within PorosityFE. Alternative
+    directly derived from a published model, and 21.7 % off the strengths
+    measured on porous laminates (27 sets of tests). Alternative
     scalings exist in the literature -- e.g. linear (``r``), quadratic
     (``r**2``), and Davila-style critical-element forms.
 

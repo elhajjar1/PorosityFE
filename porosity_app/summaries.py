@@ -23,6 +23,7 @@ from .config import (
     _FRACTURE_MODES,
     _MODE_LABELS,
 )
+from .sections import panel_tab, research_note
 
 
 def _interior_region_text(fe_loading: str | None) -> str:
@@ -381,7 +382,7 @@ def fe_thermal_summary(result: dict) -> tuple[list[tuple[str, str, str]], str] |
 
 # ----------------------------------------------------------------------
 # Defects: delamination front, knockdown decomposition, interface onset,
-# fracture specimens (headless; the Results tab's Defects block shows them)
+# fracture specimens (headless; the Defects block shows them)
 # ----------------------------------------------------------------------
 
 def _crack_front(result: dict):
@@ -555,7 +556,8 @@ def fe_delamination_summary(result: dict) -> tuple[list[tuple[str, str, str]], s
         f"({_load_factor_text(result, 1.0)})."]
     if lam is None:
         parts.append("Enter G_Ic, G_IIc and η in the sidebar for the "
-                     "fracture load factor; no material preset carries them.")
+                     "fracture load factor; of the presets only IM7_8552_epoxy "
+                     "carries them.")
     elif math.isfinite(lam):
         parts.append(f"Growth starts at {_load_factor_text(result, lam)}.")
     if front.toughness_knockdown is not None:
@@ -567,9 +569,10 @@ def fe_delamination_summary(result: dict) -> tuple[list[tuple[str, str, str]], s
                      f"after {solves} solve{'' if solves == 1 else 's'}.")
     parts.append(
         "Linear elastic fracture mechanics: λ_c is growth onset (the "
-        "Delamination growth panel below grows the crack node by node, "
-        "quasi-statically or by a Paris law), and the load factor ignores "
-        "buckling (the Linear buckling panel below gives the sublaminate's). "
+        f"Delamination growth panel, {panel_tab('delamination_growth')} tab, "
+        "grows the crack node by node, quasi-statically or by a Paris law), "
+        "and the load factor ignores buckling (the Linear buckling panel, "
+        f"{panel_tab('buckling')} tab, gives the sublaminate's). "
         "A planform front is a "
         "staircase on the grid, so G scatters from node to node, and between "
         "plies of different angles the G_I / G_II split depends on Δa: compare "
@@ -653,7 +656,7 @@ def fe_decomposition_summary(result: dict) -> tuple[list[tuple[str, str, str]], 
         "embedded delamination under in-plane load costs little stiffness "
         "(a linear static solve does not buckle): its effect shows in the "
         "fracture load factor and in the buckling load (Linear buckling "
-        "panel), not here."
+        f"panel, {panel_tab('buckling')} tab), not here."
         + ("" if took is None else f" The two extra FE solves took {took:.0f} s."))
     return rows, caption
 
@@ -1191,6 +1194,10 @@ def open_hole_summary(out: dict, plain_fe=None, *, d0: float | None = None,
         f"the stress a millimetre from the edge, which the notch criteria read, has "
         f"converged. The characteristic distance d0 is the material's, fitted to "
         f"notched tests: none ships.")
+    if d0 is not None:
+        # The stress concentration and the strength are two methods.
+        note = research_note("open_hole_strength", "The strength of a coupon with a hole")
+        caption += f" {note}" if note else ""
     return rows, caption
 
 

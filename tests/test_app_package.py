@@ -25,12 +25,13 @@ PACKAGE = REPO / "porosity_app"
 #: Each module may import only modules of a lower layer.
 LAYERS = {
     "config": 0, "tabs.common": 0,
-    "scenario": 1,
+    "scenario": 1, "sections": 1,
     "runners": 2, "summaries": 2, "sidebar": 2,
     "convergence": 3, "plots": 3,
     "tabs.overview": 4, "tabs.figures": 4, "tabs.results": 4, "tabs.stress": 4,
     "tabs.export": 4,
-    "render": 5,
+    "tabs.research": 5,
+    "render": 6,
 }
 
 

@@ -897,7 +897,7 @@ _DELAMINATION_ACTIONS = (
     "planar delamination rather than porosity.",
     "Verify the interlaminar toughness used in the analysis (G_Ic, G_IIc, "
     "B-K eta) against data measured for this material system and process; "
-    "no material preset carries it.",
+    "of the material presets only IM7_8552_epoxy carries it.",
     "Confirm the required load factor: it multiplies the same analysis load "
     "as the predicted fracture load factor, and must come from the "
     "structural substantiation of the governing load case.",

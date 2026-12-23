@@ -48,11 +48,11 @@ class TestAppRender:
     def test_initial_render_shows_placeholders(self):
         at = _fresh_app()
         assert not at.exception
-        # Six tabs, no analysis yet -> placeholder infos and a valid-layup badge.
-        assert len(at.tabs) == 6
+        # Seven tabs, no analysis yet -> placeholder infos and a valid-layup badge.
+        assert len(at.tabs) == 7
         assert "result" not in at.session_state or at.session_state["result"] is None
         assert at.session_state["_layup_status"][0] == "ok"
-        assert len(at.info) >= 5  # overview note + 5 placeholder tabs
+        assert len(at.info) >= 6  # overview note + 6 placeholder tabs
 
     def test_invalid_layup_disables_run_and_aborts_render(self):
         at = _fresh_app()
@@ -576,7 +576,7 @@ def _delamination_run(at: AppTest) -> AppTest:
 class TestDefectsPanel:
     def test_default_config_has_no_defect(self):
         """Without the new inputs the run's cache key is the one before
-        them, and the Results tab has no Defects block."""
+        them, and the page has no Defects block."""
         import app
         at = _run_small_analysis(_fresh_app())
         assert not at.exception

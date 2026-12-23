@@ -103,9 +103,10 @@ averaged by dataset:
 
 Read these numbers with three limits in mind:
 
-- **Not an independent check.** The coefficients were fitted to these
-  laminate data. The table shows that the FE path reproduces them; it
-  does not validate the rule on data it has not seen.
+- **Not an independent check.** The FE path takes the coefficients of the
+  empirical knockdowns, two of them fitted to one of these datasets. The table
+  shows that it reproduces those knockdowns; it does not validate the rule on
+  data it has not seen.
 - **First-ply failure is not ultimate strength.** In a multidirectional
   laminate under tension the first failure is a transverse ply cracking,
   which takes the transverse-tension coefficient (10.0), while the
@@ -607,8 +608,8 @@ Over the seven tension datasets (`validate_porosity --fe
 2.3 %, the empirical solver's. All of it comes from the two laminates that
 crack early (`elhajjar_2025` 13.9 to 1.4 %, `liu_2006` 3.1 to 1.8 %).
 Compression, shear and transverse tension do not gain. The fibre-strength
-coefficient behind the ultimate load was fitted to these data, so this shows
-consistency, not an independent prediction.
+coefficient behind the ultimate load was fitted to one of these datasets
+(`elhajjar_2025`), so this is not a fully independent prediction.
 
 With the voids clustered at the midplane the two loads part: the first ply
 cracks at 0.587 of the pristine laminate's load, but the ultimate load keeps

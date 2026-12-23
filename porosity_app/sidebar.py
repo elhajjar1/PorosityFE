@@ -63,6 +63,7 @@ from .scenario import (
     scenario_document,
     serialise_scenario,
 )
+from .sections import panel_tab, research_note
 
 # ======================================================================
 # Streamlit UI
@@ -83,6 +84,14 @@ def _seed(key: str, default) -> None:
     """
     if key not in st.session_state:
         st.session_state[key] = default
+
+
+def _mark_research(key: str, what: str) -> None:
+    """Caption that marks an input as turning on the research method ``key``
+    (nothing when the method is established)."""
+    note = research_note(key, what)
+    if note:
+        st.caption(note)
 
 
 def _material(material_name: str):
@@ -335,7 +344,8 @@ def _build_strength_degradation_input() -> str:
               "to tests and loses far less strength than the validation "
               "data. Only the FE failure indices, load factors and "
               "onset check change; the stiffness, the knockdown and the "
-              "empirical results do not (theory page: Failure)."),
+              "empirical results do not (theory page: Failure). "
+              + research_note("degradation_options", "The stiffness heuristic")),
     )
     if choice == "empirical":
         st.caption(
@@ -344,6 +354,8 @@ def _build_strength_degradation_input() -> str:
             "mode's coefficient at the element's local void content. "
             "First-ply failure of a multidirectional laminate in tension "
             "stays below its ultimate strength under either rule.")
+    else:
+        _mark_research("degradation_options", "The stiffness heuristic")
     return str(choice)
 
 
@@ -362,7 +374,8 @@ def _build_porosity_degradation_input(void_shape: str) -> str:
               "matrix keeps its directions, so flat (penny) voids lie in the "
               "ply plane and weaken E33, G13, G23 and the interlaminar "
               "strengths Z_t, S_13, S_23 more than the in-plane properties "
-              "(theory pages: Micromechanics, Failure)."),
+              "(theory pages: Micromechanics, Failure). "
+              + research_note("degradation_options", "Directional degradation")),
     )
     if choice != "isotropic":
         st.caption(
@@ -373,6 +386,7 @@ def _build_porosity_degradation_input(void_shape: str) -> str:
             + (" Spherical voids give the same results under both mappings; "
                "it matters for penny and cylindrical voids."
                if void_shape == "spherical" else ""))
+        _mark_research("degradation_options", "Directional degradation")
     return str(choice)
 
 
@@ -387,6 +401,7 @@ def _build_onset_inputs() -> tuple[bool, float | None]:
               "only; it needs nz a multiple of the ply count for every "
               "interface to be a node layer."),
     )
+    _mark_research("interface_onset", "The onset check")
     if not onset:
         return False, None
     x_avg = st.number_input(
@@ -421,6 +436,7 @@ def _build_delamination_inputs(loading_mode: str, thermal_mode: str,
               "rates along its front and, with toughness data, the load "
               "factor at which it starts to grow."),
     )
+    _mark_research("porous_toughness", "The margin of a delamination")
     if not on:
         return None, False, None
     k_max = max(int(n_plies) - 2, 0)
@@ -496,8 +512,9 @@ def _build_delamination_inputs(loading_mode: str, thermal_mode: str,
         "Split the knockdown by defect (2 more FE solves)",
         key="delam_split",
         help=("Also solves the laminate with the porosity but no delamination, "
-              "and with the delamination but no porosity, so the Results show "
-              "which defect costs the stiffness (knockdown_decomposition)."),
+              "and with the delamination but no porosity, so the "
+              f"{panel_tab('porous_toughness')} tab shows which defect costs "
+              "the stiffness (knockdown_decomposition)."),
     )
     return delamination, bool(split), problem
 
@@ -567,6 +584,8 @@ def _build_toughness_inputs(material=None) -> tuple[dict, str | None]:
               "flagged uncalibrated in the results; the law never raises the "
               "toughness."),
     )
+    if law != "none":
+        _mark_research("porous_toughness", "The porosity knockdown of the toughness")
     fields = {"G_Ic": G_Ic, "G_IIc": G_IIc, "G_IIIc": G_IIIc, "bk_eta": bk_eta,
               "toughness_law": law, "toughness_b": None}
     problem = None
@@ -936,9 +955,11 @@ def _build_sidebar_inputs() -> dict | None:
                 "LaRC04 separates the modes too and takes fibre compression "
                 "as kinking: the compressive strength of the porous ply "
                 "follows from its shear strength and stiffness (theory page: "
-                "Failure)."
+                "Failure). " + research_note("larc04", "LaRC04")
             ),
         )
+        if failure_criterion == "larc04":
+            _mark_research("larc04", "LaRC04")
         porosity_degradation = _build_porosity_degradation_input(void_shape)
         strength_degradation = _build_strength_degradation_input()
         onset, onset_x_avg = _build_onset_inputs()

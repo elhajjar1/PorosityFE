@@ -7,6 +7,8 @@ Streamlit. The modules, in dependency order:
 
 - ``config``: the sidebar configuration keys, defaults and cache key, labels
   and load constants;
+- ``sections``: the established / research split of the inputs and panels,
+  read from :mod:`porosity_fe.methods`;
 - ``runners``: :func:`~porosity_app.runners.run_analysis`, the FE solve and
   their Streamlit-cached wrappers;
 - ``summaries``: the result tables (failure, short beam, flexure, thermal,
@@ -15,7 +17,8 @@ Streamlit. The modules, in dependency order:
 - ``plots``: the figures;
 - ``sidebar``: the sidebar inputs;
 - ``tabs``: one module per tab (``overview``, ``figures`` for Profile and
-  Mesh, ``results``, ``stress``, ``export``) and ``common`` helpers;
+  Mesh, ``results``, ``stress``, ``export``, ``research``) and ``common``
+  helpers;
 - ``render``: the page layout.
 
 Importing the package selects matplotlib's ``Agg`` backend, as ``app.py``

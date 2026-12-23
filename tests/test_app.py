@@ -1425,7 +1425,7 @@ class TestDefectAnalysis:
         rows, caption, uncalibrated = app.fe_delamination_summary(r)
         values = dict((lab, v) for lab, v, _ in rows)
         assert values["Fracture load factor λ_c"] == values["Interior λ_c"] == "n/a"
-        assert "no material preset carries them" in caption
+        assert "of the presets only IM7_8552_epoxy carries them" in caption
         assert uncalibrated is False
         assert not app.ncr_delamination_available(r)
 

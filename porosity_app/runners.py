@@ -701,7 +701,7 @@ def run_buckling_cached(cfg_key: tuple, _result: dict) -> dict:
 
 
 # ----------------------------------------------------------------------
-# Delamination growth (on demand, from the Results tab)
+# Delamination growth (on demand, from its panel)
 # ----------------------------------------------------------------------
 
 #: Default and largest number of release steps of the growth panel.
@@ -771,7 +771,7 @@ def run_growth_cached(cfg_key: tuple, growth_key: tuple, _result: dict) -> Growt
 
 
 # ----------------------------------------------------------------------
-# FE uncertainty over random porosity fields (on demand, Results tab)
+# FE uncertainty over random porosity fields (on demand, from its panel)
 # ----------------------------------------------------------------------
 
 #: Default and largest number of draws of the FE uncertainty panel.

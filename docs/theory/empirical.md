@@ -54,10 +54,15 @@ Linear
 
 ## Calibrated coefficients
 
-The coefficients below ({class}`~porosity_fe.Calibration`) come from the
-Elhajjar (2025) $[0/45/90/-45/0]_s$ coupons. A least-squares fit of
-$\ln KD$ against $V_p$ on that dataset alone gives $\alpha = 6.95$
-(compression) and $4.21$ (tension), close to the tabulated values. Every
+The compression and tension coefficients below ({class}`~porosity_fe.Calibration`)
+come from the Elhajjar (2025) $[0/45/90/-45/0]_s$ coupons, which run from 0.5 to
+10 % voids. A least-squares fit of $\ln KD$ against $V_p$ on that dataset alone,
+through 1 at its least porous coupons, gives $\alpha = 6.95$ and $4.21$, close to
+the tabulated values; with a free intercept
+({func}`~porosity_fe.fit_knockdown`) it gives $7.21$ and $4.29$. The dataset has no
+shear or ILSS strengths: the repository does not record what the values of those
+two modes were fitted to, only how they compare with other tests (10.4 and 5.0 %
+off, over four and nine datasets). Every
 quasi-isotropic and in-plane isotropic layup uses them unscaled.
 
 | Mode | $\alpha$ (Judd-Wright) | $n$ (power law) | $\beta$ (linear) |
@@ -71,9 +76,9 @@ quasi-isotropic and in-plane isotropic layup uses them unscaled.
 `transverse_tension` reuses the ILSS values because both fail by matrix
 and interface mechanisms.
 
-**Validity.** The calibration data cover $V_p \lesssim 0.05$. Above that
+**Validity.** The bound is $V_p \lesssim 0.05$, where most of the data lie. Above that
 the solver emits a `UserWarning`. Beyond the bound the compression law is
-conservative on the one dataset that goes there: the quasi-isotropic
+conservative on the one other dataset that goes there: the quasi-isotropic
 coupons of Cinquin et al. 2007 (`cinquin_2007_qi`, artificial porosity)
 keep 0.79 to 0.83 of their strength at 7.8 to 11 % voids, where
 $e^{-6.9 V_p}$ gives 0.46 to 0.58. Within the bound the evidence is

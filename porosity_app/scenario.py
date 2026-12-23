@@ -134,7 +134,7 @@ SCENARIO_INPUTS: dict[str, _Input] = {
     "frac_mmb_ratio": _number(0.05, 1.0),
     "frac_uq_on": _Input('bool'),
     **{f"frac_uq_{name}": _number(0.0, 1.0) for name in _FRACTURE_UQ_FIELDS},
-    # Results tab, fatigue and environment (empirical).
+    # The panel "Fatigue and environment (empirical)".
     "dur_cycles": _number(1.0, 1e12, optional=True),
     "dur_slope": _number(0.0, 1000.0),
     "dur_goodman": _Input('bool'),

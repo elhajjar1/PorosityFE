@@ -7,6 +7,15 @@ change, with its numbers. Read
 [Results that change on upgrade](#results-that-change-on-upgrade) before
 you compare 1.3 results with 1.2 ones.
 
+## Established and research methods
+
+Every method is now in one of two sections: {doc}`established` and
+{doc}`research`. The first have been compared with tests on porous laminates or
+are standard theory; the second rest on an assumption about voids that has not
+been tested. Most of what this page describes is new, and much of it is in the
+second. `porosity-analyze --list-methods` prints both lists, and the app keeps
+the research results in a tab of their own.
+
 ## Delamination and fracture mechanics (FE)
 
 A delamination is now an explicit crack in the FE model, alongside the
