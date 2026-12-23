@@ -103,14 +103,106 @@ The FE solver then rotates it into each ply's orientation.
 Two simplifications to keep in mind:
 
 - Matrix porosity barely moves $E_{11}$ (about 0.1 % at $V_p = 0.05$)
-  but strongly degrades the matrix-dominated $E_{22}$ and $G_{12}$. This is
-  the intended physics.
+  but strongly degrades the matrix-dominated $E_{22}$ and $G_{12}$. That holds
+  for voids that replace resin. Voids that thicken the ply also lower
+  $E_{11}$: see [Diluted fibres](#diluted-fibres-opt-in).
 - $G_{23}$ uses the same ratio as $G_{12}$. A separate Halpin-Tsai
   $\xi$ for $G_{23}$ would need data to calibrate it.
 
 The CLT functions ({doc}`laminate`) use the same degraded ply stiffness
-with spherical voids, always with the isotropic projection, as does the
-empirical solver.
+with spherical voids, so `'directional'` changes nothing in them;
+`compute_degraded_clt_moduli` and `compute_degraded_clt_flexural_modulus` take
+`porosity_degradation='diluted'`. The empirical solver always uses the default.
+
+## Diluted fibres (opt-in)
+
+`porosity_degradation='diluted'` is the default mapping for voids that *add* to the
+volume of a ply. The default lets them take the place of resin: the fibres fill
+$V_f$ of the ply whatever its void content. A laminate cured at too low a
+pressure keeps its fibres, and usually its resin, and gets thicker. The same fibres
+then fill a smaller share,
+
+$$
+V_f' = V_f\,(1 - V_p),
+$$
+
+which replaces $V_f$ in the estimates with the degraded matrix above (not in the
+pristine ones), $V_m' = 1 - V_f'$. Nothing is fitted. $E_{11}$ falls by about $V_p$,
+$E_{22}$ and $G_{12}$ by more than with the default, and no strength changes.
+
+**It is a question of which thickness you use.** The constants are those of the
+porous laminate at its own thickness, which is what a coupon test divides by. Give
+the plies that thickness. Per unit width the fibres carry what they did, so with
+the thickness of the void-free laminate the default is the one to use. A part does
+not lose the stiffness that the modulus loses: stretched, it keeps it, and bent it
+even gains a little, because its fibres are further apart.
+
+**Is it so?** Di Landro et al. (2017)[^dilandro] cured the same six plies at four
+pressures: with 7.2 % voids the laminate was about 18 % thicker than without, more
+than the voids alone, because less resin bled out. Its failure *load* in tension fell
+by about 4 %, and they advise comparing fibre-dominated properties by the number of
+plies instead of the thickness.
+
+**Against a cell with every fibre in it.** A periodic cell of fibres, resin and voids
+meshed one by one (`tests/test_void_dilution.py`; T700/epoxy, $V_f = 0.58$, long
+voids) has no mixing rule and no assumption on where the void content goes. Share
+of each constant kept when the voids add volume:
+
+| Voids | | Cell | `'diluted'` | Default |
+|---|---|---|---|---|
+| 5 %, in the resin between the fibres | $E_{11}$ | 0.951 | 0.950 | 0.999 |
+| | $E_{22}$ | 0.779 | 0.830 | 0.906 |
+| | $G_{12}$ | 0.805 | 0.839 | 0.910 |
+| 3 %, 1.8 fibres wide | $E_{11}$ | 0.970 | 0.970 | 0.999 |
+| | $E_{22}$ | 0.886 ± 0.007 | 0.894 | 0.943 |
+| | $G_{12}$ | 0.918 ± 0.010 | 0.899 | 0.945 |
+| | $G_{23}$ | 0.895 ± 0.010 | 0.899 | 0.945 |
+| 6 %, 2.6 fibres wide | $E_{11}$ | 0.940 | 0.940 | 0.999 |
+| | $E_{22}$ | 0.819 ± 0.007 | 0.800 | 0.889 |
+| | $G_{12}$ | 0.867 ± 0.009 | 0.810 | 0.893 |
+| | $G_{23}$ | 0.807 ± 0.009 | 0.810 | 0.893 |
+
+The first is a hexagonal cell; the others are the averages of 242 cells of 60 fibres
+placed at random and pushed aside by one void, with their standard error.
+`'diluted'` is the closer of the two for every constant except the in-plane shear
+modulus at 6 % voids, where it overshoots by more than the default falls short.
+
+One might expect the matrix to need the void content of the *resin*,
+$V_p / (1 - V_f)$, about 2.5 times $V_p$, since the voids are all in it. The cell says no:
+that gives 0.755 for $E_{22}$ at 6 % voids even without the added volume. The
+Halpin-Tsai estimates with the ply's void content come closer.
+
+**Against measured moduli.** Mean error over the validation database
+(`run_all_datasets(porosity_degradation='diluted')`):
+
+| Modulus | Sets | Default | `'diluted'` | Assuming no effect |
+|---|---|---|---|---|
+| Tensile | 3 | 1.57 % | 0.78 % | 1.66 % |
+| Transverse tensile | 3 | 4.06 % | 3.30 % | 5.19 % |
+| Shear | 2 | 11.85 % | 11.86 % | 15.88 % |
+| Flexural | 5 | 10.77 % | 7.86 % | 10.92 % |
+| All | 13 | 7.27 % | 5.79 % | 8.22 % |
+
+**What is left of the flexural modulus.** Share kept at the highest void content of
+each study, and what each explanation could give at most:
+
+| Study | Measured | Softer resin and shear | Very flat voids | Added volume | Thickness as in Di Landro et al. |
+|---|---|---|---|---|---|
+| Stamopoulos 2016, UD, 3.4 % | 0.959 | 0.998 | 0.996 | 0.974 | 0.939 |
+| Tang 1987, UD, 5.0 % | 0.840 | 0.996 | 0.993 | 0.953 | 0.895 |
+| Olivier 1995, UD, 10 % | 0.780 | 0.976 | 0.952 | 0.903 | 0.805 |
+| Liu 2006, 0/90, 3.2 % | 0.820 | 0.999 | 0.998 | 0.974 | 0.939 |
+| Ghiorse 1993, 0/90, 5.0 % | 0.735 | 0.997 | 0.996 | 0.955 | 0.899 |
+
+Softer resin, transverse shear at the test's span and flat voids (radii
+1 : 1 : 0.17) cannot do it: a 0° ply's bending stiffness is its fibres'. Only the
+thickness has the right size. With the 2.5 % per 1 % voids of Di Landro et al. it
+would account for most of the loss of the three unidirectional studies. The two
+cross-ply studies lose more than anything here explains, and Liu's panels lose only
+4 % in tension. None of the five datasets here records the thickness or the fibre
+content of the porous coupons, so this is where the evidence ends.
+
+[^dilandro]: Di Landro, L., Montalto, A., Bettini, P., Guerra, S., Montagnoli, F., Rigamonti, M. (2017). Detection of voids in carbon/epoxy laminates and their influence on mechanical properties. Polymers and Polymer Composites 25(5), 371-380, doi:10.1177/096739111702500506; accepted manuscript at hdl.handle.net/11311/1026620.
 
 ## Directional degradation (opt-in)
 

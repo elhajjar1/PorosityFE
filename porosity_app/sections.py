@@ -50,8 +50,9 @@ def research_methods_used(result: dict) -> list[methods.Method]:
     if result.get("fe_field") is not None:
         if cfg.get("failure_criterion") == "larc04":
             keys.append("larc04")
-        if any(cfg.get(k, _CFG_DEFAULTS[k]) != _CFG_DEFAULTS[k]
-               for k in ("porosity_degradation", "strength_degradation")):
+        if cfg.get("porosity_degradation", "isotropic") == "directional" \
+                or cfg.get("strength_degradation", _CFG_DEFAULTS["strength_degradation"]) \
+                != _CFG_DEFAULTS["strength_degradation"]:
             keys.append("degradation_options")
         if cfg.get("distribution", "uniform") != "uniform" \
                 or cfg.get("void_shape", "spherical") != "spherical":

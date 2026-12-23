@@ -171,6 +171,12 @@ class _DefaultsHelpFormatter(argparse.ArgumentDefaultsHelpFormatter):
         return super()._get_help_string(action)
 
 
+def _degradation_name(porosity_degradation: str) -> str:
+    """A ``--porosity-degradation`` for a summary line."""
+    return porosity_degradation + (' (uncalibrated)' if porosity_degradation == 'directional'
+                                   else '')
+
+
 def _group_title(title: str, key: str) -> str:
     """An option group's title, marked when its method is a research one."""
     return title + (' [research]' if method(key).section == 'research' else '')
@@ -730,7 +736,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               f"'{_DELAM_DEFAULT_DEGRADATION}' (default) or 'directional' "
               "(opt-in, uncalibrated: flat voids weaken E33, G13, G23, Z_t "
               "and S_13 more than the in-plane properties; spherical voids "
-              "give the same results). Recorded in the JSON."))
+              "give the same results), or 'diluted' (opt-in: the voids thicken "
+              "the plies, so the moduli are those of the porous laminate at its "
+              "own thickness, closer to tests). Recorded in the JSON."))
     return parser
 
 
@@ -1136,7 +1144,7 @@ def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
               f"first-ply-failure load factor "
               f"{result.first_ply_failure_load_factor:.4g}"
             + ("" if porosity_degradation == _DELAM_DEFAULT_DEGRADATION
-               else f"; porosity degradation {porosity_degradation} (uncalibrated)")
+               else f"; porosity degradation {_degradation_name(porosity_degradation)}")
             + ("" if result.strength_degradation == _DEFAULT_STRENGTH_DEGRADATION
                else f"; strength rule {result.strength_degradation}")
             + hole_text
@@ -1571,7 +1579,7 @@ def _delamination_screening(options: dict, material, porosity_configs: dict,
             + ("; toughness knockdown uncalibrated"
                if front is not None and front.toughness_uncalibrated else "")
             + ("" if degradation == _DELAM_DEFAULT_DEGRADATION
-               else f"; porosity degradation {degradation} (uncalibrated)")
+               else f"; porosity degradation {_degradation_name(degradation)}")
             + ("" if growth is None else "\n" + _growth_line(growth))
             + f"\n  Saved: {out_path}")
 

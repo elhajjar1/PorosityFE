@@ -236,8 +236,10 @@ def _mt_effective_stiffness_cached(C_m_00: float, C_m_33: float, Vp: float,
 #: :data:`porosity_fe.PorosityDegradation`). ``'isotropic'`` projects the
 #: Mori-Tanaka tensor of the porous matrix onto an isotropic one before the
 #: Halpin-Tsai ratios; ``'directional'`` keeps it transversely isotropic and
-#: degrades each ply constant from its own matrix direction.
-POROSITY_DEGRADATIONS: tuple[str, ...] = ('isotropic', 'directional')
+#: degrades each ply constant from its own matrix direction; ``'diluted'`` is
+#: ``'isotropic'`` with the voids added to the ply's volume, so that the same
+#: fibres fill a smaller share of it.
+POROSITY_DEGRADATIONS: tuple[str, ...] = ('isotropic', 'directional', 'diluted')
 
 #: Mapping used when ``porosity_degradation=`` is not given, by
 #: :class:`~porosity_fe.fe.solver.FESolver`, ``GlobalAssembler``,
@@ -338,7 +340,7 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
         cylindrical one runs along the fibres).
     mat : MaterialProperties
         Material with constituent properties (E_f, E_m, V_f, etc.).
-    porosity_degradation : {'isotropic', 'directional'}, optional
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}, optional
         Keyword-only. ``'isotropic'`` (default) takes the isotropic
         (Voigt-average) projection of the Mori-Tanaka tensor, so one
         ``E_m*``, ``G_m*`` and ``nu_m*`` degrade every ply constant:
@@ -354,7 +356,10 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
         isotropic and the two mappings agree to round-off; for penny
         (oblate) and cylindrical voids only ``'directional'`` weakens the
         out-of-plane constants more than the in-plane ones (see the theory
-        page on micromechanics).
+        page on micromechanics). ``'diluted'`` is the isotropic mapping of a
+        ply whose voids add to its volume instead of replacing resin: the
+        porous ply's fibre volume fraction is ``V_f (1 - Vp)``. The constants
+        are then those of the porous ply at its own, larger thickness.
 
     Returns
     -------
@@ -380,6 +385,12 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
     E_f = mat.fiber_modulus
     Vf = mat.fiber_volume_fraction
     Vm = 1.0 - Vf
+    # The porous ply's own fibre and matrix fractions: the voids replace resin,
+    # or ('diluted') thicken the ply, which then holds the same fibres.
+    Vf_p, Vm_p = Vf, Vm
+    if porosity_degradation == 'diluted':
+        Vf_p = Vf * (1.0 - Vp)
+        Vm_p = 1.0 - Vf_p
 
     # --- Step 1: Degraded matrix properties from Mori-Tanaka ---
     C_m = mat.get_isotropic_matrix_stiffness()
@@ -407,8 +418,8 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
 
     # E11 ratio (Rule of Mixtures — fiber-dominated, barely affected)
     E11_rom_prist = Vf * E_f + Vm * E_m
-    E11_rom_deg = Vf * E_f + Vm * E1_eff
-    r_E11 = E11_rom_deg / E11_rom_prist  # ~0.999 for 5% porosity
+    E11_rom_deg = Vf_p * E_f + Vm_p * E1_eff
+    r_E11 = E11_rom_deg / E11_rom_prist  # 5% porosity: ~0.999, 0.95 diluted
 
     # E22, E33 ratios (Halpin-Tsai — matrix-dominated, strongly affected)
     xi_HT = 2.0
@@ -418,8 +429,8 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
         return Em * (1.0 + xi * eta * vf) / (1.0 - eta * vf)
 
     E22_HT_prist = _halpin_tsai(E_f, E_m, xi_HT, Vf)
-    r_E22 = _halpin_tsai(E_f, E2_eff, xi_HT, Vf) / E22_HT_prist
-    r_E33 = _halpin_tsai(E_f, E3_eff, xi_HT, Vf) / E22_HT_prist
+    r_E22 = _halpin_tsai(E_f, E2_eff, xi_HT, Vf_p) / E22_HT_prist
+    r_E33 = _halpin_tsai(E_f, E3_eff, xi_HT, Vf_p) / E22_HT_prist
 
     # G12, G13, G23 ratios (Halpin-Tsai — matrix-dominated). The same
     # Halpin-Tsai form (xi = 1, fiber G_f) for all three: with the
@@ -429,15 +440,15 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
     # shear moduli only.
     xi_G = 1.0
     G12_HT_prist = _halpin_tsai(G_f, G_m, xi_G, Vf)
-    r_G12 = _halpin_tsai(G_f, G12_eff, xi_G, Vf) / G12_HT_prist
-    r_G13 = _halpin_tsai(G_f, G13_eff, xi_G, Vf) / G12_HT_prist
-    r_G23 = _halpin_tsai(G_f, G23_eff, xi_G, Vf) / G12_HT_prist
+    r_G12 = _halpin_tsai(G_f, G12_eff, xi_G, Vf_p) / G12_HT_prist
+    r_G13 = _halpin_tsai(G_f, G13_eff, xi_G, Vf_p) / G12_HT_prist
+    r_G23 = _halpin_tsai(G_f, G23_eff, xi_G, Vf_p) / G12_HT_prist
 
     # nu12, nu13 ratios (Rule of Mixtures — weakly affected)
     nu12_rom_prist = Vf * nu_f + Vm * nu_m
     if abs(nu12_rom_prist) > 1e-12:
-        r_nu12 = (Vf * nu_f + Vm * nu12_eff) / nu12_rom_prist
-        r_nu13 = (Vf * nu_f + Vm * nu13_eff) / nu12_rom_prist
+        r_nu12 = (Vf_p * nu_f + Vm_p * nu12_eff) / nu12_rom_prist
+        r_nu13 = (Vf_p * nu_f + Vm_p * nu13_eff) / nu12_rom_prist
     else:
         r_nu12 = r_nu13 = 1.0
 
@@ -624,13 +635,16 @@ def _clt_abd_plies(C_plies: Sequence[np.ndarray], ply_angles: Sequence[float],
     return A, B, D
 
 
-def _stack_abd(stack: PlyStack, ply_angles: Sequence[float] | str, Vp: float | None
+def _stack_abd(stack: PlyStack, ply_angles: Sequence[float] | str, Vp: float | None,
+               porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION
                ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """CLT ``A``, ``B``, ``D`` of ``stack`` with ``ply_angles`` tiled to it:
     pristine (``Vp=None``) or every ply degraded by spherical voids ``Vp``."""
     radii = VOID_SHAPES['spherical']
     C = [m.get_stiffness_matrix() if Vp is None
-         else _degraded_composite_stiffness(Vp, radii, m) for m in stack.materials]
+         else _degraded_composite_stiffness(Vp, radii, m,
+                                            porosity_degradation=porosity_degradation)
+         for m in stack.materials]
     C_plies = [C[i] for i in stack.ply_material_ids]
     return _clt_abd_plies(C_plies, stack_angles(stack, ply_angles), stack.thicknesses)
 
@@ -638,7 +652,9 @@ def _stack_abd(stack: PlyStack, ply_angles: Sequence[float] | str, Vp: float | N
 def compute_degraded_clt_moduli(material: MaterialProperties | PlyStack,
                                 ply_angles: list[float],
                                 Vp: float,
-                                method: str = 'mori_tanaka') -> dict[str, float]:
+                                method: str = 'mori_tanaka', *,
+                                porosity_degradation: PorosityDegradation =
+                                _DEFAULT_POROSITY_DEGRADATION) -> dict[str, float]:
     """Compute effective laminate in-plane moduli (Ex, Ey, Gxy) with porosity.
 
     Uses Mori-Tanaka-degraded ply stiffness via _degraded_composite_stiffness,
@@ -653,6 +669,11 @@ def compute_degraded_clt_moduli(material: MaterialProperties | PlyStack,
     ply_angles : list of float  (degrees)
     Vp : float  void volume fraction in [0, 1] (a percent raises ValueError)
     method : str  ignored (kept for API symmetry); always uses Mori-Tanaka.
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+        Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
+        ``'diluted'`` gives the moduli that a test on the porous laminate
+        gives, which divides by its own, larger thickness. (The voids are
+        spherical here, for which ``'directional'`` equals ``'isotropic'``.)
 
     Returns
     -------
@@ -660,13 +681,14 @@ def compute_degraded_clt_moduli(material: MaterialProperties | PlyStack,
     """
     Vp = float(check_fraction(Vp))
     if isinstance(material, PlyStack):
-        A_mat, _, _ = _stack_abd(material, ply_angles, Vp)
+        A_mat, _, _ = _stack_abd(material, ply_angles, Vp, porosity_degradation)
         h = material.total_thickness
         a_inv = np.linalg.inv(A_mat)
         return {'Ex': float(1.0 / (h * a_inv[0, 0])), 'Ey': float(1.0 / (h * a_inv[1, 1])),
                 'Gxy': float(1.0 / (h * a_inv[2, 2]))}
     void_shape_radii = VOID_SHAPES['spherical']  # spherical default
-    C_deg = _degraded_composite_stiffness(Vp, void_shape_radii, material)
+    C_deg = _degraded_composite_stiffness(Vp, void_shape_radii, material,
+                                          porosity_degradation=porosity_degradation)
 
     n_plies = len(ply_angles)
     t_ply = material.t_ply
@@ -685,7 +707,9 @@ def compute_degraded_clt_moduli(material: MaterialProperties | PlyStack,
 def compute_degraded_clt_flexural_modulus(material: MaterialProperties | PlyStack,
                                           ply_angles: list[float],
                                           Vp: float,
-                                          method: str = 'mori_tanaka') -> dict[str, float]:
+                                          method: str = 'mori_tanaka', *,
+                                          porosity_degradation: PorosityDegradation =
+                                          _DEFAULT_POROSITY_DEGRADATION) -> dict[str, float]:
     """Compute effective laminate flexural modulus Ef_x with porosity.
 
     Uses the CLT D-matrix (bending stiffness) to compute the flexural modulus.
@@ -697,6 +721,8 @@ def compute_degraded_clt_flexural_modulus(material: MaterialProperties | PlyStac
     ply_angles : list of float  (degrees)
     Vp : float  void volume fraction in [0, 1] (a percent raises ValueError)
     method : str  ignored; always uses Mori-Tanaka.
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+        Keyword-only; as for :func:`compute_degraded_clt_moduli`.
 
     Returns
     -------
@@ -704,11 +730,12 @@ def compute_degraded_clt_flexural_modulus(material: MaterialProperties | PlyStac
     """
     Vp = float(check_fraction(Vp))
     if isinstance(material, PlyStack):
-        A_mat, B_mat, D_mat = _stack_abd(material, ply_angles, Vp)
+        A_mat, B_mat, D_mat = _stack_abd(material, ply_angles, Vp, porosity_degradation)
         d_star = np.linalg.inv(np.block([[A_mat, B_mat], [B_mat, D_mat]]))[3:, 3:]
         return {'Ef_x': float(12.0 / (material.total_thickness**3 * d_star[0, 0]))}
     void_shape_radii = VOID_SHAPES['spherical']
-    C_deg = _degraded_composite_stiffness(Vp, void_shape_radii, material)
+    C_deg = _degraded_composite_stiffness(Vp, void_shape_radii, material,
+                                          porosity_degradation=porosity_degradation)
 
     n_plies = len(ply_angles)
     t_ply = material.t_ply

@@ -1642,6 +1642,16 @@ class TestPorosityDegradation:
         app.run_analysis_cached.__wrapped__(key)
         assert seen["porosity_degradation"] == "directional"
 
+    def test_diluted_flexure_keeps_theory_and_solve_together(self):
+        """Both sides of the flexure table take the diluted plies."""
+        cfg = _base_cfg(angles=[0.0] * 8, n_plies=8, t_ply=0.25, Vp=5.0, nx=8, ny=4, nz=8,
+                        loading_mode="flexure_3pt", porosity_degradation="diluted")
+        r = app.run_analysis(cfg)
+        assert r["fe_field"].porosity_degradation == "diluted"
+        assert r["fe_flexure"]["clt_knockdown"] == pytest.approx(0.95, abs=3e-3)
+        assert r["fe_field"].knockdown == pytest.approx(
+            r["fe_flexure"]["clt_knockdown"], abs=5e-3)
+
     def test_every_fe_step_uses_it(self, penny_delam_results):
         """The solve, the knockdown split and the interface onset follow the
         config; the empirical results do not depend on it."""

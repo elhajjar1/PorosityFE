@@ -921,7 +921,7 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
     void_shape_radii : tuple, optional
         Void shape of the strength degradation; default that of
         ``mesh.porosity_field``.
-    porosity_degradation : {'isotropic', 'directional'}, optional
+    porosity_degradation : {'isotropic', 'directional', 'diluted'}, optional
         Porosity degradation of the strengths (see
         :data:`porosity_fe.PorosityDegradation`). ``None`` (default) takes
         the one the solve used, ``results.porosity_degradation``

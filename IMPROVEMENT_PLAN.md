@@ -82,13 +82,17 @@ point at that tree). What has landed since, by pull request:
 | #259 | In-situ strengths (`in_situ_stack`, opt-in): the higher cracking strength of thin plies held between others, from the ply's toughness; matches the published table, too high for blocks of four plies or more |
 | #260 | Open-hole compression against six published IM7/8552 tests (three hole sizes, three laminates): 8.0 % off with NASA's fracture energy, nothing fitted; what 3 % voids do to a coupon with a hole |
 | #261 | Established and research methods in two sections across the documentation, README, app and command line, from one list (`porosity_fe.METHODS`) that tests keep in step |
+| #262 | Voids that thicken the plies (`porosity_degradation='diluted'`, opt-in): measured moduli 7.3 to 5.8 % off, flexural 10.8 to 7.9 %, nothing fitted; checked against a cell with every fibre meshed |
 
 Still open:
 
 - **Smaller FE follow-ups** (work): non-linear shear in LaRC04; the free-edge
   coupon's dependence on the element size; in-situ strengths in the app.
-- **Flexural modulus** (work and data): the model misses the loss that five sets of
-  tests show (9.2 % measured on average, 0.1 % predicted).
+- **Diluted fibres as the default** (decision): closer to every measured modulus but
+  shear, and the thickness of a mesh then means that of the porous laminate.
+- **Flexural modulus** (data): the thickness and the fibre content of the porous
+  coupons of Tang 1987, Olivier 1995, Liu 2006, Stamopoulos 2016 and Ghiorse 1993, if
+  the papers give them; the two cross-ply studies lose more than anything explains.
 - **The `--uq` band** (decision): it leaves out the error of the law, and holds
   58 % of the measured strengths where it says 90.
 - **Power-law exponents and the source of the shear and ILSS coefficients**

@@ -374,11 +374,13 @@ def predict_strength(dataset: Dict[str, Any], prop_key: str,
 
 
 def predict_modulus(dataset: Dict[str, Any], prop_key: str,
-                    vp_pcts, method: str = 'mori_tanaka') -> list:
+                    vp_pcts, method: str = 'mori_tanaka',
+                    porosity_degradation: str = 'isotropic') -> list:
     """Predict normalized modulus at each porosity level via CLT.
 
     For flexural_modulus, uses D-matrix (bending) formulation.
-    Otherwise uses A-matrix (membrane).
+    Otherwise uses A-matrix (membrane). ``porosity_degradation`` is that of
+    :func:`porosity_fe.compute_degraded_clt_moduli`.
     """
     mat = resolve_material(dataset)
     ply_angles = dataset['material']['ply_angles']
@@ -387,7 +389,8 @@ def predict_modulus(dataset: Dict[str, Any], prop_key: str,
     if prop_key == 'flexural_modulus':
         def compute_fn(vp):
             return compute_degraded_clt_flexural_modulus(
-                mat, ply_angles, vp, method=method)['Ef_x']
+                mat, ply_angles, vp, method=method,
+                porosity_degradation=porosity_degradation)['Ef_x']
     elif prop_key in ('transverse_tensile_modulus', 'shear_modulus',
                       'tensile_modulus'):
         key_map = {
@@ -399,7 +402,8 @@ def predict_modulus(dataset: Dict[str, Any], prop_key: str,
 
         def compute_fn(vp):
             return compute_degraded_clt_moduli(
-                mat, ply_angles, vp, method=method)[extract]
+                mat, ply_angles, vp, method=method,
+                porosity_degradation=porosity_degradation)[extract]
     else:
         raise ValueError(f"Unknown modulus property: {prop_key}")
 
@@ -641,7 +645,7 @@ _MODULUS_PROPS = {'tensile_modulus', 'transverse_tensile_modulus',
                   'flexural_modulus', 'shear_modulus'}
 
 
-def _run_one_dataset(path: str):
+def _run_one_dataset(path: str, porosity_degradation: str = 'isotropic'):
     """Compute the per-dataset MAE results for a single dataset JSON file.
 
     Returns ``(name, dataset_results)`` where ``dataset_results`` has the same
@@ -680,7 +684,8 @@ def _run_one_dataset(path: str):
             predicted_band = None
             extra: Dict[str, Any] = {}
             if prop_key in _MODULUS_PROPS:
-                pred = predict_modulus(data, prop_key, vp)
+                pred = predict_modulus(data, prop_key, vp,
+                                       porosity_degradation=porosity_degradation)
             elif prop_key in _TOUGHNESS_PROPS:
                 pred, predicted_band = predict_toughness(data, prop_key, vp)
                 law = ToughnessKnockdown()
@@ -814,7 +819,8 @@ def _resolve_n_jobs(n_jobs: int) -> int:
 
 
 def run_all_datasets(datasets_dir: str = None,
-                      n_jobs: int = 1) -> Dict[str, Any]:
+                      n_jobs: int = 1,
+                      porosity_degradation: str = 'isotropic') -> Dict[str, Any]:
     """Run predictions for all datasets, return nested MAE results.
 
     Parameters
@@ -835,8 +841,17 @@ def run_all_datasets(datasets_dir: str = None,
         RNG-free, so the returned dict is identical (same keys, same values)
         regardless of ``n_jobs``.  Results are always assembled in sorted
         dataset order, so dict iteration order is deterministic too.
+    porosity_degradation:
+        How voids lower the ply stiffness behind the moduli
+        (:func:`porosity_fe.compute_degraded_clt_moduli`): ``'isotropic'``
+        (default, the headline) or ``'diluted'``. The strengths do not
+        depend on it.
     """
-    return _run_datasets(_run_one_dataset, datasets_dir, n_jobs)
+    from porosity_fe.homogenization import _check_porosity_degradation
+    _check_porosity_degradation(porosity_degradation)
+    worker = _run_one_dataset if porosity_degradation == 'isotropic' \
+        else functools.partial(_run_one_dataset, porosity_degradation=porosity_degradation)
+    return _run_datasets(worker, datasets_dir, n_jobs)
 
 
 def _run_datasets(worker, datasets_dir: str | None, n_jobs: int) -> Dict[str, Any]:

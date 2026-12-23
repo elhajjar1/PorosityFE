@@ -165,6 +165,10 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   assumption;
   `matrix_cracking='density'` works it out from the crack density. See
   {doc}`theory/failure`, "Progressive failure".
+- **Voids that thicken the plies (opt-in)**: `porosity_degradation='diluted'` gives
+  the moduli of the porous laminate at its own thickness, as tests measure them; the
+  mean error over the measured moduli falls from 7.3 to 5.8 %. See
+  {doc}`theory/micromechanics`, "Diluted fibres".
 - **In-situ strengths (FE, opt-in)**: a thin ply held between others cracks
   later than on its own. `in_situ_stack(material, ply_angles)` gives the
   laminate with those strengths, from the ply's measured toughness. See

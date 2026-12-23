@@ -65,9 +65,13 @@ FEFormulation = Literal['hex8', 'hex8i']
 #: the transversely isotropic Mori-Tanaka tensor, degrades each ply
 #: constant from its own matrix direction and scales ``Z_t``, ``S_13`` and
 #: ``S_23`` by their own stiffness ratios (delamination plan 1.4). Both
-#: give the same result for spherical voids. Source of truth:
+#: give the same result for spherical voids. ``'diluted'`` is ``'isotropic'``
+#: for voids that add to the volume of the ply instead of replacing resin: the
+#: same fibres fill ``V_f (1 - Vp)`` of a thicker ply, so every stiffness is
+#: that of the porous laminate at its own thickness, which is what a test
+#: measures; it changes no strength. Source of truth:
 #: ``porosity_fe.homogenization.POROSITY_DEGRADATIONS``.
-PorosityDegradation = Literal['isotropic', 'directional']
+PorosityDegradation = Literal['isotropic', 'directional', 'diluted']
 
 #: How the FE path turns the local porosity into degraded ply strengths
 #: (:class:`~porosity_fe.fe.solver.FESolver`, ``strength_degradation=``):

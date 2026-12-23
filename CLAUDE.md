@@ -84,6 +84,16 @@ line in the README's feature list; `tests/test_methods.py` checks all of it. The
 app places a results panel in the Results or the Research tab, and the CLI marks
 an option group `[research]`, from the list: never decide it at the call site.
 
+### Porosity degradation of the stiffness
+
+`porosity_degradation=` has three values (`homogenization.POROSITY_DEGRADATIONS`):
+`'isotropic'` (default: voids replace resin, `V_f` stays), `'directional'` (flat
+voids, uncalibrated) and `'diluted'` (voids thicken the ply: `V_f (1 - Vp)`, the
+moduli at the porous laminate's own thickness). The matrix takes the ply's `Vp`, not
+the resin's `Vp / (1 - V_f)`: a cell with every fibre meshed
+(`tests/test_void_dilution.py`) says the latter overshoots. Branch on
+`== 'directional'`, never on `!= 'isotropic'`.
+
 ### Two solver paths, one mesh
 
 Both solvers consume the same `PorosityField` + `CompositeMesh` + `MaterialProperties`
