@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -504,7 +505,9 @@ class TestPerMaterial:
         block = doc['ply_stack']
         assert block['material_index'] == [0, 1, 1, 0]
         assert [m['name'] for m in block['materials']] == ['glass_epoxy', 'T700_epoxy']
-        with open('validation/schemas/porosity_results_schema.json') as fh:
+        schema = Path(__file__).resolve().parent.parent / 'validation' / 'schemas' \
+            / 'porosity_results_schema.json'
+        with open(schema) as fh:
             jsonschema.validate(instance=doc, schema=json.load(fh))
         FESolver.export_results(res, tmp_path / 'plain.json')
         assert 'ply_stack' not in json.loads((tmp_path / 'plain.json').read_text())

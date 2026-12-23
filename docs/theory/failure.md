@@ -685,6 +685,28 @@ per quarter of the ring, `matrix_cracking='density'`:
 | 10 | 373.7 | 385 | +3 % |
 
 The mean error is 3.5 %; the model of that paper has 5.0 % on the same tests.
+This mesh reads a little high, though. At the 6 mm hole the strength settles
+7 % below the measured one as the mesh is refined, where fibres that let go at
+once give a strength that keeps falling:
+
+| Elements per quarter of the ring | Fracture energy, MPa | Fibres let go at once, MPa |
+|---|---|---|
+| 8 x 8 | 436 | 390 |
+| 12 x 12 | 411 | 300 |
+| 16 x 16 | 409 | 263 |
+
+The width of the band matters less: 426, 436 and 449 MPa for 0.5, 1 and 2 mm
+on the 8 x 8 mesh.
+
+A second material, T300/1034-C with a 6.35 mm hole in a 25.4 mm wide coupon and
+the energy of T300/913 (Tables 1 to 3 and 5 of the report), on the 8 x 8 mesh:
+
+| Laminate | Measured | Predicted | Difference |
+|---|---|---|---|
+| $[0/(\pm45)_3/90_3]_s$ | 235.8 | 230 | -2 % |
+| $[0/(\pm45)_2/90_5]_s$ | 185.8 | 205 | +10 % |
+| $[0/\pm45/90_7]_s$ | 160.0 | 158 | -1 % |
+
 With ply discount in place of the crack density the 2, 6 and 10 mm holes give
 458, 389 and 388 MPa: cracked plies then slide free of their neighbours at the
 edges.
