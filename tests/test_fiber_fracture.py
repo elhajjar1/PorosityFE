@@ -5,7 +5,7 @@ in progressive failure of an open-hole coupon.
 apart from the package: bilinear plane-stress elements, its own softening
 staircase and its own load-path loop. The package's 3-D path is checked
 against it. The published open-hole tests are behind
-``POROSITY_FE_NOTCH_BENCH=1`` (about ten minutes).
+``POROSITY_FE_NOTCH_BENCH=1`` (about ten minutes on three cores).
 """
 
 import dataclasses
@@ -39,6 +39,16 @@ IM7 = dataclasses.replace(
     tau_12=92.3, t_ply=0.131)
 #: Table 5, N/mm: fibre fracture in tension and compression.
 G_TENSION, G_COMPRESSION = 81.5, 106.3
+#: Lee and Soutis (2008), Table 1: the ply of their open-hole compression tests.
+LEE_SOUTIS = dataclasses.replace(
+    IM7, E11=150000.0, E22=11000.0, E33=11000.0, G12=4600.0, G13=4600.0, nu12=0.30, nu13=0.30,
+    sigma_1t=2400.0, sigma_1c=1690.0, sigma_2t=111.0, sigma_2c=250.0, tau_12=120.0, t_ply=0.125)
+#: NASA/TM-20205009618, Table 3, its fibre energy in compression with it. The
+#: tensile strength is not given there and does not enter.
+NASA = dataclasses.replace(
+    IM7, E11=140653.0, E22=8703.0, E33=8703.0, G12=5164.0, G13=5164.0, sigma_1c=1731.0,
+    sigma_2t=80.1, sigma_2c=288.2, tau_12=97.6, t_ply=0.183)
+G_COMPRESSION_NASA = 61.0
 #: Its plies do not split enough to relieve the hole, as a cross ply's do.
 LAYUP = [0, 45, -45, 0]
 BAND = 1.0
@@ -47,10 +57,9 @@ BAND = 1.0
 def _coupon(angles, Vp=0.0, mat=IM7, D=6.0, **mesh):
     mat = dataclasses.replace(mat, n_plies=len(angles))
     pf = PorosityField(mat, Vp)
-    options = {'n_circumferential': 4, 'n_radial': 4, 'length': 9.0 * D,
+    options = {'n_circumferential': 4, 'n_radial': 4, 'length': 9.0 * D, 'width': 6.0 * D,
                'band_width': BAND, **mesh}
-    mesh = CompositeMesh.for_open_hole(pf, mat, hole_diameter=D, width=6.0 * D,
-                                       ply_angles=angles, **options)
+    mesh = CompositeMesh.for_open_hole(pf, mat, hole_diameter=D, ply_angles=angles, **options)
     return FESolver(mesh, mat, pf, ply_angles=angles)
 
 
@@ -378,9 +387,8 @@ class TestOpenHole:
 @pytest.mark.skipif(os.environ.get('POROSITY_FE_NOTCH_BENCH') != '1',
                     reason="several minutes a hole; set POROSITY_FE_NOTCH_BENCH=1")
 class TestPublishedStrengths:
-    """Open-hole tension of IM7/8552 [90/0/45/-45]3s, w/d = 6 (Camanho, Maimi
-    and Davila 2007, Table 7), from the ply data alone. On this mesh; 12 x 12
-    elements give 5 to 7 % less (the failure theory page has both)."""
+    """Open-hole strengths of IM7/8552 laminates from the ply data alone. On this
+    mesh; the failure theory page has a finer one too."""
 
     @pytest.fixture(autouse=True)
     def half_a_laminate(self, monkeypatch):
@@ -397,6 +405,8 @@ class TestPublishedStrengths:
     @pytest.mark.parametrize('D, band, measured', [
         (2.0, 0.5, 555.7), (6.0, 1.0, 438.7), (10.0, 1.0, 373.7)])
     def test_hole_size(self, D, band, measured):
+        """Tension, [90/0/45/-45]3s, w/d = 6 (Camanho, Maimi and Davila 2007,
+        Table 7)."""
         solver = _coupon([-45, 45, 0, 90], D=D, n_circumferential=8, n_radial=8,
                          length=12.0 * D, band_width=band)
         path = solver.progressive_failure(
@@ -404,3 +414,25 @@ class TestPublishedStrengths:
             fiber_fracture_energy=G_TENSION, max_steps=1500)
         assert path.stop == 'collapsed'
         assert path.ultimate_stress == pytest.approx(measured, rel=0.08)
+
+    @pytest.mark.parametrize('D, measured', [(6.35, 351.0), (12.7, 301.0), (25.4, 285.0)])
+    def test_hole_size_in_compression(self, D, measured):
+        """[45/90/-45/0]4s, w/d = 5 (Lee and Soutis 2008, Fig. 6), with the ply of
+        their Table 1 and NASA's fracture energy."""
+        self._compression([0, -45, 90, 45], LEE_SOUTIS, D, 5.0 * D, 5.0 * D, measured)
+
+    @pytest.mark.parametrize('angles, measured', [
+        ([90, -45, 0, 45], 334.0), ([0, 0, -45, 45], 456.2)])
+    def test_layups_in_compression(self, angles, measured):
+        """The quasi-isotropic and the hard laminate of NASA/TM-20205009618,
+        6.35 mm hole, 38.1 mm wide (Tables 1 to 3)."""
+        self._compression(angles, NASA, 6.35, 38.1, 76.2, measured)
+
+    def _compression(self, angles, ply, D, width, length, measured):
+        solver = _coupon(angles, mat=ply, D=D, n_circumferential=8, n_radial=8,
+                         width=width, length=length)
+        path = solver.progressive_failure(
+            'compression', reference=False, matrix_cracking='density',
+            fiber_fracture_energy=G_COMPRESSION_NASA, max_steps=1500)
+        assert path.stop == 'collapsed'
+        assert abs(path.ultimate_stress) == pytest.approx(measured, rel=0.09)

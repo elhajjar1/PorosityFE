@@ -746,9 +746,10 @@ N/mm:
 | Material | Tension | Compression | Source |
 |---|---|---|---|
 | IM7/8552 | 81.5 | 106.3 | Camanho, Maimí and Dávila (2007), compact tension and compression |
+| IM7/8552 | | 61 | the property set of the NASA Advanced Composites Project (NASA/TM-20205009618, Table 3) |
 | T300/913 | 89.8 | 78.3 | Pinho, quoted in NASA/TM-2006-214282 |
 
-**Against tests, with nothing fitted.** Open-hole tension of IM7/8552
+**Tension against tests, with nothing fitted.** Open-hole tension of IM7/8552
 $[90/0/\pm45]_{3s}$ laminates, width six times the hole (Camanho, Maimí and
 Dávila, 2007, NTRS 20070035071, Tables 1, 2, 5 and 7). Gross-section strength,
 MPa, from half of $[90/0/45/-45]_s$ held flat at its mid-plane,
@@ -797,13 +798,64 @@ meshes of 8 x 8 to 24 x 24 elements per quarter; there, fibres that let go at
 once give 308 to 284 MPa, falling with refinement, and the same strength for
 every hole size.
 
-**What it leaves out.** Porosity's effect on the energy: it is taken as given
-at every void content, so porosity acts through the ply strengths and
-stiffness alone, and nothing here is tested on porous notched laminates.
-Splitting and delamination at the hole, which govern laminates with blocks of
-equal plies. The predictions above have no residual stress: with `delta_T=-155` the
-6 mm hole goes from 436 to 446 MPa (8 x 8 mesh). Compression runs, but has not been compared with tests. A run takes minutes for a few plies: model one repeat of
-a repeated layup.
+**Compression against tests, with nothing fitted.** Open-hole compression of six
+IM7/8552 coupons with measured ply properties: $[45/90/-45/0]_{4s}$ with three
+hole sizes, width five times the hole (Lee and Soutis, 2008, Table 1 and Fig. 6),
+and NASA's quasi-isotropic, hard $[(45/-45/0_2)_3]_s$ and soft
+$[45/-45/0/45/-45/90/(45/-45)_2]_s$ laminates, 6.35 mm hole and 38.1 mm wide
+(NASA/TM-20205009618, Tables 1 to 4). One repeat of the laminate (half of the
+soft one) held flat at its mid-plane, `matrix_cracking='density'`, 12 x 12
+elements per quarter of the ring, MPa, for both energies above:
+
+| Coupon | Measured | 61 N/mm | Difference | 106.3 N/mm | Difference | NASA's model |
+|---|---|---|---|---|---|---|
+| 6.35 mm hole | 351 | 314 | -11 % | 370 | +5 % | |
+| 12.7 mm hole | 301 | 271 | -10 % | 310 | +3 % | |
+| 25.4 mm hole | 285 | 253 | -11 % | 277 | -3 % | |
+| NASA, quasi-isotropic | 334 | 344 | +3 % | 387 | +16 % | 321 |
+| NASA, hard | 456 | 447 | -2 % | 512 | +12 % | 430 |
+| NASA, soft | 280 | 311 | +11 % | 342 (8 x 8) | +22 % | 252 |
+
+With 61 N/mm the mean error is 8.0 %, and the largest hole has 0.81 of the
+strength of the smallest, as measured. With 106.3 N/mm it is 10 %, mostly too
+high (its soft laminate on the coarser mesh). Use the lower energy unless you have
+your own. NASA's detailed model (elements of 0.2 mm, delamination included) is
+6.7 % off on its three. The two published energies are for the same material and one
+is 1.7 times the other: 10 to 18 % in strength, which is the uncertainty of such a
+prediction.
+
+- **Mesh.** NASA's quasi-isotropic coupon gives 353, 344, 332 and 330 MPa with 8,
+  12, 16 and 20 elements per side (61 N/mm), the 6.35 mm hole of Lee and Soutis
+  329, 314 and 308 with 8, 12 and 16: the strength settles, 2 to 4 % below the
+  table. The 8 x 8 mesh of `--fiber-fracture-energy` is up to 10 % above the
+  table (the hard laminate, 492 MPa). A band half as wide gives 3 % less.
+- **Fibres let go at once** give 234 and 225 MPa for NASA's quasi-isotropic
+  coupon (8 x 8, 12 x 12), a third too low.
+- **The compressive strength** matters less than the energy but is as uncertain:
+  1200 MPa (Camanho's coupons) in place of the 1690 of Lee and Soutis lowers the
+  6.35 mm hole from 389 to 336 MPa (106.3 N/mm, 8 x 8).
+- **Without a hole** the ply of Lee and Soutis gives 647 MPa for their laminate,
+  against 644 to 675 measured.
+
+**What voids do to a coupon with a hole** is a prediction of this model alone: no
+test of a porous notched laminate is in the validation database. At 3 % uniform
+voids, on the 8 x 8 mesh:
+
+| Coupon | No voids, MPa | 3 % voids, MPa | Retention | The laminate without a hole |
+|---|---|---|---|---|
+| Tension, 6 mm hole (Camanho's) | 436 | 408 | 0.94 | 0.86 |
+| Compression, 6.35 mm hole (NASA's quasi-isotropic) | 353 | 308 | 0.87 | 0.81 |
+| Compression, 25.4 mm hole (Lee and Soutis's) | 267 | 229 | 0.86 | 0.81 |
+
+A hole hides part of the effect of the voids, because the strength then depends on
+the fracture energy as well as on the strength of the fibres. The energy is
+taken as given at every void content: if voids lower it too, the loss is larger.
+
+**What it leaves out.** Porosity's effect on the energy. Splitting and
+delamination at the hole, which govern laminates with blocks of equal plies. The
+predictions above have no residual stress: with `delta_T=-155` the 6 mm hole in
+tension goes from 436 to 446 MPa (8 x 8 mesh). A run takes minutes for a few plies:
+model one repeat of a repeated layup.
 
 **With a residual stress.** `progressive_failure(..., delta_T=-125.0)`, also on
 `ultimate_envelope`, starts from the cooled laminate. The residual stress is

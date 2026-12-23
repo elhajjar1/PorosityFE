@@ -36,9 +36,13 @@ size effects in notched laminates using continuum damage mechanics*, 2007,
 NTRS 20070035071), 5.2 % off on average with ``matrix_cracking='density'``.
 See the failure theory page.
 
+In compression, six IM7/8552 coupons (Lee and Soutis, 2008, and
+NASA/TM-20205009618) are 8.0 % off on average with NASA's 61 N/mm and 10 %
+with the 106.3 N/mm of Camanho and others.
+
 **What is left out**: porosity's effect on ``G_f`` (it is the energy as
-given, at every void content), delamination and splitting at the hole,
-thermal residual stress, and any break away from the net section.
+given, at every void content), delamination and splitting at the hole, and
+any break away from the net section.
 """
 
 from __future__ import annotations
