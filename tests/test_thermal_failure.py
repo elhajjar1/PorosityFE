@@ -168,8 +168,9 @@ class TestResidualState:
         strain, stress = _residual([(_compliance(fe.material, Vp), a, fe.material.t_ply,
                                      (A1, A2)) for a in angles])
         assert response.delta_T == -150.0
+        # The shear term is zero by symmetry: round-off of the other two.
         np.testing.assert_allclose(response.thermal_expansion(), strain, rtol=1e-9,
-                                   atol=1e-18)
+                                   atol=1e-9 * np.abs(strain).max())
         thermal = response._model.units.thermal
         layers = thermal.stress_local.reshape(len(angles), -1, 6)
         scale = np.abs(stress).max()
