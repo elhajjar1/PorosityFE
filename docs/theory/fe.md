@@ -47,9 +47,10 @@ implementation; assembly runs on batched arrays). At each Gauss point:
 1. $V_p$ is interpolated from the element's nodes, then clamped to
    $[0, 0.99]$.
 2. The degraded ply stiffness is computed from $V_p$
-   ({doc}`micromechanics`), by default with the isotropic projection of the
-   Mori-Tanaka tensor, or with its directions kept
-   (`FESolver(..., porosity_degradation='directional')`, opt-in).
+   ({doc}`micromechanics`), by default for voids that thicken the ply. Give the
+   plies the thickness of the porous laminate. `porosity_degradation='isotropic'`
+   is for voids that replace resin, `'directional'` keeps the directions of flat
+   voids (opt-in).
 3. The stiffness is rotated into the ply angle.
 
 Void elements get a near-zero isotropic stiffness.
@@ -699,7 +700,8 @@ hole's centre lower $K_T$ and the first-ply failure load against the same
 average spread evenly (`tests/test_open_hole.py`). With
 {func}`~porosity_fe.fe_porosity_uncertainty` (`open_hole=`) the random voids
 at the edge spread the failure load further than on the plain coupon: nearly
-twice the CoV on an 8-ply QI coupon (0.61 % against 0.35 %), while $K_T$
+twice the CoV on an 8-ply QI coupon (0.61 % against 0.35 % with the defaults
+before 1.3.0), while $K_T$
 barely moves.
 
 **Verification.** The isotropic plate gives 3.045 against Heywood's 3.094
@@ -828,11 +830,12 @@ from above with `nx`.
 
 Porosity lowers the buckling load through the degraded stiffness of each
 element, so the FE path sees where the voids are. On an 8-ply cross-ply
-strip with 4 % voids the critical load keeps 99.5 % of the void-free value
-with the voids clustered at the surfaces, 99.6 % with uniform voids and
-99.8 % with them at the mid-plane: the fibre-dominated bending stiffness
-loses little, and most where the voids are near the surfaces. A matrix-
-dominated layup loses more.
+strip with 4 % voids the critical load keeps 91.8 % of the void-free value
+with the voids clustered at the surfaces, 95.6 % with uniform voids and
+98.5 % with them at the mid-plane: the bending stiffness loses most where the
+voids are near the surfaces. The two strips have the same thickness. A part
+that is thicker *because* of its voids does not buckle earlier than it would
+have without them.
 
 With an explicit {class}`~porosity_fe.Delamination` a thin sublaminate can
 buckle first. Two 0.125 mm plies over a 20 mm through-width delamination of
@@ -925,9 +928,9 @@ the pristine laminate's is:
 
 | Void field, strength rule | $+N_x$ | $-N_x$ | $+N_{xy}$ |
 |---|---|---|---|
-| Uniform, `strength_degradation='stiffness'` | 1.003 | 0.990 | 0.997 |
-| Uniform | 0.779 | 0.805 | 0.787 |
-| Clustered at the midplane | 0.590 | 0.969 | 0.729 |
+| Uniform, `strength_degradation='stiffness'` | 1.024 | 0.990 | 1.008 |
+| Uniform | 0.795 | 0.805 | 0.796 |
+| Clustered at the midplane | 0.641 | 0.948 | 0.741 |
 
 The first row is the stiffness heuristic, the default before 1.3.0
 ({doc}`failure`): the matrix softens more than its strengths fall, so
@@ -963,10 +966,10 @@ maximum stress, $\Delta T = -125$ K:
 
 | | No voids, N/mm | 3 % voids, N/mm | Retention |
 |---|---|---|---|
-| Load alone | 338 | 262 | 0.775 |
-| With the residual stress | 153 | 77 | 0.506 |
+| Load alone | 338 | 268 | 0.793 |
+| With the residual stress | 153 | 89 | 0.582 |
 
-The residual stress across the fibres is 31 MPa without voids and 30 MPa with
+The residual stress across the fibres is 31 MPa without voids and 28 MPa with
 them, against strengths of 57 and 42 MPa.
 
 **Limits.**
@@ -1154,8 +1157,10 @@ the singular reading is the right one.
 **What converges and what does not.** The failure indices and load factors
 of the tables below, and of the short-beam comparison above, were computed
 with `strength_degradation='stiffness'`, the default before 1.3.0
-({doc}`failure`). The default rule changes their level; the stiffness rows
-do not depend on it. T800/epoxy QI (24 plies,
+({doc}`failure`), and everything with voids in the verification tables of this page
+with `porosity_degradation='isotropic'`, the default before 1.3.0 too
+({doc}`micromechanics`). Today's defaults change their level (the compression
+knockdown below is 0.960 with them, not 0.992), not how they converge. T800/epoxy QI (24 plies,
 $h = 4.39$ mm), midplane-clustered $V_p = 0.03$, `'hex8i'`, Tsai-Wu,
 default study ($n_z = 24$, interior margin 4.39 mm; wall times on a 4-core
 Linux machine). Compression at

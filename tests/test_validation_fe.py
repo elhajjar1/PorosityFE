@@ -472,18 +472,18 @@ class TestEmpiricalStrengthRule:
                "bundled dataset (about a minute)")
     def test_headline_pinned(self):
         """The numbers the failure theory page and the README quote for the
-        default rule: the FE strengths at 6.67 % against 21.71 % under the
+        default rule: the FE strengths at 6.56 % against 21.88 % under the
         stiffness heuristic and 6.04 % for the empirical solver."""
         results = run_all_datasets(DATASETS)
         fe_results = run_all_datasets_fe(DATASETS)
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
         assert (overall['n_entries'], overall['n_points']) == (40, 232)
-        assert round(overall['property_weighted_mae'], 2) == 6.85
-        assert round(overall['point_weighted_mae'], 2) == 7.08
-        assert round(summary['modulus']['fe_mae'], 2) == 7.20
+        assert round(overall['property_weighted_mae'], 2) == 6.29
+        assert round(overall['point_weighted_mae'], 2) == 6.47
+        assert round(summary['modulus']['fe_mae'], 2) == 5.71
         assert summary['strength']['n_entries'] == 27
-        assert round(summary['strength']['fe_mae'], 2) == 6.67
+        assert round(summary['strength']['fe_mae'], 2) == 6.56
         assert round(summary['strength']['reference_mae'], 2) == 6.04
         per_property: dict = {}
         for entries in fe_results.values():
@@ -491,8 +491,8 @@ class TestEmpiricalStrengthRule:
                 per_property.setdefault(prop, []).append(entry['mae'])
         assert {prop: round(sum(v) / len(v), 1) for prop, v in per_property.items()
                 if prop not in _MODULUS_PROPS} == {
-            'compression_strength': 9.9, 'ilss': 4.9, 'shear_strength': 10.4,
-            'tensile_strength': 4.3, 'transverse_tensile_strength': 8.3}
+            'compression_strength': 9.8, 'ilss': 4.9, 'shear_strength': 10.4,
+            'tensile_strength': 4.0, 'transverse_tensile_strength': 8.3}
         assert not any('error' in entry for ds in fe_results.values()
                        for entry in ds.values())
 
@@ -551,9 +551,9 @@ class TestLarc04Criterion:
         reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over the "
                "bundled compression datasets")
     def test_compression_datasets_pinned(self):
-        """The number the docs quote: 9.0 % over the four compression
+        """The number the docs quote: 9.3 % over the four compression
         datasets with no coefficient fitted to compression data, where the
-        fitted one gives 9.9 % in the FE path (Tsai-Wu) and 9.0 % in the
+        fitted one gives 9.8 % in the FE path (Tsai-Wu) and 9.0 % in the
         empirical solver."""
         errors = {}
         for name in ('cinquin_2007_qi', 'elhajjar_2025', 'uhl_1988', 'wen_2023'):
@@ -561,8 +561,8 @@ class TestLarc04Criterion:
                 os.path.join(DATASETS, f'{name}.json'), 'empirical', 'larc04')
             errors[name] = entries['compression_strength']['mae']
         assert {k: round(v, 1) for k, v in errors.items()} == {
-            'cinquin_2007_qi': 20.7, 'elhajjar_2025': 1.5, 'uhl_1988': 8.6, 'wen_2023': 5.4}
-        assert round(sum(errors.values()) / 4, 1) == 9.0
+            'cinquin_2007_qi': 21.7, 'elhajjar_2025': 1.7, 'uhl_1988': 9.6, 'wen_2023': 4.4}
+        assert round(sum(errors.values()) / 4, 1) == 9.3
 
 
 class TestUltimateLoad:
@@ -623,9 +623,9 @@ class TestBundledDatasets:
         path = os.path.join(DATASETS, 'liu_2018.json')
         _, fe = _run_one_dataset_fe(path)
         assert {k: round(v['mae'], 2) for k, v in fe.items()} == {
-            'tensile_strength': 1.77, 'tensile_modulus': 1.03,
+            'tensile_strength': 1.77, 'tensile_modulus': 0.26,
             'transverse_tensile_strength': 4.03,
-            'transverse_tensile_modulus': 3.31}
+            'transverse_tensile_modulus': 0.84}
         data = load_dataset(path)
         clt = predict_modulus(data, 'tensile_modulus',
                               data['properties']['tensile_modulus']['void_content_pct'])
@@ -643,13 +643,13 @@ class TestBundledDatasets:
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
         assert (overall['n_entries'], overall['n_points']) == (40, 232)
-        assert round(overall['property_weighted_mae'], 2) == 16.99
-        assert round(overall['point_weighted_mae'], 2) == 19.05
+        assert round(overall['property_weighted_mae'], 2) == 16.62
+        assert round(overall['point_weighted_mae'], 2) == 19.01
         assert summary['modulus']['n_entries'] == 13
-        assert round(summary['modulus']['fe_mae'], 2) == 7.20
-        assert round(summary['modulus']['reference_mae'], 2) == 7.27
+        assert round(summary['modulus']['fe_mae'], 2) == 5.71
+        assert round(summary['modulus']['reference_mae'], 2) == 5.79
         assert summary['strength']['n_entries'] == 27
-        assert round(summary['strength']['fe_mae'], 2) == 21.71
+        assert round(summary['strength']['fe_mae'], 2) == 21.88
         assert round(summary['strength']['reference_mae'], 2) == 6.04
         # Toughness-only datasets have no FE entry and no error.
         assert fe_results['hakim_2017'] == {}

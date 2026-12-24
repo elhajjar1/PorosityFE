@@ -49,10 +49,10 @@ class GlobalAssembler:
         Element formulation (see :class:`Hex8Element`), default
         ``'hex8i'``. Part of the assembly cache key, so changing
         ``self.formulation`` re-assembles.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}, optional
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}, optional
         Keyword-only porosity degradation mapping of the element stiffness
         (see :class:`Hex8Element` and :data:`porosity_fe.PorosityDegradation`),
-        default ``'isotropic'``. Also part of the cache key.
+        default ``'diluted'``. Also part of the cache key.
     """
 
     def __init__(self, mesh: CompositeMesh, material: MaterialProperties | PlyStack,

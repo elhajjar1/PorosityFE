@@ -35,14 +35,14 @@ RESEARCH: tuple[Method, ...] = (
         evidence=(
             "The load path agrees with an independent lamination-theory calculation. Against "
             "seven sets of tension tests on porous laminates the ultimate load is 2.3 % off, "
-            "where first-ply failure is 4.3 % off, but only two of those laminates crack "
+            "where first-ply failure is 4.0 % off, but only two of those laminates crack "
             "before they break and the strength coefficients were fitted to tests among them. "
             "It does not improve compression or shear, and ultimate loads under combined "
             "loading or with unevenly spread voids have not been compared with tests."),
         limits=(
             "What a cracked ply keeps of its stiffness is an assumption, a thousandth by "
             "default. With gripped edges it hardly matters; for a coupon with free edges it "
-            "moves the documented example from 643 to 826 MPa, and the answer there also "
+            "moves the documented example from 639 to 825 MPa, and the answer there also "
             "depends on the element size. No delamination and no buckling."),
         entry_points=('FESolver.progressive_failure', 'FESolver.ultimate_envelope',
                       'PlyDiscount'),
@@ -129,9 +129,9 @@ RESEARCH: tuple[Method, ...] = (
             "compressive strength of a porous ply follows from its shear strength and shear "
             "stiffness."),
         evidence=(
-            "Against four sets of compression tests on porous laminates it is 9.0 % off with "
+            "Against four sets of compression tests on porous laminates it is 9.3 % off with "
             "no coefficient fitted to compression tests; the empirical law, which has one, is "
-            "9.0 % off too, and assuming that voids do nothing 21.1 %. On two of the four, "
+            "9.0 % off, and assuming that voids do nothing 21.1 %. On two of the four, "
             "whose coupons lost little for their void content, assuming nothing is closer. No "
             "test of a porous laminate in transverse compression or under combined loading is "
             "in the database."),
@@ -172,16 +172,16 @@ RESEARCH: tuple[Method, ...] = (
             "Gives the flexural modulus of a porous laminate, from laminate theory or from the "
             "three- and four-point flexure specimens of ASTM D7264."),
         evidence=(
-            "Against five sets of flexure tests on porous laminates it is 10.8 % off, no better "
-            "than assuming that voids do nothing (10.9 %): the tests lost 9.2 % on average and "
-            "the model loses 0.1 %. With the diluted option, for voids that thicken the plies, it "
-            "is 7.9 % off and loses about 4 %. None of the studies here records how much thicker "
-            "the porous coupons were, which would tell the rest."),
+            "Against five sets of flexure tests on porous laminates it is 7.9 % off, where "
+            "assuming that voids do nothing is 10.9 %, and it is the closer in each set. But the "
+            "tests lost 9.2 % on average and the model loses 2.6 %, less than a third of it. None "
+            "of the studies here records how much thicker the porous coupons were, which would "
+            "tell part of the rest."),
         limits=(
-            "With the default, do not use it for the flexural stiffness that voids cost. The two "
-            "cross-ply studies lost more than any explanation here gives. Do not use it for "
-            "flexural strength: the strength laws were 8 to 40 % off there, and the property was "
-            "taken out of the database."),
+            "Do not use it for the flexural stiffness that voids cost: at their highest void content "
+            "the tests lost 1.6 to 6 times what it gives, the two cross-ply studies the most. "
+            "Do not use it for flexural strength: the strength laws were 8 to 40 % off there, and "
+            "the property was taken out of the database."),
         entry_points=('CompositeMesh.for_flexure', 'compute_degraded_clt_flexural_modulus'),
         options=('--fe',),
         docs='theory/fe#flexure',
@@ -199,7 +199,8 @@ RESEARCH: tuple[Method, ...] = (
             "buckling has no such check, and no buckling test on a porous laminate is compared."),
         limits=(
             "The loss due to voids is probably too small, because buckling follows the bending "
-            "stiffness and the model misses most of the loss of flexural modulus seen in tests. "
+            "stiffness and the model misses most of the loss of flexural modulus seen in tests. It "
+            "compares laminates of one thickness, and porous ones are thicker. "
             "Linear: no initial imperfection, no load after buckling, no residual stress."),
         entry_points=('FESolver.buckling', 'linear_buckling', 'BucklingResult'),
         options=('--buckling',),
@@ -390,11 +391,11 @@ RESEARCH: tuple[Method, ...] = (
             "path: strengths that follow the loss of stiffness, and flat voids that weaken "
             "the ply more through its thickness than in its plane."),
         evidence=(
-            "The stiffness-based strengths are 21.7 % off over 27 sets of strength tests on "
-            "porous laminates, against 6.7 % for the default and 24.3 % for assuming that voids "
-            "do nothing: they fall too little. The directional option is closer than the "
-            "default to the through-thickness stiffness measured in two studies, but still "
-            "loses too little. Together the two keep 0.87 of the through-thickness strength "
+            "The stiffness-based strengths are 21.9 % off over 27 sets of strength tests on "
+            "porous laminates, against 6.6 % for the default and 24.3 % for assuming that voids "
+            "do nothing: they fall too little. The directional option is about as close as the "
+            "default to the through-thickness stiffness measured in two studies, and both "
+            "lose too little. Together the two keep 0.87 of the through-thickness strength "
             "at 6 % voids, where tests kept 0.50."),
         limits=(
             "Use the stiffness-based strengths to see where and how a laminate fails first, "

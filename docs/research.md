@@ -2,7 +2,7 @@
 
 A method is on this page when its answer for a porous laminate rests on an
 assumption about voids that no test here has checked, when the tests do not bear
-it out, when it has only been compared with void-free laminates, or when its
+it out (it accounts for less than half of the loss they show), when it has only been compared with void-free laminates, or when its
 coefficients are placeholders. It may well be right. It is not, on its own, a basis
 for accepting a part. The other methods are on the {doc}`established` page.
 
@@ -40,7 +40,7 @@ fails, beside the outline of the void-free laminate.
 
 ```python
 envelope = fe.failure_envelope(('Nx', 'Ny'))
-envelope.axes['-Nx']['retention']                        # compression, 0.804 of the void-free laminate's
+envelope.axes['-Nx']['retention']                        # compression, 0.805 of the void-free laminate's
 ```
 
 or `porosity-analyze --envelope Nx-Ny`.
@@ -67,7 +67,7 @@ failure costs, up to the highest load the laminate carries.
 
 ```python
 path = fe.progressive_failure(resultants=(1, 0, 0))      # tension, gripped edges
-path.first_ply_stress, path.ultimate_stress              # 298, 742 MPa
+path.first_ply_stress, path.ultimate_stress              # 304, 742 MPa
 path.retention                                           # 0.890 of the void-free laminate's
 fe.ultimate_envelope(('Nx', 'Ny'))                       # the same around a plane of loads
 ```
@@ -78,18 +78,18 @@ or `porosity-analyze --progressive tension`.
   under five loads matches an independent lamination-theory calculation to
   $10^{-9}$.
 - **Compared with porous laminates.** In tension only: 2.3 % off over seven
-  datasets, against 4.3 % for first-ply failure and 14.1 % for assuming that voids do
+  datasets, against 4.0 % for first-ply failure and 14.1 % for assuming that voids do
   nothing. All of the gain on first-ply failure comes from the
   two laminates that crack early, one cross-ply (`liu_2006`) and one of ten plies
   at four angles (`elhajjar_2025`). The strength coefficients were fitted to tests
   among these, so this shows consistency. In compression, shear and
   transverse tension following the failures changes nothing for the better.
 - **Not checked.** Ultimate loads under combined loads, and where the voids sit:
-  with the voids clustered at the midplane the model keeps 0.987 of the ultimate
-  load and 0.587 of the first-ply load, which no dataset tests. What a cracked ply
+  with the voids clustered at the midplane the model keeps 0.977 of the ultimate
+  load and 0.646 of the first-ply load, which no dataset tests. What a cracked ply
   keeps of its stiffness is an assumption. With gripped edges it hardly matters;
   for the coupon with free edges of the theory page it moves the ultimate load
-  from 643 to 826 MPa, and that load falls further as the mesh is refined.
+  from 639 to 825 MPa, and that load falls further as the mesh is refined.
 - **What would move it.** Tension tests to failure of porous multidirectional
   laminates that crack well before they break, at several void contents, with the
   load at first cracking recorded as well as the ultimate load.
@@ -119,7 +119,7 @@ or `porosity-analyze --progressive tension --progressive-cracking density`.
   The tension datasets on porous laminates cannot tell this method from the
   assumed fraction, since both are 2.3 % off. They differ in what voids cost,
   because a cracked ply holds a share of its transverse strength, which voids
-  lower more than the fibres' strength: the documented laminate keeps 0.871 of its
+  lower more than the fibres' strength: the documented laminate keeps 0.881 of its
   ultimate load instead of 0.890.
 - **What would move it.** Crack counts against load, from edge replicas or X-rays,
   on cross-ply tension coupons of the same laminate with and without voids.
@@ -152,8 +152,8 @@ theory and is not on this page.
   compression. The published tests were modelled with one repeat of the laminate, or
   half of it, held flat at the mid-plane; the command has no such option, so give it a
   whole symmetric layup.
-- **Not checked.** The effect of voids. The model says that 3 % voids leave 0.94
-  of the open-hole strength in tension and 0.86 to 0.87 in compression, against
+- **Not checked.** The effect of voids. The model says that 3 % voids leave 0.93
+  of the open-hole strength in tension and 0.85 to 0.87 in compression, against
   0.86 and 0.81 without a hole. It takes the fracture energy as the same at every
   void content; if voids lower it, the loss is larger. The stress-at-a-distance
   route has not been compared with tests here at all.
@@ -216,11 +216,11 @@ or `porosity-analyze --fe compression --fe-criterion larc04`.
 
 - **Checked against theory.** The constants of a worked example in the NASA
   reports, and the biaxial-compression envelope of the 2005 report to 1.5 %.
-- **Compared with porous laminates.** Compression, over four datasets: 9.0 % off,
+- **Compared with porous laminates.** Compression, over four datasets: 9.3 % off,
   with no coefficient fitted to compression tests. With the fitted compression
-  coefficient the empirical path is 9.0 % off and the finite-element path 9.9 %. By
-  dataset: 1.5 % (`elhajjar_2025`), 5.4 % (`wen_2023`), 8.6 % (`uhl_1988`) and
-  20.7 % (`cinquin_2007_qi`). Assuming that voids do nothing is 21.1 % off on
+  coefficient the empirical path is 9.0 % off and the finite-element path 9.8 %. By
+  dataset: 1.7 % (`elhajjar_2025`), 4.4 % (`wen_2023`), 9.6 % (`uhl_1988`) and
+  21.7 % (`cinquin_2007_qi`). Assuming that voids do nothing is 21.1 % off on
   average, but on the last two, whose coupons lost little for their void content, it is
   closer (7.5 and 18.2 %), and closer than the fitted law too. This is still the strongest evidence on
   this page, and the only one of these methods that predicts one kind of strength
@@ -292,14 +292,14 @@ or `porosity-analyze --fe flexure_3pt`.
 - **Checked against theory.** Without voids the specimen's modulus is within 0.2 % of
   lamination theory for a unidirectional beam, and 1.1 % below it for a
   quasi-isotropic one, because its free edges are softer.
-- **Compared with porous laminates.** Five sets of flexure tests: 10.8 % off, where
-  assuming that voids do nothing is 10.9 % off. The coupons lost 9.2 % of their
-  modulus on average and the model loses 0.1 %, so it misses the effect. With
-  `porosity_degradation='diluted'`, for voids that thicken the plies, it is 7.9 %
-  off. Softer resin, shear in short spans and flat voids are far too small to
-  explain it; a thicker laminate with the same fibres has the right size for
-  the three unidirectional studies, and nothing here explains the two cross-ply ones
-  ([Diluted fibres](theory/micromechanics.md#diluted-fibres-opt-in)).
+- **Compared with porous laminates.** Five sets of flexure tests: 7.9 % off, where
+  assuming that voids do nothing is 10.9 % off, and closer in each of the five. But
+  the coupons lost 9.2 % of their modulus on average and the model loses 2.6 %, so
+  it misses most of the effect. Softer resin, shear in short spans and flat voids are
+  far too small to explain the rest; laminates that thicken by more than their voids
+  have the right size for the three unidirectional studies, and nothing here
+  explains the two cross-ply ones
+  ([Diluted fibres](theory/micromechanics.md#diluted-fibres-the-default)).
 - **Not checked.** The four-point procedure on a porous laminate. Flexural strength was
   taken out of the database: the strength laws were 8 to 40 % off there.
 - **What would settle it.** Flexure and tension tests on the same panels with the
@@ -315,7 +315,7 @@ the plies, and most where they are near the surfaces.
 
 ```python
 buckled = fe.buckling('compression')
-buckled.critical_strain, buckled.critical_stress       # 0.0006, 35 MPa
+buckled.critical_strain, buckled.critical_stress       # 0.0006, 34 MPa
 ```
 
 Command line: `porosity-analyze --vp 0.03 --buckling compression`.
@@ -331,8 +331,9 @@ no such check. No buckling test on a porous laminate is compared.
 - For how much buckling load voids cost, on its own. Buckling follows the
   bending stiffness, and the model misses most of the loss of flexural modulus
   that tests show ([above](#flexural-modulus-and-the-flexure-specimens)).
-  The loss given here, 0.2 to 0.5 % for a cross-ply strip with 4 % voids, is
-  probably too small.
+  The loss given here, 1.5 to 8 % for a cross-ply strip with 4 % voids, is
+  probably too small. It is against a void-free strip of the same thickness; a
+  part that is thicker because of its voids gets some of it back.
 - For a part with an initial imperfection, for the load after buckling, or with
   a residual stress. The analysis is linear.
 - For the growth of a delamination that buckles.
@@ -640,16 +641,17 @@ FESolver(mesh, ply, field, ply_angles=angles, porosity_degradation='directional'
 
 or `--strength-degradation stiffness` and `--porosity-degradation directional`.
 
-- **Compared with porous laminates: the stiffness-based rule.** 21.7 % off over the 27
-  strength entries of the database, against 6.7 % for the default and 24.3 % for
+- **Compared with porous laminates: the stiffness-based rule.** 21.9 % off over the 27
+  strength entries of the database, against 6.6 % for the default and 24.3 % for
   assuming that voids do nothing. It loses too little:
   at 10 % voids it leaves a unidirectional laminate 99.9 % of its tensile strength,
   where the coupons kept 67 %. Its error is known, and too large to rely on; it is kept
   for comparison with results from before version 1.3.
-- **Compared with porous laminates: the directional option.** It is closer than the
-  default to the through-thickness stiffness from ultrasound in two studies, and still
-  too stiff: in one, 0.65 of the void-free value was measured at 7.1 % voids, where it
-  gives 0.75 and the default 0.85. Together with the stiffness-based rule it keeps 0.87
+- **Compared with porous laminates: the directional option.** Against the
+  through-thickness stiffness from ultrasound in two studies it is about as close as
+  the default, and both are too stiff: 0.65 of the void-free value was measured at 7.1 %
+  voids, where both give 0.75, and 0.56 to 0.63 at 6.5 %, where it gives 0.71 and the
+  default 0.76. Together with the stiffness-based rule it keeps 0.87
   of the through-thickness strength at 6 % voids, where curved-beam tests kept 0.50.
 - **Not checked.** The through-thickness shear and tension moduli against void content:
   the literature search found no static measurement. Its strength ratios are not

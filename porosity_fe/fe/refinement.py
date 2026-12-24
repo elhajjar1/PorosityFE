@@ -344,8 +344,8 @@ class RefinementStudy:
         Keyed by quantity name, in report order: ``QUANTITY_KINDS``, then
         for the fracture tests ``FRACTURE_QUANTITY_KINDS``.
     porosity_degradation : str
-        Porosity degradation mapping of every level (``'isotropic'`` or
-        ``'directional'``, :data:`porosity_fe.PorosityDegradation`).
+        Porosity degradation mapping of every level
+        (:data:`porosity_fe.PorosityDegradation`).
     strength_degradation : str
         Rule of the degraded ply strengths of every level (``'stiffness'``
         or ``'empirical'``, :data:`porosity_fe.StrengthDegradation`).
@@ -906,9 +906,9 @@ def refinement_study(
         approximate).
     formulation : {'hex8i', 'hex8'}, optional
         Element formulation; ``None`` (default) uses the solver default.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}
         Porosity degradation mapping of every level, as
-        :class:`~porosity_fe.FESolver`; default ``'isotropic'``. Recorded
+        :class:`~porosity_fe.FESolver`; default ``'diluted'``. Recorded
         on the study and in :meth:`RefinementStudy.to_dict`.
     strength_degradation : {'empirical', 'stiffness'}
         Keyword-only. Rule of the degraded ply strengths of every level, as

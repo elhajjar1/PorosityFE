@@ -44,6 +44,7 @@ from porosity_fe_analysis import (
 from porosity_fe import FESolver, ToughnessKnockdown, toughness_knockdown_factor
 from porosity_fe._types import _DEFAULT_STRENGTH_DEGRADATION as _DEFAULT_FE_STRENGTH
 from porosity_fe._types import _UNRECORDED_STRENGTH_DEGRADATION
+from porosity_fe.homogenization import _DEFAULT_POROSITY_DEGRADATION, _check_porosity_degradation
 
 # Share the project-wide rcParams (fonts, DPI, cividis colormap, etc.)
 # with the static-PNG path in ``porosity_fe_analysis`` and the Streamlit
@@ -375,7 +376,7 @@ def predict_strength(dataset: Dict[str, Any], prop_key: str,
 
 def predict_modulus(dataset: Dict[str, Any], prop_key: str,
                     vp_pcts, method: str = 'mori_tanaka',
-                    porosity_degradation: str = 'isotropic') -> list:
+                    porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION) -> list:
     """Predict normalized modulus at each porosity level via CLT.
 
     For flexural_modulus, uses D-matrix (bending) formulation.
@@ -645,7 +646,7 @@ _MODULUS_PROPS = {'tensile_modulus', 'transverse_tensile_modulus',
                   'flexural_modulus', 'shear_modulus'}
 
 
-def _run_one_dataset(path: str, porosity_degradation: str = 'isotropic'):
+def _run_one_dataset(path: str, porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION):
     """Compute the per-dataset MAE results for a single dataset JSON file.
 
     Returns ``(name, dataset_results)`` where ``dataset_results`` has the same
@@ -820,7 +821,7 @@ def _resolve_n_jobs(n_jobs: int) -> int:
 
 def run_all_datasets(datasets_dir: str = None,
                       n_jobs: int = 1,
-                      porosity_degradation: str = 'isotropic') -> Dict[str, Any]:
+                      porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION) -> Dict[str, Any]:
     """Run predictions for all datasets, return nested MAE results.
 
     Parameters
@@ -843,13 +844,12 @@ def run_all_datasets(datasets_dir: str = None,
         dataset order, so dict iteration order is deterministic too.
     porosity_degradation:
         How voids lower the ply stiffness behind the moduli
-        (:func:`porosity_fe.compute_degraded_clt_moduli`): ``'isotropic'``
-        (default, the headline) or ``'diluted'``. The strengths do not
+        (:func:`porosity_fe.compute_degraded_clt_moduli`): ``'diluted'``
+        (default, the headline) or ``'isotropic'``. The strengths do not
         depend on it.
     """
-    from porosity_fe.homogenization import _check_porosity_degradation
     _check_porosity_degradation(porosity_degradation)
-    worker = _run_one_dataset if porosity_degradation == 'isotropic' \
+    worker = _run_one_dataset if porosity_degradation == _DEFAULT_POROSITY_DEGRADATION \
         else functools.partial(_run_one_dataset, porosity_degradation=porosity_degradation)
     return _run_datasets(worker, datasets_dir, n_jobs)
 

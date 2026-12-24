@@ -166,8 +166,8 @@ def run_analysis(cfg: dict) -> dict:
     solve; ``fe_fracture_uq``, or the reason in ``fe_fracture_uq_error``).
     All are ``None`` when not requested.
 
-    ``cfg["porosity_degradation"]`` (``"isotropic"`` when absent, or the
-    opt-in ``"directional"``) is the FE porosity degradation mapping
+    ``cfg["porosity_degradation"]`` (``"diluted"`` when absent,
+    ``"isotropic"`` or ``"directional"``) is the FE porosity degradation mapping
     (``FESolver(porosity_degradation=)``), used by the FE solve, the
     knockdown split, the interface onset and the mechanical-only load
     factor alike, and recorded on ``fe_field.porosity_degradation``. The
@@ -516,7 +516,7 @@ def _flexure_specimen_info(mesh, loading: str) -> dict:
 
 
 def _clt_flexure_reference(material, angles, vp: float, loading: str,
-                           porosity_degradation: str = "isotropic") -> dict:
+                           porosity_degradation: str) -> dict:
     """Classical-lamination-theory flexural modulus to compare a flexure FE solve with.
 
     :func:`compute_degraded_clt_flexural_modulus` (``E_f = 12 / (h^3 d_11)``

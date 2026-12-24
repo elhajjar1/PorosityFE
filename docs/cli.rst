@@ -32,7 +32,8 @@ The laminate and the scope of a run are options:
 
 - ``--layup SPEC`` and ``--t-ply MM`` set the laminate: ``'QI'`` (the
   default), ``'UD'``, or laminate notation such as ``'[0/45/-45/90]_2s'``
-  (the ply angles in degrees; an explicit layup sets the ply count). They
+  (the ply angles in degrees; an explicit layup sets the ply count). ``MM`` is
+  the ply thickness of the porous laminate, voids included. They
   apply to the sweep and to every option below, and each configuration
   entry of the JSON records its ``laminate`` (``ply_angles``, ``n_plies``,
   ``t_ply_mm``).
@@ -158,15 +159,17 @@ the ``knockdown_decomposition`` block, and prints one summary line.
 ``K + 1`` from the bottom, 0-based) and lengths in mm on the 50 x 20 mm
 coupon, the full sizes ``LX`` and ``WY`` of an NDI indication. Of the
 presets only ``IM7_8552_epoxy`` carries interlaminar toughness; for the
-others the fracture load factor needs ``--toughness`` (N/mm). ``--porosity-degradation directional`` solves the
-screening with the opt-in, uncalibrated direction-aware porosity
-degradation (``FESolver(porosity_degradation='directional')``: flat voids
-weaken the out-of-plane stiffness and the interlaminar strengths more than
-the in-plane ones; see :doc:`theory/micromechanics`) instead of the default
-``isotropic``. It applies to all three solves and is recorded in the
-``solver`` block of the JSON, and with penny voids
-(``--delam-config interface_penny``) it changes the results; spherical
-voids give the same results under both. Without ``--delamination`` the run
+others the fracture load factor needs ``--toughness`` (N/mm).
+
+``--porosity-degradation`` says what the voids do to the stiffness of a ply
+(``FESolver(porosity_degradation=)``; see :doc:`theory/micromechanics`). With
+the default, ``diluted``, they thicken it, and ``--t-ply`` is the ply thickness of
+the porous laminate, voids included. ``isotropic``, the default before 1.3.0, is
+for the thickness of a void-free one. ``directional`` is opt-in and uncalibrated:
+flat voids (``--delam-config interface_penny``) weaken the out-of-plane
+stiffness and the interlaminar strengths more than the in-plane ones; for
+spherical voids it is ``isotropic``. It applies to every solve of the run and is
+recorded in the ``solver`` block of the JSON. Without ``--delamination`` the run
 is unchanged, and its options are refused (``--porosity-degradation`` is
 also taken by ``--fe``; see :doc:`theory/delamination`).
 

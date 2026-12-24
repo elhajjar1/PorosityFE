@@ -744,7 +744,7 @@ class TestSpecimensAndTools:
         res = FESolver(mesh, stack, pf).solve('flexure_3pt')
         clt = compute_degraded_clt_flexural_modulus(stack, layup, 0.02)['Ef_x']
         assert res.effective_modulus == pytest.approx(clt, rel=tolerance)
-        assert 0.98 < res.knockdown < 1.0
+        assert 0.97 < res.knockdown < 0.98           # 2 % voids
 
     def test_short_beam(self):
         from porosity_fe import short_beam_shear

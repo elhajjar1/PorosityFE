@@ -167,11 +167,12 @@ class Hex8Element:
         laminate thickness. ``'hex8'``: the standard trilinear brick, full
         2x2x2 Gauss integration. See :meth:`G_matrix` and
         :meth:`strain_operator`.
-    porosity_degradation : {'isotropic', 'directional', 'diluted'}, optional
+    porosity_degradation : {'diluted', 'isotropic', 'directional'}, optional
         Keyword-only. How the local porosity degrades the ply stiffness
         (:func:`~porosity_fe.homogenization._degraded_composite_stiffness`,
-        :data:`porosity_fe.PorosityDegradation`): ``'isotropic'`` (default)
-        projects the Mori-Tanaka tensor onto an isotropic one;
+        :data:`porosity_fe.PorosityDegradation`): ``'diluted'`` (default)
+        projects the Mori-Tanaka tensor onto an isotropic one and lets the
+        voids thicken the ply; ``'isotropic'`` lets them replace resin;
         ``'directional'`` keeps it transversely isotropic, so penny and
         cylindrical voids degrade the out-of-plane constants more. Needs
         ``material``; the scalar fallback without one ignores it.

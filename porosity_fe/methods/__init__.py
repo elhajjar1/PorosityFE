@@ -3,8 +3,9 @@
 Every method of the package is in one of them, by what its answer rests on:
 
 * **established**: its effect of porosity, in the use it is meant for, has been
-  compared with tests on porous laminates, and it is closer to them than assuming
-  that voids do nothing; or it is standard theory that makes no further assumption
+  compared with tests on porous laminates, it is closer to them than assuming
+  that voids do nothing, and it accounts for most of the loss they show (more than
+  half); or it is standard theory that makes no further assumption
   about porosity and is checked against an exact solution or a published
   benchmark;
 * **research**: everything else. Its effect of porosity rests on an assumption
@@ -25,7 +26,8 @@ from typing import Literal
 SECTION_MEANING: dict[str, str] = {
     'established':
         "The effect of voids has been compared with tests on porous laminates, and the method "
-        "is closer to them than assuming that voids do nothing; or it is standard theory that "
+        "is closer to them than assuming that voids do nothing and accounts for most of the "
+        "loss they show; or it is standard theory that "
         "assumes nothing further about voids and is checked against an exact solution or a "
         "published benchmark.",
     'research':

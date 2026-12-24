@@ -3,8 +3,10 @@ delamination plan 1.4): the direction-aware strength ratios and their
 threading through the FE path. The stiffness mapping itself is tested in
 ``tests/test_homogenization.py`` (``TestDirectionalDegradation``).
 
-The default ``'isotropic'`` must stay bit-identical, and spherical voids
-must give the same results under either option.
+``'isotropic'`` is what ``'directional'`` is compared with: spherical voids
+must give the same results under either. The default, ``'diluted'``, has the
+strengths of ``'isotropic'`` bit for bit, and its own stiffness
+(``tests/test_void_dilution.py``).
 """
 
 from __future__ import annotations
@@ -37,17 +39,18 @@ _SCHEMA = Path(__file__).resolve().parent.parent / 'validation' / 'schemas' / \
 # ----------------------------------------------------------------------
 
 class TestStrengthRatios:
-    def test_isotropic_is_the_default_and_unchanged(self):
+    @pytest.mark.parametrize('mapping', ['isotropic', 'diluted'])
+    def test_only_directional_changes_the_rule(self, mapping):
         """``degraded_strengths`` and ``degraded_interlaminar_strengths``
-        without the option are the isotropic rule, bit for bit, and the
-        isotropic rule ignores ``criterion``."""
+        without the option are the rule of ``'isotropic'`` and ``'diluted'``,
+        bit for bit, which ignores ``criterion``."""
         for radii in (SPHERE, PENNY, CYL):
             st = failure.degraded_strengths(T800, radii, 0.03, **HEURISTIC)
             assert st == failure.degraded_strengths(T800, radii, 0.03,
-                                                    porosity_degradation='isotropic', **HEURISTIC)
+                                                    porosity_degradation=mapping, **HEURISTIC)
             assert failure.degraded_interlaminar_strengths(T800, radii, 0.03, **HEURISTIC) == (None, None)
             assert failure.degraded_interlaminar_strengths(
-                T800, radii, 0.03, porosity_degradation='isotropic',
+                T800, radii, 0.03, porosity_degradation=mapping,
                 criterion='hashin', **HEURISTIC) == (None, None)
             r_m, _ = failure._strength_ratios(T800, radii, 0.03)
             assert failure._interlaminar_strength_ratios(T800, radii, 0.03) == (r_m, r_m, r_m)
@@ -205,10 +208,11 @@ def _evaluate(mat, mesh, s, pre, criterion, radii, mapping):
 
 
 class TestCriteria:
+    @pytest.mark.parametrize('mapping', ['isotropic', 'diluted'])
     @pytest.mark.parametrize('criterion', ['tsai_wu', 'hashin', 'max_stress'])
-    def test_default_is_isotropic_bit_for_bit(self, criterion):
+    def test_default_is_both_bit_for_bit(self, criterion, mapping):
         mat, mesh, s, pre = _random_state()
-        a = _evaluate(mat, mesh, s, pre, criterion, PENNY, 'isotropic')
+        a = _evaluate(mat, mesh, s, pre, criterion, PENNY, mapping)
         kw: dict = {}
         out = failure.evaluate_failure(s, mesh.porosity, mesh.elements, mat, PENNY,
                                        criterion, mode_fields=kw, **HEURISTIC)
@@ -382,8 +386,8 @@ class TestFEThreading:
         from porosity_fe import FESolver, GlobalAssembler
         pf, mesh = _coupon('penny')
         fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, **HEURISTIC)
-        assert fe.porosity_degradation == 'isotropic'
-        assert fe.assembler.porosity_degradation == 'isotropic'
+        assert fe.porosity_degradation == 'diluted'
+        assert fe.assembler.porosity_degradation == 'diluted'
         fe_d = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='directional', **HEURISTIC)
         assert fe_d.porosity_degradation == 'directional'
         assert fe_d.assembler.create_element(0).porosity_degradation == 'directional'
@@ -401,7 +405,7 @@ class TestFEThreading:
         and stiffer in plane."""
         from porosity_fe import GlobalAssembler
         pf, mesh = _coupon('penny')
-        asm = GlobalAssembler(mesh, MAT4, pf)
+        asm = GlobalAssembler(mesh, MAT4, pf, porosity_degradation='isotropic')
         K_iso = asm.stiffness().copy()
         key_iso = asm._state_key()
         asm.porosity_degradation = 'directional'
@@ -451,7 +455,8 @@ class TestFEThreading:
         direct solver only: two CG solves differ by their iteration error."""
         from porosity_fe import FESolver
         pf, mesh = _coupon('spherical')
-        a = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, **HEURISTIC).solve(
+        a = FESolver(mesh, MAT4, pf, ply_angles=LAYUP,
+                     porosity_degradation='isotropic', **HEURISTIC).solve(
             loading, failure_criterion=criterion, **kw)
         b = FESolver(mesh, MAT4, pf, ply_angles=LAYUP,
                      porosity_degradation='directional', **HEURISTIC).solve(
@@ -481,7 +486,7 @@ class TestFEThreading:
         residual stress changes with it (its unit solution is cached on K)."""
         from porosity_fe import FESolver
         pf, mesh = _coupon('penny')
-        iso = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, **HEURISTIC)
+        iso = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='isotropic', **HEURISTIC)
         d = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='directional', **HEURISTIC)
         r_iso = iso.solve('compression', delta_T=-157.0, failure_criterion='hashin')
         r_dir = d.solve('compression', delta_T=-157.0, failure_criterion='hashin')
@@ -509,7 +514,8 @@ class TestFEThreading:
         from porosity_fe import FESolver
         from porosity_fe.fe import _knockdown
         pf, mesh = _coupon('penny')
-        r_iso = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, **HEURISTIC).solve('compression')
+        r_iso = FESolver(mesh, MAT4, pf, ply_angles=LAYUP,
+                         porosity_degradation='isotropic', **HEURISTIC).solve('compression')
         n = len(_knockdown._PRISTINE_MEASURE_CACHE)
         keys = list(_knockdown._PRISTINE_MEASURE_CACHE)
         r_dir = FESolver(mesh, MAT4, pf, ply_angles=LAYUP,
@@ -586,11 +592,15 @@ class TestFEThreading:
         res = [(4, 2, 4), (6, 3, 4), (8, 4, 4)]
         kw = dict(resolutions=res, ply_angles=LAYUP,
                   porosity_config={'distribution': 'uniform', 'void_shape': 'penny'})
-        iso = refinement_study(MAT4, 0.03, 'compression', **kw, **HEURISTIC)
+        default = refinement_study(MAT4, 0.03, 'compression', **kw, **HEURISTIC)
+        assert default.porosity_degradation == 'diluted'
+        assert 'porosity_degradation' not in default.summary()
+        iso = refinement_study(MAT4, 0.03, 'compression', porosity_degradation='isotropic', **kw, **HEURISTIC)
         d = refinement_study(MAT4, 0.03, 'compression', porosity_degradation='directional', **kw, **HEURISTIC)
         assert iso.porosity_degradation == 'isotropic'
         assert iso.to_dict()['porosity_degradation'] == 'isotropic'
-        assert 'porosity_degradation' not in iso.summary()
+        assert "porosity_degradation='isotropic'" in iso.summary()
+        assert default.levels[-1].knockdown < iso.levels[-1].knockdown - 0.02
         assert d.porosity_degradation == 'directional'
         assert d.to_dict()['porosity_degradation'] == 'directional'
         assert "porosity_degradation='directional'" in d.summary()
@@ -621,7 +631,10 @@ class TestFEThreading:
                          porosity_degradation='directional', **HEURISTIC).solve(
             'compression', toughness_knockdown=None)
         assert parts.total == pytest.approx(total.knockdown, rel=1e-12)
-        iso = knockdown_decomposition(mesh, MAT4, pf, 'compression')
+        knockdown_decomposition(mesh, MAT4, pf, 'compression')
+        assert seen[-3:] == ['diluted'] * 3
+        iso = knockdown_decomposition(mesh, MAT4, pf, 'compression',
+                                      porosity_degradation='isotropic')
         assert seen[-3:] == ['isotropic'] * 3
         assert iso.porosity_only != pytest.approx(parts.porosity_only, rel=1e-6)
         assert iso.delamination_only == pytest.approx(parts.delamination_only, rel=1e-12)
@@ -644,7 +657,7 @@ class TestRecordedOnResults:
         from porosity_fe import FESolver, FieldResults, load_results_from_json
         schema = json.loads(_SCHEMA.read_text(encoding='utf-8'))
         pf, mesh = _coupon('penny')
-        for mapping in ('isotropic', 'directional'):
+        for mapping in ('diluted', 'isotropic', 'directional'):
             fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation=mapping, **HEURISTIC)
             r = fe.solve('compression', failure_criterion='hashin')
             assert r.porosity_degradation == mapping
@@ -661,7 +674,7 @@ class TestRecordedOnResults:
         assert dataclasses.replace(r, knockdown=0.5).porosity_degradation == 'directional'
         bare = FieldResults(r.displacement, r.stress_global, r.stress_local,
                             r.strain_global, r.strain_local, 1.0, 1.0)
-        assert bare.porosity_degradation == 'isotropic'
+        assert bare.porosity_degradation == 'diluted'
         doc['solver']['porosity_degradation'] = 'radial'
         with pytest.raises(jsonschema.ValidationError, match="'radial' is not one of"):
             jsonschema.validate(doc, schema)

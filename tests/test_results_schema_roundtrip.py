@@ -537,11 +537,11 @@ def test_fe_json_records_the_porosity_degradation(fe_tsai_wu, tmp_path):
     import jsonschema
 
     r = fe_tsai_wu["tsai_wu"]
-    assert r.porosity_degradation == "isotropic"
+    assert r.porosity_degradation == "diluted"
     doc = _export_fe(r, tmp_path / "fe.json")
     jsonschema.validate(instance=doc, schema=_load_schema())
     assert doc["schema_version"] == JSON_SCHEMA_VERSION == "1.3"
-    assert doc["solver"] == {"formulation": "hex8i", "porosity_degradation": "isotropic",
+    assert doc["solver"] == {"formulation": "hex8i", "porosity_degradation": "diluted",
                              "strength_degradation": "empirical"}
     directional = dataclasses.replace(r, porosity_degradation="directional")
     doc = _export_fe(directional, tmp_path / "dir.json")
@@ -553,12 +553,12 @@ def test_fe_json_records_the_porosity_degradation(fe_tsai_wu, tmp_path):
 @pytest.mark.parametrize("version, drop_solver", [
     ("1.2", True), ("1.3", False),
 ], ids=["no_solver_block", "no_porosity_degradation"])
-def test_legacy_fe_json_without_porosity_degradation_loads_with_the_default(
+def test_legacy_fe_json_without_porosity_degradation_loads_with_what_it_used(
         fe_tsai_wu, tmp_path, version, drop_solver):
     """A file written before ``solver.porosity_degradation`` existed (with
-    or without a ``solver`` block) still validates, and loads with the
-    default ``'isotropic'``, the only mapping before the option; every
-    other value is the file's."""
+    or without a ``solver`` block) still validates, and loads with
+    ``'isotropic'``, the only mapping before the option and not today's
+    default; every other value is the file's."""
     import jsonschema
 
     doc = _export_fe(fe_tsai_wu["tsai_wu"], tmp_path / "fe.json")

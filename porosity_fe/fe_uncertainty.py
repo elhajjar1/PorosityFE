@@ -33,6 +33,7 @@ from .delamination import Delamination
 from .empirical import Calibration
 from .fe import FESolver
 from .fe._postprocess import collect_strength_extrapolation, log_strength_extrapolation
+from .homogenization import _DEFAULT_POROSITY_DEGRADATION
 from .io import _UNITS_FE_UQ, FORMAT_FE_UQ, _wrap_envelope, _write_json
 from .materials import MATERIALS, MaterialProperties
 from .mesh import CompositeMesh
@@ -252,7 +253,7 @@ def fe_porosity_uncertainty(
     mesh_res: tuple[int, int, int] | None = None, length: float | None = None,
     width: float | None = None, delaminations: Sequence[Delamination] | None = None,
     open_hole: Mapping[str, Any] | None = None,
-    porosity_degradation: str = 'isotropic', **solve_kwargs: Any,
+    porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION, **solve_kwargs: Any,
 ) -> FEUncertainty:
     """Monte Carlo of FE solves over random in-plane porosity fields.
 
@@ -321,7 +322,7 @@ def fe_porosity_uncertainty(
         (:func:`~porosity_fe.open_hole_analysis`). Not with ``mesh_res`` or
         ``delaminations``.
     porosity_degradation : str
-        Of :class:`~porosity_fe.FESolver` (default ``'isotropic'``).
+        Of :class:`~porosity_fe.FESolver` (default ``'diluted'``).
     **solve_kwargs
         Other arguments of :meth:`FESolver.solve <porosity_fe.FESolver.solve>`
         (``applied_strain``, ``failure_criterion``, ``toughness_knockdown``,

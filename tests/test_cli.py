@@ -970,7 +970,7 @@ class TestDelaminationScreening:
 
     def test_porosity_degradation_option(self, small_material, tmp_path, monkeypatch, capsys):
         """``--porosity-degradation`` reaches the FE solve and the knockdown
-        split, and is recorded in the JSON; it is 'isotropic' by default."""
+        split, and is recorded in the JSON; it is 'diluted' by default."""
         monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', {
             **_TINY_CONFIGS, 'uniform_penny': {'distribution': 'uniform',
                                                'void_shape': 'penny'}})
@@ -984,11 +984,11 @@ class TestDelaminationScreening:
             lines[mapping] = capsys.readouterr().out
             docs[mapping] = _strict_json(out_dir / 'porosity_delamination_3pct.json')
         for mapping, doc in docs.items():
-            assert doc['solver']['porosity_degradation'] == (mapping or 'isotropic')
+            assert doc['solver']['porosity_degradation'] == (mapping or 'diluted')
             parts = doc['knockdown_decomposition']
             assert parts['knockdown_total'] == doc['failure']['knockdown_factor']
         for block in ('failure', 'knockdown_decomposition', 'fracture'):
-            assert docs[None][block] == docs['isotropic'][block]
+            assert docs[None][block] == docs['diluted'][block]
         iso, d = docs['isotropic'], docs['directional']
         # Flat voids in the ply plane leave the in-plane tension stiffness
         # less degraded with the directional mapping, in every solve.
@@ -1000,10 +1000,10 @@ class TestDelaminationScreening:
         # Voids that thicken the plies cost every modulus.
         diluted = docs['diluted']
         assert diluted['failure']['knockdown_factor'] < iso['failure']['knockdown_factor'] - 0.02
-        assert 'porosity degradation diluted' in lines['diluted']
-        assert 'uncalibrated' not in lines['diluted'].split('porosity degradation diluted')[1][:20]
+        assert 'porosity degradation isotropic' in lines['isotropic']
+        assert 'uncalibrated' not in lines['isotropic'].split('porosity degradation isotropic')[1][:20]
         assert 'porosity degradation directional (uncalibrated)' in lines['directional']
-        assert 'porosity degradation' not in lines[None] + lines['isotropic']
+        assert 'porosity degradation' not in lines[None] + lines['diluted']
 
     @pytest.mark.parametrize("argv, message", [
         (['--toughness', '0.2', '0.7', '2.0'], '--toughness need --delamination'),
@@ -1384,7 +1384,7 @@ class TestFESolveOption:
         assert rc == 0
         out = capsys.readouterr().out
         assert 'FE solve (tension): Vp = 3.00%' in out
-        assert 'tension, uniform_spherical: stiffness knockdown 0.98' in out
+        assert 'tension, uniform_spherical: stiffness knockdown 0.95' in out
         assert 'effective modulus' in out and 'first-ply-failure load factor' in out
         assert 'Free-DOF stiffness' not in out       # the solver's own lines
         doc = _strict_json(tmp_path / 'porosity_fe_tension_uniform_spherical_3pct.json')
@@ -1392,7 +1392,7 @@ class TestFESolveOption:
         assert doc['format'] == 'porosity-fe.fe-fields'
         assert doc['stress_global']['n_elements'] == 30 * 10 * 4
         assert 0.9 < doc['failure']['knockdown_factor'] < 1.0
-        assert doc['solver']['porosity_degradation'] == 'isotropic'
+        assert doc['solver']['porosity_degradation'] == 'diluted'
 
     @pytest.mark.parametrize("loading", ['ilss', 'flexure_3pt', 'flexure_4pt'])
     def test_the_specimen_modes_solve_their_specimen(self, small_material, tmp_path,
@@ -1727,7 +1727,7 @@ class TestEnvelopeOption:
         assert 'First-ply-failure envelope (Nx-Ny): Vp = 3.00%' in out
         assert 'Nx-Ny, uniform_spherical: first-ply failure (tsai_wu, interior elements)' in out
         assert '+Nx ' in out and '-Ny ' in out and 'of the void-free laminate' in out
-        assert 'Stiffness retention Ex 0.99' in out
+        assert 'Stiffness retention Ex 0.96' in out
         doc = _strict_json(tmp_path / 'porosity_envelope_Nx_Ny_uniform_spherical_3pct.json')
         jsonschema.validate(instance=doc, schema=_results_schema())
         assert doc['format'] == 'porosity-fe.failure-envelope'

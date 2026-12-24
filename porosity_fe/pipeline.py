@@ -538,7 +538,8 @@ def compare_configurations(void_volume_fraction: float,
         the preset's ply count, or an explicit list of ply angles in
         degrees, which also sets the ply count.
     t_ply : float, optional
-        Keyword-only. Ply thickness in mm, replacing the preset's.
+        Keyword-only. Ply thickness in mm, replacing the preset's: the porous
+        laminate's own, voids included.
     material : MaterialProperties, optional
         Keyword-only. A material to analyse instead of a preset, e.g. one
         read with :func:`~porosity_fe.load_material_from_json`.

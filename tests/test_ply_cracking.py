@@ -307,7 +307,8 @@ class TestLoadPath:
         # The cracked plies carry more than a thousandth of their stiffness
         # and less than all of it.
         whole = solver.progressive_failure(
-            resultants=(1, 0, 0), reference=False, discount=PlyDiscount(matrix=0.45))
+            resultants=(1, 0, 0), reference=False, discount=PlyDiscount(matrix=0.95),
+            collapse=0.97)
         assert paths[0].ultimate_stress < paths[1].ultimate_stress < whole.ultimate_stress
 
     def test_the_last_failure_is_the_fibres(self):

@@ -65,9 +65,11 @@ field $\boldsymbol\varepsilon = \alpha_m \Delta T\,\mathbf I$ is compatible
 and stress-free with the voids present), and at the ply level the
 Schapery estimates move $\alpha_1$ by less than 0.1 ppm/K and $\alpha_2$
 by less than 2.5 % at $V_p = 0.05$, well inside the scatter of measured
-lamina CTEs. Because porosity softens $E_{22}$ and $G_{12}$ far more than
-$E_{11}$, the residual stress falls as $V_p$ rises (for the cross-ply
-below, $47.6 \to 43.8$ MPa from $V_p = 0$ to $0.05$). Through-thickness
+lamina CTEs. With the diluted fibres of the default mapping they raise
+$\alpha_2$ by about 1 % per 1 % voids, which is left out: the residual stress
+comes out that much too low. Because porosity softens $E_{22}$ and $G_{12}$ more
+than $E_{11}$, the residual stress falls as $V_p$ rises (for the cross-ply
+below, $47.6 \to 40.0$ MPa from $V_p = 0$ to $0.05$). Through-thickness
 porosity gradients also make a symmetric layup elastically unsymmetric,
 so a free laminate with clustered porosity warps slightly.
 
@@ -248,8 +250,8 @@ against CLT, relative to the largest CLT component:
 | Laminate | CLT $\sigma_1 / \sigma_2$ (MPa) | mesh | hex8 | hex8i |
 |---|---|---|---|---|
 | $[0/90]_{2s}$ | $-47.573 / 47.573$ | $40\times16\times8$ | 0.07 % | 0.30 % |
-| $[0/90]_{2s}$, $V_p = 0.02$ | $-46.015 / 46.015$ | $40\times16\times8$ | 0.07 % | 0.30 % |
-| $[0/90]_{2s}$, $V_p = 0.05$ | $-43.753 / 43.753$ | $40\times16\times8$ | 0.07 % | 0.30 % |
+| $[0/90]_{2s}$, $V_p = 0.02$ | $-44.367 / 44.367$ | $40\times16\times8$ | 0.07 % | 0.30 % |
+| $[0/90]_{2s}$, $V_p = 0.05$ | $-39.956 / 39.956$ | $40\times16\times8$ | 0.07 % | 0.30 % |
 | $[\pm 45]_s$ | $-47.573 / 47.573$ | $40\times16\times4$ | 0.15 % | 0.15 % |
 | QI $[0/90/45/{-45}]_s$ | $-47.573 / 47.573$ | $40\times16\times8$ | 0.85 % | 0.61 % |
 
@@ -308,9 +310,9 @@ without warping: an unsymmetric laminate is not refused or warned about. See
 - **Porosity and strength.** Porosity enters the residual stress through
   the stiffness only, while $Y_t$ follows the calibrated transverse-tension
   law ({doc}`failure`, "Calibrated strengths"). So the residual failure index
-  rises with porosity: from 0.55 to 0.92 between $V_p = 0$ and 0.05 for the
-  cross-ply with `'hex8'` (0.59 to 1.00 with the default `'hex8i'`). At 5 %
-  voids the residual stress alone then brings the transverse plies to first
+  rises with porosity: from 0.55 to 0.82 between $V_p = 0$ and 0.05 for the
+  cross-ply with `'hex8'` (0.59 to 0.89 with the default `'hex8i'`). At 5 %
+  voids the residual stress alone then brings the transverse plies close to first
   failure. With `strength_degradation='stiffness'`, the default before
   1.3.0, $Y_t$ falls more slowly than the residual $\sigma_{22}$, and the
   index of the same model falls slightly instead; do not read that as

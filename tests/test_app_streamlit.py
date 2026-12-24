@@ -341,24 +341,30 @@ def test_strength_rule_reaches_the_fe_solve():
     assert result["fe_field"].strength_degradation == "stiffness"
     assert result["fe_field"].knockdown == base["fe_field"].knockdown
     assert result["fe_field"].max_failure_index < base["fe_field"].max_failure_index
-    assert ("FE element formulation: hex8i; porosity degradation: isotropic; "
+    assert ("FE element formulation: hex8i; porosity degradation: diluted; "
             "ply strengths: stiffness heuristic (uncalibrated).") in captions(at)
 
 
 def test_porosity_degradation_reaches_the_fe_solve():
-    """The sidebar's FE porosity degradation (default isotropic) reaches the
-    solve and is shown with the element formulation; the directional choice
-    is flagged uncalibrated, and moot for spherical voids."""
+    """The sidebar's FE porosity degradation (default diluted) reaches the
+    solve and is shown with the element formulation, and the sidebar says
+    which ply thickness each choice needs; the directional one is flagged
+    uncalibrated, and moot for spherical voids."""
     def captions(at):
         return " ".join(c.value for c in at.caption)
 
     at = _fresh_app()
-    assert at.selectbox(key="porosity_degradation").value == "isotropic"
+    assert at.selectbox(key="porosity_degradation").value == "diluted"
+    assert "ply thickness of the porous laminate, voids included" in captions(at)
     assert "Directional degradation is uncalibrated" not in captions(at)
     at = _run_small_analysis(at)
     assert not at.exception
-    assert at.session_state["result"]["fe_field"].porosity_degradation == "isotropic"
-    assert "FE element formulation: hex8i; porosity degradation: isotropic." in captions(at)
+    assert at.session_state["result"]["fe_field"].porosity_degradation == "diluted"
+    assert "FE element formulation: hex8i; porosity degradation: diluted." in captions(at)
+
+    at.selectbox(key="porosity_degradation").set_value("isotropic").run()
+    assert "ply thickness of the void-free laminate" in captions(at)
+    assert "voids included" not in captions(at)
 
     at.selectbox(key="porosity_degradation").set_value("directional").run()
     assert "Directional degradation is uncalibrated" in captions(at)

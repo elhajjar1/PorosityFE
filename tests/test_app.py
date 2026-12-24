@@ -1628,19 +1628,20 @@ class TestPorosityDegradation:
     def test_labels_cover_the_library_values(self):
         from porosity_fe.homogenization import POROSITY_DEGRADATIONS
         assert tuple(app._POROSITY_DEGRADATION_LABELS) == POROSITY_DEGRADATIONS
-        assert app._CFG_DEFAULTS["porosity_degradation"] == "isotropic"
+        assert app._CFG_DEFAULTS["porosity_degradation"] == POROSITY_DEGRADATIONS[0] == "diluted"
 
     def test_cache_key(self, monkeypatch):
-        """The default keeps the key of before; 'directional' enters it and
-        the cached runner restores it."""
+        """The default stays out of the key; the others enter it and the
+        cached runner restores them."""
         default = app._config_to_key(_base_cfg())
-        assert app._config_to_key(_base_cfg(porosity_degradation="isotropic")) == default
-        key = app._config_to_key(_base_cfg(porosity_degradation="directional"))
-        assert key[:-1] == default and key[-1] == ("porosity_degradation", "directional")
-        seen = {}
-        monkeypatch.setattr(app_runners, "run_analysis", lambda cfg: seen.update(cfg) or {})
-        app.run_analysis_cached.__wrapped__(key)
-        assert seen["porosity_degradation"] == "directional"
+        assert app._config_to_key(_base_cfg(porosity_degradation="diluted")) == default
+        for mapping in ("isotropic", "directional"):
+            key = app._config_to_key(_base_cfg(porosity_degradation=mapping))
+            assert key[:-1] == default and key[-1] == ("porosity_degradation", mapping)
+            seen = {}
+            monkeypatch.setattr(app_runners, "run_analysis", lambda cfg: seen.update(cfg) or {})  # noqa: B023
+            app.run_analysis_cached.__wrapped__(key)
+            assert seen["porosity_degradation"] == mapping
 
     def test_diluted_flexure_keeps_theory_and_solve_together(self):
         """Both sides of the flexure table take the diluted plies."""
@@ -1709,7 +1710,7 @@ class TestPorosityDegradation:
                             lambda m, p, ld, **kw: calls.append(kw) or "study")
         for cfg in (_base_cfg(), _base_cfg(porosity_degradation="directional")):
             app.run_convergence_check(cfg, [(4, 2, 4), (6, 3, 4)])
-        assert [kw["porosity_degradation"] for kw in calls] == ["isotropic", "directional"]
+        assert [kw["porosity_degradation"] for kw in calls] == ["diluted", "directional"]
 
 
 # ----------------------------------------------------------------------

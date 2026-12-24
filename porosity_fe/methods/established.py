@@ -38,16 +38,17 @@ ESTABLISHED: tuple[Method, ...] = (
             "Gives the elastic constants of a porous ply, and the in-plane moduli of a laminate "
             "made of it."),
         evidence=(
-            "Against tests on porous laminates, with nothing fitted, the tensile modulus is 1.6 % "
-            "off, the transverse modulus 4.1 % and the shear modulus 11.9 %; assuming no effect "
-            "of voids is 1.7, 5.2 and 15.9 % off. With the diluted option, for voids that thicken "
-            "the plies, it is 0.8, 3.3 and 11.9 % off, and a cell with every fibre meshed agrees "
-            "with it within 0.02 on the fibre and transverse moduli up to 6 % voids."),
+            "Against tests on porous laminates, with nothing fitted, the tensile modulus is 0.8 % "
+            "off, the transverse modulus 3.3 % and the shear modulus 11.9 %; assuming no effect "
+            "of voids is 1.7, 5.2 and 15.9 % off. Cells with every fibre meshed and voids wider "
+            "than the fibres agree within 0.02 on the fibre and transverse moduli up to 6 % "
+            "voids."),
         limits=(
-            "The moduli are for plies of the void-free thickness, or with the diluted option for "
-            "the porous laminate's own. The flexural modulus is a research method. Shear is "
-            "uncertain: one of the two sets lost 21 % at 3.4 % voids, against 5 % here. Through "
-            "the thickness, ultrasonic tests show two to three times the predicted loss."),
+            "The voids are taken to thicken the plies, so give the thickness of the porous "
+            "laminate; for that of a void-free one use the isotropic option. The flexural "
+            "modulus is a research method. Shear is uncertain: one of the two sets lost 21 % at "
+            "3.4 % voids, against 9 % here. Through the thickness, ultrasonic tests show 1.4 to "
+            "1.8 times the predicted loss."),
         entry_points=('compute_degraded_clt_moduli', 'compute_clt_effective_modulus',
                       'degraded_ply'),
         options=('--porosity-degradation',),
@@ -63,8 +64,8 @@ ESTABLISHED: tuple[Method, ...] = (
             "fails."),
         evidence=(
             "Run on the published tests behind the empirical knockdowns and the ply stiffness, "
-            "with the voids spread evenly and the Tsai-Wu criterion, it is 7.2 % off on the "
-            "moduli (13 sets of tests) and 6.7 % on the strengths (27 sets). Its ply strengths "
+            "with the voids spread evenly and the Tsai-Wu criterion, it is 5.7 % off on the "
+            "moduli (13 sets of tests) and 6.6 % on the strengths (27 sets). Its ply strengths "
             "use the coefficients of the empirical knockdowns, so this shows that it reproduces "
             "that fit; it is not an independent check."),
         limits=(

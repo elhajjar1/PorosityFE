@@ -140,7 +140,10 @@ class TestPorosity:
         return out
 
     def test_voids_lower_the_buckling_load(self, knockdowns):
-        assert all(0.98 < kd < 1.0 for kd in knockdowns.values())
+        """Buckling follows the bending stiffness of the porous laminate,
+        which 4 % voids lower by about 4 % where they are spread evenly."""
+        assert knockdowns['uniform'] == pytest.approx(0.956, abs=2e-3)
+        assert all(0.9 < kd < 0.99 for kd in knockdowns.values())
 
     def test_near_surface_voids_cost_more(self, knockdowns):
         """Same mean void content: the bending stiffness, and the buckling

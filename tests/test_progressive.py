@@ -28,6 +28,7 @@ from porosity_fe import (
     PlyStack,
     PorosityField,
     PorosityMap,
+    degraded_ply,
     load_results_from_json,
     progressive_failure,
     save_progressive_failure_to_json,
@@ -150,12 +151,11 @@ class TestLaminationTheory:
         assert abs(r.ply_angle[1]) == 45.0
         assert r.n_failed.tolist() == [[0, 2, 0], [0, 4, 0], [2, 0, 0]]
         assert r.ultimate_step == 2 and r.ultimate_mode == 'fiber_t'
-        assert round(r.first_ply_stress) == 372 and round(r.ultimate_stress) == 831
-        assert r.reserve == pytest.approx(831 / 372, rel=2e-3)
-        # The last fibres break near the strain of the ply's own strength.
-        strength = failure.degraded_strengths(
-            _ply(QI), (1, 1, 1), 0.03, strength_degradation='empirical')[0]
-        assert r.ultimate_strain == pytest.approx(strength / _ply(QI).E11, rel=0.01)
+        assert round(r.first_ply_stress) == 382 and round(r.ultimate_stress) == 831
+        assert r.reserve == pytest.approx(831 / 382, rel=2e-3)
+        # The last fibres break near the strain of the porous ply's strength.
+        ply = degraded_ply(_ply(QI), 0.03)
+        assert r.ultimate_strain == pytest.approx(ply.Xt / ply.E11, rel=0.01)
         assert r.retention == pytest.approx(0.890, abs=1e-3)
         assert r.damage[:, progressive._MATRIX].sum() == 6           # before the last step
         assert not r.damage[:, progressive._FIBER].any()

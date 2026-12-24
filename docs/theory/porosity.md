@@ -51,10 +51,10 @@ a crack front and the interface onset strengths, read the unscaled field
 there ({meth}`CompositeMesh.field_porosity <porosity_fe.CompositeMesh.field_porosity>`),
 about $1.25\,\bar V_p$, so they do not depend on the mesh.
 
-With that, the lower FE knockdown of interface penny porosity is almost all
-the void shape: at 3 %, on a $12 \times 4 \times 24$ mesh, the compression
-knockdowns are 0.9924 for uniform spherical voids, 0.9921 for interface
-spherical voids, 0.9846 for uniform penny voids and 0.9842 for interface
+With that, the lower FE knockdown of interface penny porosity is the void
+shape, not the location: at 3 %, on a $12 \times 4 \times 24$ mesh, the compression
+knockdowns are 0.960 for uniform spherical voids, 0.962 for interface
+spherical voids, 0.953 for uniform penny voids and 0.954 for interface
 penny voids.
 
 ## In-plane maps

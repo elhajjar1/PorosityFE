@@ -112,7 +112,8 @@ class TestContactCycle:
     """With a thermal prestress the thermal (3-2-1) and mechanical supports
     differ, so a crack-face pair can penetrate when free and pull when
     tied: the active set cycled to the 30-solve cap, and the result
-    depended on the cap's parity."""
+    depended on the cap's parity. This case only cycles with the porosity
+    mapping it was found with."""
 
     @staticmethod
     def _solve(cap):
@@ -123,7 +124,7 @@ class TestContactCycle:
                                      (1.8454338138908746, 1.589502062084048))
         mesh = CompositeMesh(pf, mat, nx=12, ny=6, nz=4, length=12.0, width=6.0,
                              ply_angles=layup, delaminations=[crack])
-        solver = FESolver(mesh, mat, pf, ply_angles=layup)
+        solver = FESolver(mesh, mat, pf, ply_angles=layup, porosity_degradation='isotropic')
         solver._CONTACT_MAX_ITERATIONS = cap
         return mesh, solver.solve('compression', delta_T=-120.0,
                                   allow_unresolved_layup=True)

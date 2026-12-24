@@ -1,10 +1,10 @@
 # Established methods
 
 A method is on this page for one of two reasons. Either its effect of
-porosity has been compared with tests on porous laminates, and it is closer to
-them than assuming that voids do nothing, or it is standard theory that assumes
-nothing further about porosity and is checked against an exact solution or a
-published benchmark. Everything
+porosity has been compared with tests on porous laminates, it is closer to
+them than assuming that voids do nothing and it accounts for most of the loss they
+show, or it is standard theory that assumes nothing further about porosity and is
+checked against an exact solution or a published benchmark. Everything
 else is on the {doc}`research` page.
 
 Being here does not mean that a method is accurate, or that all of it has been
@@ -85,13 +85,15 @@ Theory: [Empirical strength knockdown](theory/empirical.md#calibrated-coefficien
 
 **What it gives.** The elastic constants of a porous ply, and the tensile,
 transverse and shear moduli of a laminate made of it. The voids
-soften the matrix (Mori-Tanaka), the ply follows from the matrix and the
-fibres, and lamination theory adds up the plies.
+soften the matrix (Mori-Tanaka) and thicken the ply, whose fibres then fill less
+of it; the ply follows from the matrix and the fibres, and lamination theory adds up
+the plies. The moduli are those of the porous laminate at its own thickness, as a test
+measures them ([Diluted fibres](theory/micromechanics.md#diluted-fibres-the-default)).
 
 ```python
 from porosity_fe import compute_degraded_clt_moduli, degraded_ply
 
-degraded_ply(material, 0.03).retention['E22']          # 0.946
+degraded_ply(material, 0.03).retention['E22']          # 0.893
 compute_degraded_clt_moduli(material, angles, 0.03)    # Ex, Ey, Gxy in MPa
 ```
 
@@ -99,18 +101,15 @@ compute_degraded_clt_moduli(material, angles, 0.03)    # Ex, Ey, Gxy in MPa
 
 | Modulus | Sets of tests | Error | Error of assuming no effect |
 |---|---|---|---|
-| Tensile | 3 | 1.6 % | 1.7 % |
-| Transverse tensile | 3 | 4.1 % | 5.2 % |
+| Tensile | 3 | 0.8 % | 1.7 % |
+| Transverse tensile | 3 | 3.3 % | 5.2 % |
 | Shear | 2 | 11.9 % | 15.9 % |
 
-The opt-in `porosity_degradation='diluted'`, for voids that thicken the plies
-instead of replacing resin, brings the three to 0.8, 3.3 and 11.9 %. The moduli
-are then those of the porous laminate at its own thickness, as a test measures
-them ([Diluted fibres](theory/micromechanics.md#diluted-fibres-opt-in)):
-
-```python
-compute_degraded_clt_moduli(material, angles, 0.03, porosity_degradation='diluted')
-```
+With `porosity_degradation='isotropic'`, for voids that replace resin (the default
+before version 1.3), they are 1.6, 4.1 and 11.9 %. Cells with every fibre, the resin
+and a void wider than the fibres meshed one by one agree with the default within 0.02
+on the fibre and transverse moduli up to 6 % voids; in shear the default loses 0.06
+more there.
 
 The estimate of the porous matrix was also checked against a finite-element
 model of a regular array of spherical voids: the bulk and shear moduli agree
@@ -118,15 +117,16 @@ within 1 % up to 10 % voids.
 
 **Where not to use it.**
 
-- For the flexural modulus, whose loss the model misses: see
+- With the ply thickness of a void-free laminate. The stiffness then comes out about
+  1 % too low per 1 % voids; `porosity_degradation='isotropic'` is for that
+  thickness.
+- For the flexural modulus, most of whose loss the model misses: see
   [Flexural modulus and the flexure specimens](research.md#flexural-modulus-and-the-flexure-specimens).
-- As proof that voids cost little tensile stiffness. The coupons behind the small
-  error lost only 2 to 4 %, and the model loses less than 1 %.
 - For the shear modulus without your own data. One set (Stamopoulos et al.
-  2016) lost 21 % at 3.4 % voids where the model loses 5 %; the other (Cinquin
-  et al. 2007) lost 7 % at 5.9 % voids where it loses 10 %.
+  2016) lost 21 % at 3.4 % voids where the model loses 9 %; the other (Cinquin
+  et al. 2007) lost 7 % at 5.9 % voids where it loses 18 %.
 - For the stiffness through the thickness. Two ultrasonic studies found a loss
-  two to three times the one the model gives at 6.5 to 7.1 % voids.
+  1.4 to 1.8 times the one the model gives at 6.5 to 7.1 % voids.
 
 Theory: [Micromechanics](theory/micromechanics.md#ply-degradation-ratios) and
 {doc}`theory/laminate`.
@@ -140,7 +140,7 @@ Tsai-Wu, Hashin or maximum stress criterion.
 
 ```python
 result = fe.solve('compression')
-result.knockdown                                       # stiffness kept, 0.992
+result.knockdown                                       # stiffness kept, 0.960
 result.interior_first_ply_failure_load_factor          # times the applied 1 % strain
 ```
 
@@ -152,11 +152,11 @@ the Tsai-Wu criterion:
 
 | Quantity | Sets of tests | Error |
 |---|---|---|
-| Moduli | 13 | 7.2 % |
-| Strengths (first-ply failure) | 27 | 6.7 % |
+| Moduli | 13 | 5.7 % |
+| Strengths (first-ply failure) | 27 | 6.6 % |
 
-By strength the errors are 4.3 % in tension, 4.9 % in interlaminar shear,
-8.3 % in transverse tension, 9.9 % in compression and 10.4 % in in-plane
+By strength the errors are 4.0 % in tension, 4.9 % in interlaminar shear,
+8.3 % in transverse tension, 9.8 % in compression and 10.4 % in in-plane
 shear. The ply strengths follow the empirical laws with the same coefficients,
 so this shows that the FE path reproduces the calibration. It is not an
 independent check.
@@ -286,8 +286,8 @@ residual stress measured in a porous laminate is compared.
   shrinkage, relaxation during the cool-down and moisture are left out, so
   treat the temperature change as an effective value.
 - As a test of how voids change the thermal expansion of a ply. It is taken as
-  that of the void-free ply, which theory supports within 2.5 % up to 5 %
-  voids.
+  that of the void-free ply. Theory puts the expansion across the fibres about 1 %
+  higher per 1 % voids, and the residual stress with it.
 - For a preset without expansion coefficients. Only `AS4_3501_6_epoxy` has
   them; for the others give your own.
 - For an unsymmetric laminate that warps by more than a small part of its
@@ -330,7 +330,7 @@ from porosity_fe import open_hole_analysis
 plate = CompositeMesh.for_open_hole(field, material, hole_diameter=6.0,
                                     ply_angles=angles)
 hole = open_hole_analysis(FESolver(plate, material, field).solve('tension'), plate)
-hole.stress_concentration, hole.reference_stress_concentration           # 3.07, 3.09
+hole.stress_concentration, hole.reference_stress_concentration           # 3.08, 3.09
 ```
 
 Command line: `porosity-analyze --fe tension --open-hole 6`.

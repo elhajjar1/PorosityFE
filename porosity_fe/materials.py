@@ -61,7 +61,8 @@ class MaterialProperties:
     tau_ilss : float
         Interlaminar (short-beam) shear allowable, in MPa.
     t_ply : float
-        Ply thickness, in mm.
+        Ply thickness, in mm: of the porous laminate, voids included (see
+        :data:`porosity_fe.PorosityDegradation`).
     n_plies : int
         Number of plies in the laminate (positive integer).
     matrix_modulus : float
@@ -176,7 +177,7 @@ class MaterialProperties:
     tau_12, tau_ilss : float
         Shear strengths (MPa).
     t_ply : float
-        Ply thickness (mm).
+        Ply thickness (mm), of the porous laminate: voids included.
     n_plies : int
         Number of plies.
     matrix_modulus, matrix_poisson : float

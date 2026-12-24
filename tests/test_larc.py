@@ -33,13 +33,13 @@ _SCHEMA = Path(__file__).resolve().parent.parent / 'validation' / 'schemas' / \
     'porosity_results_schema.json'
 
 
-def _ply(mat=T800, Vp=0.0, rule='stiffness', n=None):
+def _ply(mat=T800, Vp=0.0, rule='stiffness', n=None, mapping='diluted'):
     """The criterion's properties of ``mat`` at ``Vp``, for ``n`` points."""
     from porosity_fe.homogenization import _degraded_composite_stiffness
     ply = larc.larc04_ply(
         larc.larc04_constants(mat),
         failure.degraded_strengths(mat, SPHERE, Vp, strength_degradation=rule),
-        _degraded_composite_stiffness(Vp, SPHERE, mat)[5, 5],
+        _degraded_composite_stiffness(Vp, SPHERE, mat, porosity_degradation=mapping)[5, 5],
         failure.degraded_interlaminar_strengths(mat, SPHERE, Vp, criterion='larc04',
                                                 strength_degradation=rule))
     return ply if n is None else larc.Larc04Ply(*(np.full(n, v) for v in ply))
@@ -275,14 +275,15 @@ class TestLoadFactors:
 
     def test_no_drop_where_the_rotated_stress_turns_compressive(self):
         """A state in which the report's index falls from 1.005 to 0.88 at
-        that switch: the search used to step over the failure before it."""
+        that switch: the search used to step over the failure before it. The
+        state was found with the shear modulus of the isotropic mapping."""
         pre = np.array([[-2.993, 8.86, -8.564, 1.036, 4.325, -7.127]])
         s = np.array([[-943.368, 0.0, -17.027, -61.014, 0.0, -52.35]])
-        ply = _ply(Vp=0.02)
+        ply = _ply(Vp=0.02, mapping='isotropic')
         lam = _load_factor(s, ply, prestress=pre)[0]
         assert lam == pytest.approx(0.70747, abs=1e-5)
         path = pre + np.linspace(0.6, 0.76, 400)[:, None] * s
-        index = larc.larc04_modes(path, _ply(Vp=0.02, n=400))['max_fi']
+        index = larc.larc04_modes(path, _ply(Vp=0.02, n=400, mapping='isotropic'))['max_fi']
         assert np.diff(index).min() > 0.0 and np.abs(np.diff(index)).max() < 0.01
 
     def test_a_mode_the_smallest_load_switches_on(self):
@@ -362,14 +363,14 @@ class TestPorosity:
     def test_the_shear_law_alone_predicts_the_compression_law(self, name):
         """The finding this criterion was added for. Its porous compressive
         strength uses the calibrated *shear* coefficient (8.0) and the
-        porous shear modulus only; the slope it gives, 6.1 to 7.4 across
+        porous shear modulus only; the slope it gives, 6.6 to 7.5 across
         the presets, brackets the compression coefficient fitted
         separately to compression coupons (6.9)."""
         mat = MATERIALS[name]
         ply = _ply(mat, 0.03, 'empirical')
         alpha = -math.log(_load_factor([[-1.0, 0, 0, 0, 0, 0]], ply)[0]
                           / mat.sigma_1c) / 0.03
-        assert 6.0 < alpha < 7.5
+        assert 6.5 < alpha < 7.6
         assert Calibration.JUDD_WRIGHT_ALPHA_QI['compression'] == 6.9
 
     def test_no_compression_coefficient_enters(self, monkeypatch):

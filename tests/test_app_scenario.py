@@ -214,7 +214,8 @@ class TestScenario:
         heuristic; today's default would restore other failure results. It is
         set to the heuristic, with a note; a recorded rule is kept."""
         doc = {"format": scenario.FORMAT_SCENARIO, "material": None, "summary": None,
-               "inputs": {"criterion_select": "hashin", "vp_input": 2.0}}
+               "inputs": {"criterion_select": "hashin", "vp_input": 2.0,
+                          "porosity_degradation": "directional"}}
         state = {"strength_degradation": "empirical"}
         notes = scenario.apply_scenario(doc, state)
         assert state["strength_degradation"] == "stiffness"
@@ -222,6 +223,26 @@ class TestScenario:
         doc["inputs"]["strength_degradation"] = "empirical"
         assert scenario.apply_scenario(doc, state) == []
         assert state["strength_degradation"] == "empirical"
+        assert state["porosity_degradation"] == "directional"
+
+    def test_a_scenario_from_before_the_porosity_mapping(self):
+        """The same for the FE porosity mapping: such a scenario was run with
+        the isotropic one, and today's default would restore other results.
+        A scenario without an FE input at all is left alone."""
+        doc = {"format": scenario.FORMAT_SCENARIO, "material": None, "summary": None,
+               "inputs": {"criterion_select": "hashin", "vp_input": 2.0,
+                          "strength_degradation": "empirical"}}
+        state = {"porosity_degradation": "diluted"}
+        notes = scenario.apply_scenario(doc, state)
+        assert state["porosity_degradation"] == "isotropic"
+        assert len(notes) == 1 and notes[0].startswith(
+            "FE porosity degradation: not in this scenario")
+        doc["inputs"]["porosity_degradation"] = "diluted"
+        assert scenario.apply_scenario(doc, state) == []
+        assert state["porosity_degradation"] == "diluted"
+        del doc["inputs"]["porosity_degradation"], doc["inputs"]["criterion_select"]
+        assert scenario.apply_scenario(doc, state) == []
+        assert state["porosity_degradation"] == "diluted"
 
     def test_restore_notes(self):
         doc = {"format": scenario.FORMAT_SCENARIO, "inputs": {

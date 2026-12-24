@@ -9,12 +9,16 @@ multiply the measured ply constants of the
 {class}`~porosity_fe.MaterialProperties`. Implementation:
 `porosity_fe.homogenization._degraded_composite_stiffness`.
 
-By default (`FESolver(..., porosity_degradation='isotropic')`) the
-Mori-Tanaka tensor is projected onto an isotropic one before the ratios are
-formed, so a void's shape sets *how much* the matrix is degraded but not *in
-which direction*. The opt-in `porosity_degradation='directional'` keeps the
-transversely isotropic tensor and degrades each ply constant from its own
-direction; see [Directional degradation](#directional-degradation-opt-in).
+Two choices are `porosity_degradation=`:
+
+| Value | Voids | Mori-Tanaka tensor |
+|---|---|---|
+| `'diluted'` (default since 1.3.0) | thicken the ply: the same fibres fill less of it ([below](#diluted-fibres-the-default)) | projected onto an isotropic one |
+| `'isotropic'` (the default before) | replace resin | projected onto an isotropic one |
+| `'directional'` (opt-in, uncalibrated) | replace resin | kept, each ply constant from its own direction ([below](#directional-degradation-opt-in)) |
+
+With the projection a void's shape sets *how much* the matrix is degraded but
+not *in which direction*.
 
 ## Mori-Tanaka for voids
 
@@ -57,9 +61,9 @@ Mori-Tanaka shear modulus.
 
 ## Degraded matrix constants
 
-For non-spherical voids $\mathbf C^*$ is anisotropic. By default the code
-takes its isotropic (Voigt-average) projection, which for spherical voids
-returns the Mori-Tanaka constants exactly:
+For non-spherical voids $\mathbf C^*$ is anisotropic. Unless the mapping is
+`'directional'` the code takes its isotropic (Voigt-average) projection, which
+for spherical voids returns the Mori-Tanaka constants exactly:
 
 $$
 K^* = \frac{\sum_{i} C^*_{ii} + 2\,(C^*_{12} + C^*_{13} + C^*_{23})}{9},
@@ -78,7 +82,8 @@ With fiber volume fraction $V_f$, matrix fraction $V_m = 1 - V_f$, fiber
 modulus $E_f$, fiber Poisson's ratio $\nu_f$ (`fiber_poisson`, default 0.2)
 and fiber shear modulus $G_f$ (`fiber_shear_modulus`, default
 $E_f / (2(1 + \nu_f))$), each ratio compares the estimate with the
-degraded matrix to the estimate with the pristine matrix:
+degraded matrix (and, by default, the [diluted](#diluted-fibres-the-default)
+$V_f$) to the estimate with the pristine matrix:
 
 | Ply constant | Estimate | Ratio applied to |
 |---|---|---|
@@ -102,23 +107,21 @@ The FE solver then rotates it into each ply's orientation.
 
 Two simplifications to keep in mind:
 
-- Matrix porosity barely moves $E_{11}$ (about 0.1 % at $V_p = 0.05$)
-  but strongly degrades the matrix-dominated $E_{22}$ and $G_{12}$. That holds
-  for voids that replace resin. Voids that thicken the ply also lower
-  $E_{11}$: see [Diluted fibres](#diluted-fibres-opt-in).
+- The softer matrix barely moves $E_{11}$ (about 0.1 % at $V_p = 0.05$)
+  but strongly degrades the matrix-dominated $E_{22}$ and $G_{12}$. What $E_{11}$
+  loses is the share $V_p$ of the ply that the voids take.
 - $G_{23}$ uses the same ratio as $G_{12}$. A separate Halpin-Tsai
   $\xi$ for $G_{23}$ would need data to calibrate it.
 
-The CLT functions ({doc}`laminate`) use the same degraded ply stiffness
-with spherical voids, so `'directional'` changes nothing in them;
-`compute_degraded_clt_moduli` and `compute_degraded_clt_flexural_modulus` take
-`porosity_degradation='diluted'`. The empirical solver always uses the default.
+The CLT functions ({doc}`laminate`) use the same degraded ply stiffness and
+take the same `porosity_degradation=`, with spherical voids, for which
+`'directional'` is `'isotropic'`.
 
-## Diluted fibres (opt-in)
+## Diluted fibres (the default)
 
-`porosity_degradation='diluted'` is the default mapping for voids that *add* to the
-volume of a ply. The default lets them take the place of resin: the fibres fill
-$V_f$ of the ply whatever its void content. A laminate cured at too low a
+`porosity_degradation='diluted'` is for voids that *add* to the volume of a ply. In
+`'isotropic'`, the default before 1.3.0, they take the place of resin: the fibres
+fill $V_f$ of the ply whatever its void content. A laminate cured at too low a
 pressure keeps its fibres, and usually its resin, and gets thicker. The same fibres
 then fill a smaller share,
 
@@ -128,14 +131,25 @@ $$
 
 which replaces $V_f$ in the estimates with the degraded matrix above (not in the
 pristine ones), $V_m' = 1 - V_f'$. Nothing is fitted. $E_{11}$ falls by about $V_p$,
-$E_{22}$ and $G_{12}$ by more than with the default, and no strength changes.
+$E_{22}$ and $G_{12}$ by more than with `'isotropic'`, and no strength changes.
 
 **It is a question of which thickness you use.** The constants are those of the
 porous laminate at its own thickness, which is what a coupon test divides by. Give
-the plies that thickness. Per unit width the fibres carry what they did, so with
-the thickness of the void-free laminate the default is the one to use. A part does
-not lose the stiffness that the modulus loses: stretched, it keeps it, and bent it
-even gains a little, because its fibres are further apart.
+the plies that thickness (`t_ply`). Per unit width the fibres carry what they did,
+so with the thickness of the void-free laminate `'isotropic'` is the one to use; with
+the default the stiffness would come out about 1 % too low per 1 % voids. The
+strength laws ask for the same thickness: they were fitted to stresses, a load over
+the coupon's own section. A part does not lose the stiffness that the modulus loses:
+stretched, it keeps it, and bent it even gains a little, because its fibres are
+further apart.
+
+The knockdowns and retentions of the package compare a porous laminate with a
+pristine one of the *same* thickness. To compare a part with the thinner one it
+would have been without voids, compare loads per width, not stresses.
+
+**Results from before.** A results file, or a scenario saved by the app, that does not
+record its mapping was written when `'isotropic'` was the only one, and is read as
+that.
 
 **Is it so?** Di Landro et al. (2017)[^dilandro] cured the same six plies at four
 pressures: with 7.2 % voids the laminate was about 18 % thicker than without, more
@@ -148,7 +162,7 @@ meshed one by one (`tests/test_void_dilution.py`; T700/epoxy, $V_f = 0.58$, long
 voids) has no mixing rule and no assumption on where the void content goes. Share
 of each constant kept when the voids add volume:
 
-| Voids | | Cell | `'diluted'` | Default |
+| Voids | | Cell | `'diluted'` | `'isotropic'` |
 |---|---|---|---|---|
 | 5 %, in the resin between the fibres | $E_{11}$ | 0.951 | 0.950 | 0.999 |
 | | $E_{22}$ | 0.779 | 0.830 | 0.906 |
@@ -165,7 +179,7 @@ of each constant kept when the voids add volume:
 The first is a hexagonal cell; the others are the averages of 242 cells of 60 fibres
 placed at random and pushed aside by one void, with their standard error.
 `'diluted'` is the closer of the two for every constant except the in-plane shear
-modulus at 6 % voids, where it overshoots by more than the default falls short.
+modulus at 6 % voids, where it overshoots by more than `'isotropic'` falls short.
 
 One might expect the matrix to need the void content of the *resin*,
 $V_p / (1 - V_f)$, about 2.5 times $V_p$, since the voids are all in it. The cell says no:
@@ -173,15 +187,19 @@ that gives 0.755 for $E_{22}$ at 6 % voids even without the added volume. The
 Halpin-Tsai estimates with the ply's void content come closer.
 
 **Against measured moduli.** Mean error over the validation database
-(`run_all_datasets(porosity_degradation='diluted')`):
+(`run_all_datasets(porosity_degradation=...)`):
 
-| Modulus | Sets | Default | `'diluted'` | Assuming no effect |
+| Modulus | Sets | `'isotropic'` | `'diluted'` | Assuming no effect |
 |---|---|---|---|---|
 | Tensile | 3 | 1.57 % | 0.78 % | 1.66 % |
 | Transverse tensile | 3 | 4.06 % | 3.30 % | 5.19 % |
 | Shear | 2 | 11.85 % | 11.86 % | 15.88 % |
 | Flexural | 5 | 10.77 % | 7.86 % | 10.92 % |
 | All | 13 | 7.27 % | 5.79 % | 8.22 % |
+
+Eleven of the thirteen sets come closer than with `'isotropic'`. The two that do not are the shear modulus of
+Cinquin et al. 2007 (4.1 to 6.9 %) and the transverse modulus of Stamopoulos et al.
+2016 (2.0 to 4.5 %), whose coupons lost almost nothing.
 
 **What is left of the flexural modulus.** Share kept at the highest void content of
 each study, and what each explanation could give at most:
@@ -266,21 +284,21 @@ projection says ($E_{33}$ 26 % against 11.5 %) and less than a third as
 much in the plane ($E_{22}$ 3.2 %). The cylinder along the fibres leaves the
 $2$-$3$ plane isotropic and softens $G_{23}$, the shear in that plane, more
 than $G_{12}$ and $G_{13}$. On the production meshes with uniform penny
-porosity at 3 % the short-beam (ILSS) knockdown drops from 0.930 to 0.876
-and the compression knockdown rises from 0.985 to 0.995, since flat voids
+porosity at 3 % the short-beam (ILSS) knockdown drops from the 0.930 of `'isotropic'` to
+0.876 and the compression knockdown rises from 0.985 to 0.995, since flat voids
 parallel to the load hardly carry it; the solve costs the same. The
 interlaminar strengths follow the same tensor ({doc}`failure`).
 
 The mapping of a solve is recorded on the results,
 {attr}`FieldResults.porosity_degradation
-<porosity_fe.FieldResults.porosity_degradation>` (`'isotropic'` for a
+<porosity_fe.FieldResults.porosity_degradation>` (`'diluted'` for a
 `FieldResults` built directly), in `summary().details` and in the `solver`
 block of the JSON export, next to the element formulation (schema 1.3,
 additive: {func}`~porosity_fe.load_results_from_json` gives a file written
 before the field existed `'isotropic'`, the only mapping then). The app
 offers it as the sidebar's "FE porosity degradation", and
 `porosity-analyze` as `--porosity-degradation` of its FE delamination
-screening ({doc}`../cli`); both default to `'isotropic'`. It is not
+solves ({doc}`../cli`). The directional mapping is not
 calibrated against measured out-of-plane constants of porous laminates.
 
 **Penny-crack limit.** As the aspect ratio $\gamma = c/a$ of aligned
@@ -318,13 +336,13 @@ ratios below are against each study's lowest-void specimen. The
 predictions use the void shape the study reports, or the assumption
 marked, with the preset closest to the material:
 
-| Study | Property | Void content | Measured | Isotropic | Directional |
-|---|---|---|---|---|---|
-| Ishii et al. 2016[^ishii] (UTS50/135 UD) | $C_{33}$ (2.25 MHz) | 0 to 7.1 % | 0.648 at 7.1 % | 0.852 | 0.751 |
-| Jeong 1990[^jeong] (carbon/epoxy UD, QI) | $C_{33}$ (2 and 5 MHz) | 0.2 to 6.5 % | 0.56 to 0.63 at 6.5 % (UD) | 0.855 | 0.712 |
-| Aratama et al. 2017[^aratama] (UTS50/135 UD) | $Z_t$, curved beam | 0 to 6.0 % | 0.50 at 6.0 % | 0.933 | 0.872 |
-| Aratama et al. 2017 | $Y_t$, D3039 | 0 to 7.1 % | 0.76 at 7.1 % | 0.922 | 0.922 |
-| Ancelotti et al. 2010[^ancelotti] (F584 8HS fabric) | $S_{13}$, V-notch | 0.3 to 8.8 % | 0.838 at 8.8 % | 0.901 | 0.876 |
+| Study | Property | Void content | Measured | Diluted (default) | Isotropic | Directional |
+|---|---|---|---|---|---|---|
+| Ishii et al. 2016[^ishii] (UTS50/135 UD) | $C_{33}$ (2.25 MHz) | 0 to 7.1 % | 0.648 at 7.1 % | 0.752 | 0.852 | 0.751 |
+| Jeong 1990[^jeong] (carbon/epoxy UD, QI) | $C_{33}$ (2 and 5 MHz) | 0.2 to 6.5 % | 0.56 to 0.63 at 6.5 % (UD) | 0.76 | 0.855 | 0.712 |
+| Aratama et al. 2017[^aratama] (UTS50/135 UD) | $Z_t$, curved beam | 0 to 6.0 % | 0.50 at 6.0 % | 0.933 | 0.933 | 0.872 |
+| Aratama et al. 2017 | $Y_t$, D3039 | 0 to 7.1 % | 0.76 at 7.1 % | 0.922 | 0.922 | 0.922 |
+| Ancelotti et al. 2010[^ancelotti] (F584 8HS fabric) | $S_{13}$, V-notch | 0.3 to 8.8 % | 0.838 at 8.8 % | 0.901 | 0.901 | 0.876 |
 
 Shapes, as radii (along the fibres, across them, through the thickness):
 
@@ -335,8 +353,9 @@ Shapes, as radii (along the fibres, across them, through the thickness):
 The predictions are the library's own ratios, `T700_epoxy` standing in for
 UTS50.
 
-- **Stiffness.** Where the two options differ, the directional one is
-  closer. The mean absolute error over each $C_{33}$ series is:
+- **Stiffness.** Of the two mappings for voids that replace resin the directional
+  one is closer; the default comes as close, because its thicker plies are softer in
+  every direction. The mean absolute error over each $C_{33}$ series is:
   - Ishii: 0.054 directional against 0.109 isotropic;
   - Jeong: 0.011 to 0.095 against 0.087 to 0.170.
 
@@ -350,7 +369,7 @@ UTS50.
   option to an rms error of 0.03 to 0.05. That is a fit to dynamic
   velocities and absorbs effects the smeared model leaves out, such as
   interply resin layers that thicken with porosity. It is not adopted.
-- **Strength.** Neither option comes near. The square-root rule gives
+- **Strength.** No mapping comes near with the square-root rule, which gives
   about 1 to 2 % of $Y_t$ per 1 % voids against 3.8 % measured. Curved-beam
   $Z_t$ falls 8.3 % per 1 % voids, against about 1 % predicted. The
   directional option's extra $Z_t$ penalty goes the right way: with the
@@ -358,7 +377,7 @@ UTS50.
   against 0.848, but not at 6 %.
 - **Not calibrated.** One study gives $Z_t$ and $Y_t$ on the same
   laminates. The base strength rule would have to be calibrated before the
-  directional ratio, so neither is, and the default stays `'isotropic'`.
+  directional ratio, so neither is, and the directional mapping stays opt-in.
 
 [^ishii]: Ishii, Y., Biwa, S., Kuraishi, A. (2016). Compos. Struct. 152, 645, doi:10.1016/j.compstruct.2016.05.054; author manuscript at hdl.handle.net/2433/230378.
 [^jeong]: Jeong, H. (1990). Ultrasonic characterization of elastic constants and defects in composite materials. PhD thesis, Iowa State University, doi:10.31274/rtd-180813-12812.
