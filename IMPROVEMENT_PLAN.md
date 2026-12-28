@@ -94,8 +94,13 @@ Still open:
 - **Flexural modulus** (data): the thickness and the fibre content of the porous
   coupons of Tang 1987, Olivier 1995, Liu 2006, Stamopoulos 2016 and Ghiorse 1993, if
   the papers give them; the two cross-ply studies lose more than anything explains.
-- **The `--uq` band** (decision): it leaves out the error of the law, and holds
-  58 % of the measured strengths where it says 90.
+- **The default `--uq` band** (decision): it leaves out the error of the law, and holds
+  53 % of the measured strengths where it says 90. `coef_cov='studies'` (opt-in) holds 84 %;
+  whether it becomes the default is open.
+- **The coefficients themselves** (owner, #221): the studies average 7.4 in compression (6.9
+  used), 4.6 in tension (3.9), 4.4 in in-plane shear (8.0), 8.8 in interlaminar shear (10.0)
+  and 11.3 in transverse tension (10.0), each within one standard deviation; beyond 5 % voids
+  the exponential law loses too much in most laminates. Nothing was refitted.
 - **Power-law exponents and the source of the shear and ILSS coefficients**
   (owner): the exponents are about half of what the data support, and the
   repository does not record what 8.0 and 10.0 were fitted to.

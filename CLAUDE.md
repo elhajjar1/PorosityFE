@@ -375,7 +375,7 @@ handling, change it here, not at the call sites.
 
 ### Validation database
 
-`validation/datasets/*.json` holds 25 experimental datasets (17
+`validation/datasets/*.json` holds 33 experimental datasets (25
 strength and modulus, plus 8 interlaminar-toughness ones,
 `hakim_2017`, `agius_fox_2015`, `olivier_2007`, `asp_brandt_1997`,
 `russell_street_1982`, `vorobyev_2020`, `carraro_2015_0deg` and
@@ -391,11 +391,17 @@ and the parity figures `validation_parity_*.png` (`generate_parity_plots`:
 predicted against measured per property; each result entry's `baseline` mask
 marks the normalization anchors the MAE and the figures leave out; the README
 copy in `screenshots/` is rendered at `savefig.dpi` 110).
+The headline (7.55 %) counts every point; `summarize_mae_by_range` splits it at the
+5 % voids the laws are calibrated to (5.74 % within, 13.29 % beyond), and
+`study_coefficients` fits each study's own Judd-Wright `alpha`; its `cov` is
+`Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV` (`propagate_uncertainty(coef_cov='studies')`),
+which a new dataset moves (`tests/test_study_coefficients.py`). New data never refits
+the coefficients: that is the owner's decision.
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
 against the strength and modulus datasets, one solve per data point, and
-reports its MAE apart from the headline: 5.71 % on the moduli and 6.56 % on
-the first-ply-failure strengths (whose coefficients were fitted to these
-data). `--fe-strength stiffness` runs the old heuristic (21.88 %), and
+reports its MAE apart from the headline: 5.18 % on the moduli and 9.24 % on
+the first-ply-failure strengths (which take the empirical coefficients).
+`--fe-strength stiffness` runs the old heuristic (24.55 %), and
 `--fe-ultimate` the ultimate loads. The full-database numbers of both are pinned by tests behind
 `POROSITY_FE_VALIDATION=1` (about a minute each).
 

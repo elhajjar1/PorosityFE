@@ -1,0 +1,36 @@
+{
+  "reference": "Aratama, S., Hashizume, R., Koga, K., Nishikawa, M., Hojo, M., & Matsuda, N. (2019). Modeling of void effect on matrix-dominated strength of CFRP laminates. 22nd International Conference on Composite Materials (ICCM22), Melbourne.",
+  "doi": "10.5281/zenodo.15436447",
+  "data_source": "Fig. 3 (transverse tensile strength and modulus against void volume fraction, both normalized to the void-free laminate), read from the vector graphics of the open-access PDF (Zenodo record 15436447, CC-BY-SA-4.0): every marker is a vector path, so its centre was converted to data with the plot-area calibration (0 and 8 %, 0.7 and 1.1)",
+  "material": {
+    "fiber": "UTS50",
+    "matrix": "#135 epoxy",
+    "fiber_volume_fraction": 0.58,
+    "n_plies": 24,
+    "ply_angles": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "layup_name": "[0]_24, tested across the fibres"
+  },
+  "porosity_measurement": "void volume fraction of each laminate; X-ray CT with image analysis for the size, shape and place of the voids (how the volume fraction itself was measured is not stated here)",
+  "baseline_porosity_pct": 0.0,
+  "properties": {
+    "transverse_tensile_strength": {
+      "test_standard": "transverse tension of a [0]_24 laminate (standard not named in this paper)",
+      "test_config": {
+        "loading_direction_deg": 90
+      },
+      "void_content_pct": [0.0, 0.98, 2.12, 2.69, 3.06, 4.59, 7.07],
+      "normalized_values": [1.0, 0.9094, 0.9239, 0.9044, 0.9033, 0.8328, 0.7272],
+      "digitization_method": "webplotdigitizer"
+    },
+    "transverse_tensile_modulus": {
+      "test_standard": "transverse tension of a [0]_24 laminate (standard not named in this paper)",
+      "test_config": {
+        "loading_direction_deg": 90
+      },
+      "void_content_pct": [0.0, 0.98, 2.12, 2.69, 3.06, 4.59, 7.07],
+      "normalized_values": [1.0, 0.9892, 0.9733, 0.9625, 0.9637, 0.922, 0.892],
+      "digitization_method": "webplotdigitizer"
+    }
+  },
+  "notes": "Seven UTS50/#135 laminates (Toho Tenax, 180 C cure): one cured as specified (0 %) and six with changed cure conditions. The values are the averages of each laminate, plotted already normalized; the coefficients of variation in the same figure are 1.3 to 7.1 % (strength) and 0.3 to 1.3 % (modulus). Section 3.1: the strength loss 'reached nearly 30% for the largest void volume fractions, Vv=7.1%' (read: 27 %). The voids are long, flat ellipsoids along the fibres, spread evenly in the resin-rich layers between the plies. First published by the authors in J. Japan Soc. Compos. Mater. 43(5), 181 (2017), doi:10.6089/jscm.43.181, which also has the curved-beam strengths quoted on the micromechanics page. No fibre volume fraction is given: 0.58 is an assumption."
+}

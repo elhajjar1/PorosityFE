@@ -77,11 +77,11 @@ or `porosity-analyze --progressive tension`.
 - **Checked against theory.** Every step of the load path of five laminates
   under five loads matches an independent lamination-theory calculation to
   $10^{-9}$.
-- **Compared with porous laminates.** In tension only: 2.3 % off over seven
-  datasets, against 4.0 % for first-ply failure and 14.1 % for assuming that voids do
+- **Compared with porous laminates.** In tension only: 3.5 % off over eight
+  datasets, against 6.8 % for first-ply failure and 13.1 % for assuming that voids do
   nothing. All of the gain on first-ply failure comes from the
-  two laminates that crack early, one cross-ply (`liu_2006`) and one of ten plies
-  at four angles (`elhajjar_2025`). The strength coefficients were fitted to tests
+  three laminates that crack early, two cross-plies (`liu_2006`, `rojek_2019`) and one of ten
+  plies at four angles (`elhajjar_2025`). The strength coefficients were fitted to tests
   among these, so this shows consistency. In compression, shear and
   transverse tension following the failures changes nothing for the better.
 - **Not checked.** Ultimate loads under combined loads, and where the voids sit:
@@ -117,7 +117,7 @@ or `porosity-analyze --progressive tension --progressive-cracking density`.
   cracked glass/epoxy $[0/90_3]_s$ laminate is 8 % too high.
 - **Not checked.** Crack densities in porous laminates: none is in the database.
   The tension datasets on porous laminates cannot tell this method from the
-  assumed fraction, since both are 2.3 % off. They differ in what voids cost,
+  assumed fraction: 3.4 against 3.5 % off. They differ in what voids cost,
   because a cracked ply holds a share of its transverse strength, which voids
   lower more than the fibres' strength: the documented laminate keeps 0.881 of its
   ultimate load instead of 0.890.
@@ -216,11 +216,11 @@ or `porosity-analyze --fe compression --fe-criterion larc04`.
 
 - **Checked against theory.** The constants of a worked example in the NASA
   reports, and the biaxial-compression envelope of the 2005 report to 1.5 %.
-- **Compared with porous laminates.** Compression, over four datasets: 9.3 % off,
+- **Compared with porous laminates.** Compression, over five datasets: 9.0 % off,
   with no coefficient fitted to compression tests. With the fitted compression
-  coefficient the empirical path is 9.0 % off and the finite-element path 9.8 %. By
-  dataset: 1.7 % (`elhajjar_2025`), 4.4 % (`wen_2023`), 9.6 % (`uhl_1988`) and
-  21.7 % (`cinquin_2007_qi`). Assuming that voids do nothing is 21.1 % off on
+  coefficient the empirical path is 9.0 % off as well and the finite-element path 9.1 %. By
+  dataset: 1.7 % (`elhajjar_2025`), 4.4 % (`wen_2023`), 7.5 % (`nettles_2013`), 9.6 %
+  (`uhl_1988`) and 21.7 % (`cinquin_2007_qi`). Assuming that voids do nothing is 26.4 % off on
   average, but on the last two, whose coupons lost little for their void content, it is
   closer (7.5 and 18.2 %), and closer than the fitted law too. This is still the strongest evidence on
   this page, and the only one of these methods that predicts one kind of strength
@@ -230,7 +230,7 @@ or `porosity-analyze --fe compression --fe-criterion larc04`.
   strengths a ply kinks above its own compressive strength, which has not been
   compared with tests.
 - **What would move it.** For fibre compression, more laminates: the figure rests
-  on four datasets, and most of the error is one of them. For the rest, off-axis
+  on five datasets, and half of the error is one of them. For the rest, off-axis
   and transverse compression tests on porous unidirectional plies.
 
 Theory: [LaRC04 (fibre kinking)](theory/failure.md#larc04-fibre-kinking).
@@ -539,32 +539,35 @@ band = propagate_uncertainty(0.03, ply, 'compression', vp_cov=0.1,
 band['knockdown']['percentiles']                       # p5 0.771, p50 0.813, p95 0.849
 ```
 
-Command line: `porosity-analyze --vp 0.03 --uq`.
+Command line: `porosity-analyze --vp 0.03 --uq`, and `--uq-coef-cov studies` for the
+wider band below.
 
 **How far off it was.** It is standard random sampling of the empirical law. In
 a case with a known answer the void content and the coefficient cause 80 and
 20 % of the scatter, and it gives 82 and 18 %.
 
 The band itself is too narrow with the default scatters. The range meant to hold
-90 % of the results holds 58 % of the 134 strengths measured on laminates with up to
-5 % voids, and 86 % with the 5 % scatter of the strength added:
+90 % of the results holds 53 % of the 171 strengths measured on laminates with up to
+5 % voids, and 81 % with the 5 % scatter of the strength added. With
+`coef_cov='studies'`, the scatter of the coefficient between published studies, it holds
+84 and 92 %, each study left out of the scatter it is compared with:
 
-| Strength | Points | Knockdown band | With the strength scatter |
-|---|---|---|---|
-| Tension | 43 | 65 % | 100 % |
-| Interlaminar shear | 38 | 71 % | 92 % |
-| Compression | 27 | 67 % | 85 % |
-| In-plane shear | 14 | 14 % | 50 % |
-| Transverse tension | 12 | 25 % | 58 % |
+| Strength | Points | Default band | With the strength scatter | `'studies'` band | With the strength scatter |
+|---|---|---|---|---|---|
+| Tension | 45 | 67 % | 98 % | 91 % | 98 % |
+| Interlaminar shear | 64 | 53 % | 84 % | 88 % | 92 % |
+| Compression | 29 | 66 % | 86 % | 72 % | 93 % |
+| In-plane shear | 16 | 19 % | 50 % | 56 % | 62 % |
+| Transverse tension | 17 | 24 % | 47 % | 100 % | 100 % |
 
 **Where not to use it.**
 
 - With the default scatter of the inputs (10 % on the coefficient, 10 % on the
   void content, 5 % on the strength) as if it had been measured. It is assumed:
-  use your own. `fit_knockdown` gives the one of the coefficient.
-- As the whole uncertainty of a prediction. The band leaves out the error of
-  the law itself, 10.4 % in in-plane shear for example, so it can be too
-  narrow. For the same reason it is not a basis for a design allowable.
+  use your own. `fit_knockdown` gives the one of the coefficient for a laminate you
+  have tested, and `'studies'` one for a laminate you have not.
+- In in-plane shear, or beyond 5 % voids: even the wider band is too narrow there.
+- As a basis for a design allowable.
 
 Theory: [Uncertainty propagation](theory/uncertainty.md#empirical-knockdown).
 
@@ -612,14 +615,14 @@ solver.layup_scale['tension']                            # 1.94
 solver.get_failure_load('tension').details['layup_extrapolated']      # True
 ```
 
-- **Compared with nothing.** None of the 17 strength and modulus datasets is modelled
+- **Compared with nothing.** None of the 25 strength and modulus datasets is modelled
   with a layup whose scale exceeds 1. The scale rests on lamination theory and on the
   coefficients of the other modes, and adds no fitted constant. It goes up to 2.56
   in tension and 1.16 in compression.
 - **Not affected.** Unidirectional, cross-ply and quasi-isotropic layups have a scale of
   1, and so do the shear, short-beam and transverse-tension modes on every layup.
-- **Close to it in the database.** Two datasets come from tension tests of ±45 coupons
-  (`cinquin_2007_shear`, `olivier_2007_shear`). They are entered as ply shear
+- **Close to it in the database.** Three datasets come from tension tests of ±45 coupons
+  (`cinquin_2007_shear`, `olivier_2007_shear`, `saenz_castillo_2019`). They are entered as ply shear
   strengths, so they do not check the scale.
 - **What would move it.** Tension and compression tests, with the load along 0°, of
   $[\pm30]$, $[\pm45]$ and 90°-rich laminates at several void contents, beside a
@@ -641,8 +644,8 @@ FESolver(mesh, ply, field, ply_angles=angles, porosity_degradation='directional'
 
 or `--strength-degradation stiffness` and `--porosity-degradation directional`.
 
-- **Compared with porous laminates: the stiffness-based rule.** 21.9 % off over the 27
-  strength entries of the database, against 6.6 % for the default and 24.3 % for
+- **Compared with porous laminates: the stiffness-based rule.** 24.6 % off over the 35
+  strength entries of the database, against 9.2 % for the default and 27.6 % for
   assuming that voids do nothing. It loses too little:
   at 10 % voids it leaves a unidirectional laminate 99.9 % of its tensile strength,
   where the coupons kept 67 %. Its error is known, and too large to rely on; it is kept

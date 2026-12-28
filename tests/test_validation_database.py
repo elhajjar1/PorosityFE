@@ -496,14 +496,21 @@ def test_predict_strength_runs_for_transverse_tensile():
 
 _MAE_BASELINES = {
     ('almeida_1994', 'ilss'): 4.466,
+    ('aratama_2019', 'transverse_tensile_modulus'): 6.919,
+    ('aratama_2019', 'transverse_tensile_strength'): 17.173,
     ('bowles_1992', 'ilss'): 1.977,
+    ('cinquin_2007_qi', 'compression_modulus'): 1.77,
     ('cinquin_2007_qi', 'compression_strength'): 21.261,
     ('cinquin_2007_shear', 'shear_modulus'): 6.927,
     ('cinquin_2007_shear', 'shear_strength'): 14.735,
     ('elhajjar_2025', 'compression_strength'): 1.53,
     ('elhajjar_2025', 'tensile_strength'): 1.364,
+    ('gagauz_2017_8552', 'ilss'): 22.2,
+    ('gagauz_2017_m21', 'ilss'): 35.129,
     ('ghiorse_1993', 'flexural_modulus'): 16.268,
     ('ghiorse_1993', 'ilss'): 12.186,
+    ('goodwin_1997_5h', 'ilss'): 14.462,
+    ('goodwin_1997_plain', 'ilss'): 21.622,
     ('jeong_1997', 'ilss'): 1.258,
     ('liu_2006', 'flexural_modulus'): 7.49,
     ('liu_2006', 'ilss'): 2.27,
@@ -513,10 +520,15 @@ _MAE_BASELINES = {
     ('liu_2018', 'tensile_strength'): 1.766,
     ('liu_2018', 'transverse_tensile_modulus'): 0.844,
     ('liu_2018', 'transverse_tensile_strength'): 4.025,
+    ('nettles_2013', 'compression_strength'): 8.927,
     ('olivier_1995', 'flexural_modulus'): 6.833,
     ('olivier_1995', 'ilss'): 11.055,
     ('olivier_1995', 'tensile_strength'): 1.423,
     ('olivier_2007_shear', 'shear_strength'): 15.306,
+    ('rojek_2019', 'tensile_modulus'): 0.143,
+    ('rojek_2019', 'tensile_strength'): 11.618,
+    ('saenz_castillo_2019', 'shear_modulus'): 5.179,
+    ('saenz_castillo_2019', 'shear_strength'): 9.233,
     ('stamopoulos_2016', 'flexural_modulus'): 1.666,
     ('stamopoulos_2016', 'ilss'): 4.897,
     ('stamopoulos_2016', 'shear_modulus'): 16.785,
@@ -540,7 +552,7 @@ _MAE_BASELINES = {
 
 @pytest.fixture(scope="module")
 def _all_results():
-    """run_all_datasets is expensive (~30s); compute once for all 32 cases."""
+    """run_all_datasets is expensive (~30s); compute once for all cases."""
     import warnings
     from validation.validate_all import run_all_datasets
     with warnings.catch_warnings():
@@ -628,8 +640,10 @@ def test_run_one_dataset_is_picklable():
 def test_headline_mae_pinned(_all_results):
     from validation.validate_all import summarize_mae
     s = summarize_mae(_all_results)
-    assert s['n_entries'] == 40
-    assert s['n_points'] == 232
+    assert s['n_entries'] == 52
+    assert s['n_points'] == 356
+    assert {(d, p) for d, r in _all_results.items() for p in r
+            if p not in ('G_Ic', 'G_IIc')} == set(_MAE_BASELINES)
     # Baseline points (normalized to 1, predicted exactly) are left out of
     # the MAE and the count: 5.273 / 4.714 over 270 points with them.
     # Earlier, with them: 7.050 / 6.531 before the IMPROVEMENT_PLAN 2.7
@@ -637,9 +651,12 @@ def test_headline_mae_pinned(_all_results):
     # (#221), 5.044 / 4.501 before uhl_1988, 5.081 / 4.532 before
     # olivier_2007_shear. Without them: 6.214 / 5.270 over 39 entries and
     # 227 points before olivier_2007_shear; 6.442 / 5.486 before the voids
-    # were taken to thicken the plies (porosity_degradation='diluted').
-    assert s['property_weighted_mae'] == pytest.approx(5.961, abs=0.05)
-    assert s['point_weighted_mae'] == pytest.approx(5.103, abs=0.05)
+    # were taken to thicken the plies (porosity_degradation='diluted');
+    # 5.961 / 5.103 over 40 entries and 232 points before the eight datasets
+    # and the compression modulus of 2026-12 (#221), most of whose points lie
+    # beyond the 5 % voids the laws are calibrated to.
+    assert s['property_weighted_mae'] == pytest.approx(7.554, abs=0.05)
+    assert s['point_weighted_mae'] == pytest.approx(9.843, abs=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -848,7 +865,7 @@ def test_run_all_includes_toughness_apart_from_the_headline(_all_results):
     assert tough['point_weighted_mae'] == pytest.approx(25.397, abs=0.01)
     # The strength / modulus headline does not see them.
     s = summarize_mae(_all_results)
-    assert (s['n_entries'], s['n_points']) == (40, 232)
+    assert (s['n_entries'], s['n_points']) == (52, 356)
 
 
 def test_summaries_split_by_property_key():
@@ -956,5 +973,5 @@ def test_report_has_a_separate_toughness_section(_all_results, tmp_path):
     assert '| russell_street_1982 | G_Ic | mixed | insert | 2 | 14.20 |' in tail
     assert '| russell_street_1982 | G_IIc | initiation | insert | 1 | 33.16 |' in tail
     assert '| vorobyev_2020 | G_Ic | initiation | insert | 2 | 76.29 |' in tail
-    assert 'Property-weighted: **5.96%**' in head
+    assert 'Property-weighted: **7.55%**' in head
     assert 'not an independent validation' in tail

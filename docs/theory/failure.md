@@ -94,12 +94,12 @@ averaged by dataset:
 
 | Property | Datasets | Stiffness heuristic | Calibrated rule | Empirical solver |
 |---|---|---|---|---|
-| Compression | 4 | 19.7 % | 9.8 % | 9.0 % |
-| Tension | 7 | 14.6 % | 4.0 % | 2.3 % |
-| In-plane shear | 4 | 19.0 % | 10.4 % | 10.4 % |
-| Interlaminar shear | 9 | 31.5 % | 4.9 % | 5.0 % |
-| Transverse tension | 3 | 16.6 % | 8.3 % | 8.3 % |
-| All strengths | 27 | 21.9 % | 6.6 % | 6.0 % |
+| Compression | 5 | 25.0 % | 9.1 % | 9.0 % |
+| Tension | 8 | 14.4 % | 6.8 % | 3.5 % |
+| In-plane shear | 5 | 15.6 % | 10.1 % | 10.1 % |
+| Interlaminar shear | 13 | 36.9 % | 10.1 % | 10.6 % |
+| Transverse tension | 4 | 15.1 % | 10.5 % | 10.5 % |
+| All strengths | 35 | 24.6 % | 9.2 % | 8.7 % |
 
 Read these numbers with three limits in mind:
 
@@ -172,8 +172,8 @@ The square-root rule is not derived from a published model or fitted to
 degraded-strength data; it is loosely motivated by Puck-style
 strength–stiffness coupling. Checked against the validation datasets
 (`validate_porosity --fe --fe-strength stiffness`), it loses too little
-strength: the FE first-ply-failure load is off by 21.9 % on average over the
-27 strength entries. For the unidirectional laminate of Olivier et al.
+strength: the FE first-ply-failure load is off by 24.6 % on average over the
+35 strength entries. For the unidirectional laminate of Olivier et al.
 1995 at 10 % voids, $r_f$ is 0.9987 where the coupons have lost a third of
 their tensile strength, and $r_m$ is 0.87, which leaves the short beam
 0.91 of its failure load where the coupons have lost half. Under load
@@ -393,22 +393,22 @@ $\alpha = 8.0$), at 3 % spherical voids:
 
 Most of the loss comes from $S_{12}$ (0.787 kept); the softer $G_{12}$
 alone would cost 1 to 3 %. The coefficient fitted separately to
-compression coupons is 6.9, which keeps 0.813. Over the four compression datasets (`validate_porosity --fe
+compression coupons is 6.9, which keeps 0.813. Over the five compression datasets (`validate_porosity --fe
 --fe-criterion larc04`), where kinking governs the
-first failure in all four, the mean absolute error is:
+first failure in all five, the mean absolute error is:
 
 | FE criterion and strength rule | Coefficient fitted to compression data | Error |
 |---|---|---|
-| LaRC04, calibrated shear law | none | 9.3 % |
-| Tsai-Wu, calibrated laws | yes (6.9) | 9.8 % |
+| LaRC04, calibrated shear law | none | 9.0 % |
+| Tsai-Wu, calibrated laws | yes (6.9) | 9.1 % |
 | Empirical solver | yes (6.9) | 9.0 % |
-| LaRC04, stiffness heuristic | none | 12.2 % |
-| Tsai-Wu, stiffness heuristic | none | 19.7 % |
+| LaRC04, stiffness heuristic | none | 16.5 % |
+| Tsai-Wu, stiffness heuristic | none | 25.0 % |
 
 So the compressive loss in these data is what the loss in shear implies.
 That is a prediction across failure modes, unlike the other comparisons on
-this page. It still rests on four datasets and on a shear coefficient
-calibrated at the laminate level, and most of the error is one dataset
+this page. It still rests on five datasets and on a shear coefficient
+calibrated at the laminate level, and half of the error is one dataset
 (`cinquin_2007_qi`, 21.7 %), whose three high-void points lose less strength
 than every calibrated model predicts.
 
@@ -603,10 +603,11 @@ ply's fibre strength, not with its transverse strength. Where the first
 failure is a fibre failure, or the laminate has no fibres along the load, it
 is also the last.
 
-Over the seven tension datasets (`validate_porosity --fe
---fe-ultimate`) the error falls from 4.0 % at first-ply failure to
-2.3 %, the empirical solver's. All of it comes from the two laminates that
-crack early (`elhajjar_2025` 12.5 to 1.4 %, `liu_2006` 2.2 to 1.8 %).
+Over the eight tension datasets (`validate_porosity --fe
+--fe-ultimate`) the error falls from 6.8 % at first-ply failure to
+3.5 %, the empirical solver's. All of it comes from the three laminates that
+crack early (`rojek_2019` 26.5 to 11.6 %, `elhajjar_2025` 12.5 to 1.4 %, `liu_2006`
+2.2 to 1.8 %).
 Compression, shear and transverse tension do not gain. The fibre-strength
 coefficient behind the ultimate load was fitted to one of these datasets
 (`elhajjar_2025`), so this is not a fully independent prediction.
@@ -690,8 +691,8 @@ What it changes, for the laminate of the table above: 849 MPa on the coupon,
 where the assumed fractions gave anything from 639 to 825, and 882 MPa with
 gripped edges instead of 831. A cracked ply holds a share of its *transverse*
 strength, which porosity lowers more than the fibres', so the gripped
-laminate retains a little less (0.881 against 0.890). The seven tension
-datasets do not tell the two models apart (2.3 % with either). It takes
+laminate retains a little less (0.881 against 0.890). The eight tension
+datasets do not tell the two models apart (3.5 and 3.4 % off). It takes
 several times the solves of ply discount on a coupon.
 
 **It does not remove the dependence on the element size**, below, and with a

@@ -1,0 +1,28 @@
+{
+  "reference": "Nettles, A.T. (2013). Some examples of the relation between processing and damage tolerance. NASA Marshall Space Flight Center, NTRS 20130000533.",
+  "data_source": "Fig. 8 (compression strength of non-porous and porous specimens, values printed on the bars) and Section 2.3 (void content, thicknesses)",
+  "material": {
+    "fiber": "T800",
+    "matrix": "5320 epoxy",
+    "fiber_volume_fraction": 0.6,
+    "n_plies": 16,
+    "ply_angles": [45, 0, -45, 90, 45, 0, -45, 90, 90, -45, 0, 45, 90, -45, 0, 45],
+    "layup_name": "[+45/0/-45/90]_2S quasi-isotropic"
+  },
+  "porosity_measurement": "'determined to be about 4-5%' (method not stated; the results section says 5-6%)",
+  "baseline_porosity_pct": 0.0,
+  "properties": {
+    "compression_strength": {
+      "test_standard": "four-point bending of sandwich beams (the laminate is the compression face)",
+      "test_config": {
+        "loading_direction_deg": 0
+      },
+      "void_content_pct": [0.0, 4.5],
+      "void_content_uncertainty": [null, 1.0],
+      "normalized_values": [1.0, 0.673],
+      "absolute_values_MPa": [702.0, 472.4],
+      "digitization_method": "direct"
+    }
+  },
+  "notes": "Cured at 0.552 MPa (non-porous) and at atmospheric pressure (porous). The laminate grew from 2.03 to 2.20 mm, 8.4 % for 4 to 5 % voids. The paper divides both loads by 2.03 mm ('the additional thickness of the porous laminates is entrapped gas'), which gives the 512 MPa of Fig. 8 and the 73 % of its Table 1; here the porous strength is on its own thickness, as in the other datasets: 512 x 2.03 / 2.20 = 472 MPa. The Judd-Wright law at 4.5 % gives 0.73, the ratio of the loads. Two points only; the void content is approximate (4.5 % is the middle of the range in Section 2.3). The strengths after impact (400 and 332 MPa) are not used. No fibre volume fraction is given: 0.6 is an assumption, which the quasi-isotropic compression knockdown does not depend on."
+}

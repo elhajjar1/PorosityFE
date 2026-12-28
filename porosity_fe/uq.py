@@ -120,7 +120,7 @@ def propagate_uncertainty(void_volume_fraction: float,
                           covs: dict[str, float] | None = None,
                           spec: dict[str, tuple[str, float]] | None = None,
                           vp_cov: float = 0.0,
-                          coef_cov: float = 0.0,
+                          coef_cov: float | str = 0.0,
                           n_samples: int = 1000,
                           method: str = 'monte_carlo',
                           seed: int | None = None,
@@ -154,13 +154,18 @@ def propagate_uncertainty(void_volume_fraction: float,
     vp_cov : float
         CoV of the mean porosity itself (truncated-lognormal, clipped to
         [0, 1]). 0.0 (default) holds Vp fixed at ``void_volume_fraction``.
-    coef_cov : float
+    coef_cov : float or 'studies'
         CoV of the knockdown law's calibration coefficient for ``mode``
         (Judd-Wright ``alpha``, power-law ``n`` or linear ``beta``),
         median-preserving lognormal on the QI value; the layup scaling
         (``EmpiricalSolver.layup_scale``) is applied on top as usual. This is usually the dominant uncertainty:
         with material scatter alone the knockdown does not vary at all.
-        0.0 (default) keeps the calibrated value.
+        0.0 (default) keeps the calibrated value. ``'studies'`` takes the
+        scatter between the published studies of the validation database
+        (``Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV``: 0.31 for ``'ilss'`` to
+        0.74 for ``'transverse_tension'``), for a laminate you have no tests
+        of: the band then includes that the law's coefficient may not be this
+        laminate's. The Judd-Wright law and the strength modes only.
     n_samples : int
         Number of draws.
     method : {'monte_carlo', 'lhs'}
@@ -191,7 +196,9 @@ def propagate_uncertainty(void_volume_fraction: float,
         'samples': {'failure_stress': np.ndarray, 'knockdown': np.ndarray,
         'inputs': {name: np.ndarray}}, 'sensitivity': {'knockdown': ...,
         'failure_stress': ...}, 'seed', 'n_samples', 'method', 'mode',
-        'model', 'spec', 'vp_cov'}``. ``samples['inputs']`` holds the value
+        'model', 'spec', 'vp_cov', 'coef_cov'}`` (``coef_cov`` as a number, with
+        ``'coef_cov_source': 'studies'`` when that was asked for).
+        ``samples['inputs']`` holds the value
         of every scattered input in every draw: each material field, the
         law's coefficient (by its keyword, e.g. ``'judd_wright_alpha'``, or
         ``'b_I'`` / ``'b_II'`` for a toughness mode) and ``'Vp'``.
@@ -246,6 +253,18 @@ def propagate_uncertainty(void_volume_fraction: float,
         raise ValueError(
             f"vp_cov must be a finite non-negative number, got {vp_cov!r}."
         )
+    from_studies = isinstance(coef_cov, str)
+    if isinstance(coef_cov, str):
+        if coef_cov != 'studies':
+            raise ValueError(
+                f"coef_cov must be a finite non-negative number or 'studies', "
+                f"got {coef_cov!r}.")
+        if model != 'judd_wright' or mode not in Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV:
+            raise ValueError(
+                f"coef_cov='studies' is known for the 'judd_wright' law and the modes "
+                f"{sorted(Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV)}; got model={model!r}, "
+                f"mode={mode!r}. Give a number instead.")
+        coef_cov = Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV[mode]
     coef_cov = float(coef_cov)
     if not np.isfinite(coef_cov) or coef_cov < 0.0:
         raise ValueError(
@@ -441,6 +460,8 @@ def propagate_uncertainty(void_volume_fraction: float,
         'percentiles': list(pcts),
         'spec': {k: list(v) for k, v in resolved.items()},
     }
+    if from_studies:
+        out['coef_cov_source'] = 'studies'
     if toughness_mode is not None:
         out['failure_stress_units'] = 'N/mm'
         out['toughness_knockdown'] = toughness_law.describe()

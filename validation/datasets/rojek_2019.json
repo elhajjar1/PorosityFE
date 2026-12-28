@@ -1,0 +1,38 @@
+{
+  "reference": "Rojek, J., Joannès, S., Teissèdre, J.-C., Laiarinandrasana, L., & Bunsell, A.R. (2019). Effect of through-thickness compressive stress and porosity on the tensile strength of carbon-fibre reinforced composites. 22nd International Conference on Composite Materials (ICCM22), Melbourne.",
+  "doi": "10.5281/zenodo.15436850",
+  "data_source": "Table 1 (tensile strength, strain and modulus of the low- and high-porosity laminates; the text calls it Table 2)",
+  "material": {
+    "fiber": "HTS 12k",
+    "matrix": "6376C epoxy",
+    "fiber_volume_fraction": 0.58,
+    "n_plies": 16,
+    "ply_angles": [0, 90, 90, 0, 0, 90, 90, 0, 0, 90, 90, 0, 0, 90, 90, 0],
+    "layup_name": "[0/90_2/0]_2S cross-ply"
+  },
+  "porosity_measurement": "optical microscopy ('in the order of 5%, although it varied significantly between specimens')",
+  "baseline_porosity_pct": 0.0,
+  "properties": {
+    "tensile_strength": {
+      "test_standard": "tension at 1 mm/min, 250 x 10 mm coupons with glass/epoxy tabs (no standard named)",
+      "test_config": {
+        "loading_direction_deg": 0
+      },
+      "void_content_pct": [0.0, 5.0],
+      "normalized_values": [1.0, 0.931],
+      "absolute_values_MPa": [1044, 972],
+      "digitization_method": "tabulated"
+    },
+    "tensile_modulus": {
+      "test_standard": "tension at 1 mm/min, 250 x 10 mm coupons with glass/epoxy tabs (no standard named)",
+      "test_config": {
+        "loading_direction_deg": 0
+      },
+      "void_content_pct": [0.0, 5.0],
+      "normalized_values": [1.0, 0.9409],
+      "absolute_values_MPa": [70318, 66163],
+      "digitization_method": "tabulated"
+    }
+  },
+  "notes": "Autoclave-cured with the specified cycle (reference) and with vacuum but no overpressure (porous). Two points only, and the porous void content is approximate: about 5 %, highest near the mid-thickness, with voids strongly elongated along the fibres. The reference is called non-porous without a number: 0 % is taken. Average coupon thickness 2.15 mm (reference) and 2.20 mm (porous), so the laminate grew by 2.3 % with about 5 % voids. The failure strain hardly changes (1.49 and 1.47 %). The biaxial results of the paper (through-thickness compression) are not used. The fibre volume fraction follows from the 35 % resin by weight of the prepreg name with 1.77 and 1.31 g/cm3."
+}

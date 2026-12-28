@@ -35,8 +35,9 @@ README MAE updates it causes.
 - **At least one property block.** The schema accepts these keys (and
   nothing else, by `patternProperties`): `compression_strength`,
   `tensile_strength`, `transverse_tensile_strength`, `ilss`,
-  `shear_strength`, `tensile_modulus`, `transverse_tensile_modulus`,
-  `flexural_modulus`, `shear_modulus`. Each property block needs:
+  `shear_strength`, `compression_modulus`, `tensile_modulus`,
+  `transverse_tensile_modulus`, `flexural_modulus`, `shear_modulus`,
+  and the toughness ones `G_Ic` and `G_IIc`. Each property block needs:
   - `test_standard` (ASTM / ISO / EN designation),
   - `void_content_pct` (list of numbers in `[0, 15]`),
   - `normalized_values` (list of the same length, values in `[0, 1.2]` —
@@ -92,7 +93,7 @@ reject it.
    ```
 
 6. **Update README.md only if the dataset count changes a headline
-   number** — the dataset-count line ("16 experimental datasets") in
+   number** — the dataset-count line ("25 experimental datasets") in
    `README.md` and the per-property MAE table in the "Validation"
    section both depend on the database contents. Re-run
    `validate_porosity` and copy the new aggregate MAEs (property- and
@@ -105,7 +106,7 @@ reject it.
   `add-material-preset` skill if the new paper uses a system that isn't
   already in `MATERIALS`.
 - **Schema changes.** If the user has data that doesn't fit any of the
-  nine `patternProperties` keys, that's a schema edit, not a dataset
+  `patternProperties` keys, that's a schema edit, not a dataset
   add — surface it as a follow-up and don't widen the schema silently.
 - **Leaving the JSON uncommitted.** The datasets live in git; an
   uncommitted dataset is not backed up and doesn't reach CI or the next

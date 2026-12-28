@@ -12,6 +12,38 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **More tests of porous laminates, and a less flattering score.** Eight strength and
+  modulus datasets from five open-access papers and a NASA report, and the compression
+  modulus of `cinquin_2007_qi` (issue #221). The database has 25 strength and modulus
+  datasets now, with 356 scored points instead of 232.
+  - **Which.** `aratama_2019` (transverse tension), `rojek_2019` (cross-ply tension),
+    `nettles_2013` (quasi-isotropic compression), `saenz_castillo_2019` (in-plane shear,
+    AS4/PEEK), `goodwin_1997_5h` and `goodwin_1997_plain`, `gagauz_2017_8552` and
+    `gagauz_2017_m21` (interlaminar shear). New property `compression_modulus`.
+  - **What they say.** No model, coefficient or default changed. The headline goes from
+    5.96 to 7.55 % (5.10 to 9.84 % by point): 5.74 % up to the 5 % voids the laws are
+    calibrated to and 13.29 % beyond. On the new pairs alone it is 12.9 %, 7.2 % up to
+    5 % voids. The FE path goes from 5.71 to 5.18 % on the moduli and from 6.56 to
+    9.24 % on the strengths, the stiffness heuristic from 21.88 to 24.55 %.
+  - **On the thickness default.** `'diluted'` is now closer than `'isotropic'` in 13 of 17
+    sets of moduli: in all ten that the fibres carry (4.4 against 7.2 %), but over the
+    seven that the matrix carries it is 6.5 % off against 5.8 %. Two of the papers give
+    the thickness of the porous laminates: 0.5 and 1.9 % more per 1 % voids.
+  - **Reported.** `validate_porosity` prints the error within and beyond 5 % voids
+    (`summarize_mae_by_range`) and the report has it by property.
+  - Numbers in the entries below were measured on the database of their time.
+- **What each study says about the coefficients, and a band that includes it.**
+  `study_coefficients` fits the Judd-Wright coefficient to each study on its own (in the
+  report and on the empirical theory page). They scatter about the ones in use by 31 % in
+  interlaminar shear, 34 % in compression, 40 % in tension, 67 % in in-plane shear and 74 %
+  in transverse tension (`Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV`).
+  - **Opt-in.** `propagate_uncertainty(coef_cov='studies')`, `--uq-coef-cov studies` and
+    a checkbox in the app put that scatter on the coefficient, for a laminate without
+    tests of its own. The default stays 0.10 and its results are the same.
+  - **How it was checked.** With each study left out of the scatter it is compared with,
+    the 5 to 95 % band holds 84 % of the 171 strengths measured up to 5 % voids, against
+    53 % with the default; with the scatter of the strength 92 against 81 %. In in-plane
+    shear it is still too narrow (56 and 62 %).
 - **Voids that thicken the plies.** `porosity_degradation='diluted'`, now the default
   (see "Changed"): the voids add to the volume of a ply instead of replacing resin, so
   the same fibres fill `V_f (1 - Vp)` of it and every modulus is that of the porous
