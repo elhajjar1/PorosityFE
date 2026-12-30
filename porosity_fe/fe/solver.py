@@ -256,8 +256,8 @@ class FESolver:
         coefficient). ``'stiffness'``, the default before 1.3.0, scales each
         strength by the square root of its stiffness retention, an
         uncalibrated heuristic that loses too little: over the validation
-        database the FE first-ply-failure strengths are off by 21.7 % on
-        average with it and by 11.8 % with ``'empirical'``. The coefficients are fitted to
+        database the FE first-ply-failure strengths are off by 21.5 % on
+        average with it and by 14.5 % with ``'empirical'``. The coefficients are fitted to
         laminate coupons up to 5 % voids; a solve logs a warning when an
         element is beyond that. The stiffness, the stresses and the
         knockdown do not depend on it, so no cache does; :meth:`solve`

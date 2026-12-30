@@ -117,7 +117,8 @@ def load_dataset_register() -> list:
     figures or text), ``'not checked'`` or ``'does not match'``. A letter stays with
     its dataset: a new one takes the next letter at the end, and one that leaves
     the database keeps its entry with ``source`` ``'removed'``, so no letter is
-    used twice.
+    used twice. ``'held back'`` is a paper that was studied and
+    not entered.
     """
     with open(_REGISTER_PATH, encoding='utf-8') as f:
         return json.load(f)
@@ -130,7 +131,7 @@ def load_dataset_register() -> list:
 # ``T700_epoxy`` (issue #34).  When adding a new dataset, add the matching
 # preset to ``MATERIALS`` first, then map it here.
 #
-# Generic "Carbon / epoxy" labels (Jeong 1997, Wang 2022) are mapped to
+# Generic "Carbon / epoxy" labels (Jeong 1997, Olivier 1995) are mapped to
 # ``T700_epoxy`` only because the source papers do not name the fibre or
 # matrix system explicitly; this is the closest defensible generic carbon
 # preset.  Mapping AS4/3501-6 to the dedicated ``AS4_3501_6_epoxy`` preset
@@ -166,9 +167,11 @@ _FIBER_MATRIX_TO_PRESET = {
     ('UTS50', '#135 epoxy'): 'T700_epoxy',
     ('HTS 12k', '6376C epoxy'): 'HTA_EHkF420_epoxy',
     ('AS4 fabric', 'Araldite F epoxy'): 'AS4_3501_6_epoxy',
-    # An unnamed carbon fabric in a polyimide (Jeong 1997). No preset has such
-    # a matrix; the interlaminar shear law does not read the material.
+    # Polyimide laminates (Jeong 1997, an unnamed fabric; Bowles 1992). No
+    # preset has such a matrix; the interlaminar shear law does not read the
+    # material.
     ('Carbon fabric', 'PMR-15 polyimide'): 'T700_epoxy',
+    ('AS4', 'PMR-15 polyimide'): 'AS4_3501_6_epoxy',
 }
 
 

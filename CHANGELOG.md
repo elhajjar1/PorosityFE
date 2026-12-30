@@ -12,6 +12,9 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Two limits in the documentation.** The service-temperature factor is unsafe in interlaminar
+  shear and compression against the hot tests of Wen et al. (2023), and the short-beam model has no
+  size effect, which tests have (Hao et al. 2025).
 - **The validation datasets have letters**, A to AI, that stay with them: a new dataset takes
   the next one and none is used twice. `validation/DATASETS.md` lists them with what each measures
   and whether its numbers were checked against the paper; the detail report of
@@ -1976,6 +1979,26 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **Six more datasets of the May 2026 import against their papers** (letters as in
+  `validation/DATASETS.md`). No coefficient and no model result changes.
+  - **B** `bowles_1992` holds the 34 panels of NASA TM-103643 with a void content (AS4/PMR-15,
+    0 to 12 % voids) instead of six points of another material.
+  - **O** `liu_2018` holds the tables of the paper (0.8 to 9.3 % voids), and **AK** `liu_2018_md` its
+    $[0/\pm45/0/90]_s$ laminate, new.
+  - **V** `stamopoulos_2016` takes the values of the paper's figures, which its text supports, instead
+    of its Table 1, which they contradict (flexural modulus: 10.6 % lost, not 4.1 %).
+  - **Y** `wang_2022`, **Z** `wen_2023` and **AA** `zhang_peek_2025` are removed: bending tests of
+    nearly void-free laminates, strengths against temperature, and a finite-element study.
+  - **AJ** (Hao et al. 2025, glass/epoxy) was studied and held back: one bound for the voids of all
+    its laminates.
+  - **Headline: 9.52 to 11.07 %** over 52 entries and 352 points (7.40 % up to 5 % voids, 18.27 % beyond).
+    FE path: strengths 11.8 to 14.5 %, moduli 6.0 to 6.9 %.
+  - **The law in transverse tension no longer meets the rule of an established method** (18.4 % off,
+    assuming no effect 15.8 %); the transverse modulus already did not (7.3 against 4.2 %, and 2.1 %
+    with `porosity_degradation='isotropic'`). In in-plane shear and transverse tension the coefficients in
+    use are above that of every study.
+  - `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV`: compression 0.35, tension 0.53, in-plane shear 0.72,
+    interlaminar shear 0.43, transverse tension 0.61.
 - **Validation data that was not the papers'.** Four files of the import of May 2026 were
   compared with the papers they cite, and none held the measured data: smooth values,
   void contents and materials that are not in the papers, and tables the papers do not

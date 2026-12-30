@@ -378,7 +378,7 @@ handling, change it here, not at the call sites.
 
 ### Validation database
 
-`validation/datasets/*.json` holds 35 experimental datasets (27
+`validation/datasets/*.json` holds 33 experimental datasets (25
 strength and modulus, plus 8 interlaminar-toughness ones,
 `hakim_2017`, `agius_fox_2015`, `olivier_2007`, `asp_brandt_1997`,
 `russell_street_1982`, `vorobyev_2020`, `carraro_2015_0deg` and
@@ -387,7 +387,7 @@ headline), schema-validated against
 `validation/schemas/validation_dataset_schema.json`. Every dataset has a
 fixed letter (`validation/dataset_register.json`, listed in `validation/DATASETS.md`): use the letter
 whenever you report on a dataset, give a new one the next letter, and never reuse one (a dataset that leaves
-keeps its entry as `'removed'`). The datasets are
+keeps its entry as `'removed'`, and a paper studied but not entered is `'held back'`). The datasets are
 tracked in the repository (it is where they are backed up), and CI runs
 the validation tests against them. The PyInstaller spec bundles them into
 the CLI executable so end users get an offline-runnable validator. `validate_porosity_cli.py` calls
@@ -397,20 +397,20 @@ and the parity figures `validation_parity_*.png` (`generate_parity_plots`:
 predicted against measured per property; each result entry's `baseline` mask
 marks the normalization anchors the MAE and the figures leave out; the README
 copy in `screenshots/` is rendered at `savefig.dpi` 110).
-The headline (9.52 %) counts every point; `summarize_mae_by_range` splits it at the
-5 % voids the laws are calibrated to (6.54 % within, 17.62 % beyond), and
+The headline (11.07 %) counts every point; `summarize_mae_by_range` splits it at the
+5 % voids the laws are calibrated to (7.40 % within, 18.27 % beyond), and
 `study_coefficients` fits each study's own Judd-Wright `alpha`; its `cov` is
 `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV` (`propagate_uncertainty(coef_cov='studies')`),
 which a new dataset moves (`tests/test_study_coefficients.py`). New data never refits
-the coefficients: that is the owner's decision. Nine files of one import (May 2026; the
-README names them) have not been checked against their papers, and the seven of it that
-were did not hold the papers' data: enter a dataset only from the paper's own tables or
+the coefficients: that is the owner's decision. Of one import (May 2026) three files are still
+not checked or do not hold their paper's data (E, H, W; the README says which), and ten of the eleven that
+were compared did not: enter a dataset only from the paper's own tables or
 figures, with how each value was read in `data_source`.
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
 against the strength and modulus datasets, one solve per data point, and
-reports its MAE apart from the headline: 5.99 % on the moduli and 11.85 % on
+reports its MAE apart from the headline: 6.92 % on the moduli and 14.55 % on
 the first-ply-failure strengths (which take the empirical coefficients).
-`--fe-strength stiffness` runs the old heuristic (21.72 %), and
+`--fe-strength stiffness` runs the old heuristic (21.54 %), and
 `--fe-ultimate` the ultimate loads. The full-database numbers of both are pinned by tests behind
 `POROSITY_FE_VALIDATION=1` (about a minute each).
 

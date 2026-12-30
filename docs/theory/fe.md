@@ -534,6 +534,16 @@ span (16,875 degrees of freedom; a first solve with the pristine reference
 takes about 8.5 s, a repeat 0.6 s, against 17 s and 0.9 s for the former
 bend of the $30 \times 10 \times 24$ coupon).
 
+**No size effect.** Two geometrically similar beams give the same strength here, because the
+first failure depends on the stress alone. In tests thicker beams are weaker: Hao et al.
+(2025)[^hao] took unidirectional S-glass/epoxy from 6 to 20 mm at a constant span to thickness of 4 and
+the shear strength fell from 77.5 to 65.3 MPa (16 %), as a weakest-link law with a Weibull
+modulus of 21 describes. Do not carry a strength from one thickness to another, and compare
+porous and sound coupons of the same thickness. The paper gives one bound for the voids of all its
+laminates (below 2 %) and no value for each, so it is not in the validation database.
+
+[^hao]: Hao, Z., Wang, X., Ke, H., Wei, G., Kardomateas, G., Liu, L. (2025). Experimental and numerical investigation on the size effect of interlaminar shear strength for thick composites. Composite Structures 353, 118710, doi:10.1016/j.compstruct.2024.118710.
+
 **Supports and loading nose.** The supports (3 mm cylinders in D2344) are
 the rollers of `flexure_3pt` ([Flexure](#flexure)): no horizontal reaction
 (below $10^{-11}$ N at $P = 10$ N). The loading nose (a 6 mm cylinder) is a

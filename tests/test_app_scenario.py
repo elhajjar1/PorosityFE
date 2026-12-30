@@ -16,7 +16,7 @@ from porosity_app import config as app_config
 from porosity_app import convergence as app_convergence
 from porosity_app import runners as app_runners
 from porosity_app import scenario
-from porosity_fe import MATERIALS
+from porosity_fe import MATERIALS, Calibration
 from porosity_fe.reporting import build_export_payload, download_filename_stem
 
 
@@ -115,7 +115,8 @@ class TestRunAnalysis:
         key = app_config._config_to_key(_cfg())
         run = app_runners.run_uq_cached.__wrapped__
         res, _ = run(key, "shear", 32, "studies", 0.1, 0.05)
-        assert (res["coef_cov"], res["coef_cov_source"]) == (0.67, "studies")
+        assert (res["coef_cov"], res["coef_cov_source"]) == (
+            Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV["shear"], "studies")
         low, high = res["knockdown"]["percentiles"]["p5"], res["knockdown"]["percentiles"]["p95"]
         narrow = run(key, "shear", 32, 0.1, 0.1, 0.05)[0]["knockdown"]["percentiles"]
         assert low < narrow["p5"] and high > narrow["p95"]

@@ -46,46 +46,46 @@ solver.get_failure_load('ilss').knockdown              # 0.741
 On the command line it is the default analysis: `porosity-analyze --vp 0.03
 --layup QI`.
 
-**How far off it was.** Against 38 sets of published strength tests, with
+**How far off it was.** Against 33 sets of published strength tests, with
 points up to 12 % voids:
 
 | Strength | Sets of tests | Error, Judd-Wright | Up to 5 % voids | Beyond |
 |---|---|---|---|---|
-| Tension | 8 | 6.2 % | 4.1 % | 13.1 % |
-| Compression | 5 | 9.0 % | 6.1 % | 18.8 % |
-| In-plane shear | 5 | 10.1 % | 10.7 % | 12.4 % |
-| Transverse tension | 6 | 15.8 % | 11.3 % | 36.4 % |
-| Interlaminar shear | 14 | 13.7 % | 5.9 % | 21.9 % |
-| All | 38 | 11.4 % | 7.1 % | |
+| Tension | 7 | 8.0 % | 5.2 % | 12.3 % |
+| Compression | 4 | 10.1 % | 6.4 % | 18.8 % |
+| In-plane shear | 4 | 10.6 % | 11.2 % | 12.4 % |
+| Transverse tension | 5 | 18.4 % | 11.5 % | 35.4 % |
+| Interlaminar shear | 13 | 16.4 % | 8.0 % | 24.8 % |
+| All | 33 | 13.4 % | 8.1 % | |
 
-Assuming that voids do nothing is 25.1 % off over the same 38 sets, but in transverse
-tension it is hardly worse than the law (16.3 %). The linear law is 15.8 % off and the
-power law 11.7 %.
+Assuming that voids do nothing is 25.2 % off over the same 33 sets. Transverse tension does not meet
+the rule of this page: assuming no effect is 15.8 % off there, closer than the law, which takes too
+much off. The linear law is 19.3 % off over all sets and the power law 10.4 %.
 
 The tension and compression coefficients were fitted to one of the sets, the coupons
 of Elhajjar (2025), where the error is 1.4 and 1.5 %. On the sets they were not fitted
-to it is 6.9 % in tension (seven sets) and 10.8 % in compression (four).
+to it is 9.1 % in tension (six sets) and 12.9 % in compression (three).
 
-**Which numbers were checked.** 21 of the 38 sets were read from the tables and figures
-of the papers. On those the law is 16.7 % off, and 9.3 % over the points up to 5 % voids,
-where assuming no effect is 13.3 % off. It is the closer of the two in compression and
-interlaminar shear there, but not in tension, in-plane shear or transverse tension, where
-it takes too much off (three sets each). The other 17 sets, the coupons of Elhajjar (2025)
-among them, come from one import that has not been checked against the papers; the
+**Which numbers were checked.** 28 of the 33 sets were read from the papers. On those
+the law is 15.0 % off, and 8.8 % over the points up to 5 % voids, where assuming no effect is
+12.2 % off. It is the closer of the two in compression and interlaminar shear there, about as
+far off in in-plane shear, and further off in tension and transverse tension, where it takes too
+much off. The other five sets, the coupons of Elhajjar (2025) among them, are not checked against
+the papers or do not hold their data; the
 [README](https://github.com/elhajjar1/PorosityFE#validation) names the files. So the errors in
 the table are probably too small.
 
 **Where not to use it.**
 
-- Beyond 5 % voids. The laws extrapolate there, and the solver warns. Of the 118
-  strengths measured there 90 are above the default law, some far above it: quasi-isotropic coupons (Cinquin
+- Beyond 5 % voids. The laws extrapolate there, and the solver warns. Of the 127
+  strengths measured there 100 are above the default law, some far above it: quasi-isotropic coupons (Cinquin
   et al. 2007) 79 to 83 % of their compressive strength at 7.8 to 11 % voids, where the
   law gives 46 to 58 %, and two tape laminates (Gagauz et al. 2017) 69 and 61 % of their
   interlaminar strength, where it gives 54 and 39 %. But a satin-weave fabric (Goodwin
   et al. 1997) kept up to 0.15 less than the law, so it is not a safe estimate there.
 - As if every laminate followed one coefficient. Fitted to each study on its own, the
   coefficient of interlaminar shear runs from 4 to 14 around the 10 used here, and in
-  in-plane shear and transverse tension the studies differ more
+  in-plane shear and transverse tension every study is below the one in use
   ([What each study supports](theory/empirical.md#what-each-study-supports)).
   {func}`~porosity_fe.fit_knockdown` gives the one of your own coupons.
 - With the power law, where the answer matters: its built-in exponents are
@@ -118,13 +118,13 @@ compute_degraded_clt_moduli(material, angles, 0.03)    # Ex, Ey, Gxy in MPa
 
 | Modulus | Sets of tests | Error | Error of assuming no effect |
 |---|---|---|---|
-| Tensile | 5 | 1.3 % | 3.0 % |
+| Tensile | 5 | 2.3 % | 3.5 % |
 | Compressive | 1 | 1.8 % | 9.1 % |
-| Transverse tensile | 5 | 5.7 % | 4.7 % |
-| Shear | 3 | 9.6 % | 11.4 % |
+| Transverse tensile | 4 | 7.3 % | 4.2 % |
+| Shear | 3 | 9.7 % | 11.3 % |
 
 With `porosity_degradation='isotropic'`, for voids that replace resin (the default
-before version 1.3), they are 2.8, 7.6, 3.6 and 9.2 %: further off along the fibres,
+before version 1.3), they are 3.1, 7.6, 2.1 and 9.1 %: further off along the fibres,
 closer in the transverse and shear moduli. The transverse modulus does not meet the rule
 of this page with the default: it is further off than assuming no effect. Cells with every fibre, the resin
 and a void wider than the fibres meshed one by one agree with the default within 0.02
@@ -142,8 +142,8 @@ within 1 % up to 10 % voids.
   thickness.
 - For the flexural modulus, most of whose loss the model misses: see
   [Flexural modulus and the flexure specimens](research.md#flexural-modulus-and-the-flexure-specimens).
-- For the transverse modulus without your own data: the model takes too much off it in three
-  of the five sets, by far in the two that go beyond 5 % voids. The shear modulus beats assuming no effect by little, and the sets disagree. In shear one (Stamopoulos et al. 2016) lost
+- For the transverse modulus without your own data: the model takes too much off it in all
+  four sets, by far in the three that go beyond 5 % voids; `porosity_degradation='isotropic'` is 2.1 % off. The shear modulus beats assuming no effect by little, and the sets disagree. In shear one (Stamopoulos et al. 2016) lost
   21 % at 3.4 % voids where the model loses 9 %, and another (Cinquin et al. 2007) 7 %
   at 5.9 % voids where it loses 18 %. Across the fibres Aratama et al. (2019)
   measured a loss of 11 % at 7.1 % voids where it loses 23 %, and Olivier et al. (1995) one of
@@ -175,11 +175,11 @@ the Tsai-Wu criterion:
 
 | Quantity | Sets of tests | Error |
 |---|---|---|
-| Moduli | 20 | 6.0 % |
-| Strengths (first-ply failure) | 38 | 11.8 % |
+| Moduli | 19 | 6.9 % |
+| Strengths (first-ply failure) | 33 | 14.5 % |
 
-By strength the errors are 9.4 % in tension, 9.1 % in compression, 10.1 % in
-in-plane shear, 13.1 % in interlaminar shear and 15.8 % in transverse tension. Beyond 5 % voids
+By strength the errors are 14.4 % in tension, 10.2 % in compression, 10.6 % in
+in-plane shear, 15.7 % in interlaminar shear and 18.4 % in transverse tension. Beyond 5 % voids
 they grow as those of the empirical laws do. The ply strengths follow the empirical laws with the same coefficients,
 so this shows that the FE path reproduces those laws. It is not an
 independent check of them.
@@ -214,14 +214,16 @@ short_beam_shear(FESolver(beam, material, field).solve('ilss'), beam)
 
 Command line: `--fe ilss`.
 
-**How far off it was.** 13.1 % on 14 sets of interlaminar shear tests on porous
-laminates, with the coefficient of the empirical knockdown. Six sets that go far beyond
-5 % voids (Gagauz, Goodwin, Jeong's polyimide and Olivier's first prepreg) are 15 to 33 % off
-and the other eight 6.0 %.
+**How far off it was.** 15.7 % on 13 sets of interlaminar shear tests on porous
+laminates, with the coefficient of the empirical knockdown. Seven sets that go far beyond
+5 % voids (Bowles, Gagauz, Goodwin, Jeong's polyimide and Olivier's first prepreg) are 15 to 33 % off
+and the other six 7.4 %.
 
 **Where not to use it.** For a first-ply load closer than about 5 %: it moves by
 that much with the mesh. The stresses right under the supports and the load do
-not settle at all.
+not settle at all. And not to carry a strength from one thickness to another: the model has no
+size effect, while tests have one ([Short-beam shear](theory/fe.md#short-beam-shear-ilss)). Compare
+porous and sound coupons of the same thickness.
 
 Theory: [Short-beam shear](theory/fe.md#short-beam-shear-ilss).
 

@@ -1,11 +1,11 @@
 {
-  "reference": "Stamopoulos, A.G., Tserpes, K.I., Prucha, P., & Vavrik, D. (2016). Evaluation of porosity effects on the mechanical properties of CFRP UD laminates by X-ray CT and mechanical testing. Journal of Composite Materials, 50(15), 2087-2098.",
+  "reference": "Stamopoulos, A.G., Tserpes, K.I., Prucha, P., & Vavrik, D. (2016). Evaluation of porosity effects on the mechanical properties of carbon fiber-reinforced plastic unidirectional laminates by X-ray computed tomography and mechanical testing. Journal of Composite Materials, 50(15), 2087-2098.",
   "doi": "10.1177/0021998315602049",
-  "data_source": "Table 1, Figs. 10, 13, 16, 19",
+  "data_source": "Bar charts of the group means: Fig. 10(a, b) (transverse stiffness and strength), Fig. 13(a, b) (in-plane shear modulus and strength), Fig. 16(a) (flexural modulus) and Fig. 19 (short-beam strength). They are vector drawings in the PDF: bar tops, error-bar ends and axis ticks were taken from the drawing coordinates, which are linear in the ticks to 0.04 % of full scale. Against the losses the text prints for the most porous level (1.28, 20.8, 14.72, 10.59 and 11.11 %) the bars give 1.22, 20.6, 14.6, 10.6 and 11.1 %, so the reading is good to 0.2 points; for the transverse strength the text says 14.7 %, the bar 15.6 %. Void contents are those printed in the text (p. 2094) and in Table 1. The losses of Table 1 are not used: see the notes",
   "material": {
     "fiber": "HTA 24k",
     "matrix": "EHkF 420 epoxy",
-    "fiber_volume_fraction": 0.6,
+    "fiber_volume_fraction": 0.56,
     "n_plies": 16,
     "ply_angles": [
       0,
@@ -25,16 +25,15 @@
       0,
       0
     ],
-    "layup_name": "(0)16 / (90)16 / (0)32 depending on test"
+    "layup_name": "[0]_16 prepreg EHkF 420-HTA 24k UD ([90]_16 in transverse tension, [0]_32 in short-beam shear)"
   },
-  "porosity_measurement": "X-ray CT",
+  "porosity_measurement": "X-ray computed tomography of small samples (13.45 x 9.46 x 2.75 mm) cut from the plates, 11 um voxels, VGStudio MAX defect detection with a lowest size of 8 voxels; one value per porosity level",
   "baseline_porosity_pct": 0.82,
   "properties": {
     "transverse_tensile_strength": {
       "test_standard": "ASTM D3039M",
       "test_config": {
         "loading_direction_deg": 90,
-        "temperature_C": 23,
         "n_specimens_per_point": 5
       },
       "void_content_pct": [
@@ -45,17 +44,34 @@
       ],
       "normalized_values": [
         1.0,
-        0.962,
+        0.954,
         0.957,
-        0.863
+        0.844
       ],
-      "digitization_method": "tabulated"
+      "normalized_uncertainty": [
+        0.04,
+        0.05,
+        0.04,
+        0.006
+      ],
+      "absolute_values_MPa": [
+        47.2,
+        45.0,
+        45.2,
+        39.9
+      ],
+      "absolute_uncertainty_MPa": [
+        1.9,
+        2.3,
+        1.9,
+        0.3
+      ],
+      "digitization_method": "webplotdigitizer"
     },
     "transverse_tensile_modulus": {
       "test_standard": "ASTM D3039M",
       "test_config": {
         "loading_direction_deg": 90,
-        "temperature_C": 23,
         "n_specimens_per_point": 5
       },
       "void_content_pct": [
@@ -66,18 +82,32 @@
       ],
       "normalized_values": [
         1.0,
-        0.998,
-        0.995,
-        0.991
+        0.999,
+        0.996,
+        0.988
       ],
-      "digitization_method": "tabulated"
+      "normalized_uncertainty": [
+        0.034,
+        0.032,
+        0.015,
+        0.006
+      ],
+      "absolute_values_MPa": [
+        8570.0,
+        8560.0,
+        8540.0,
+        8470.0
+      ],
+      "absolute_uncertainty_MPa": [
+        290.0,
+        270.0,
+        130.0,
+        50.0
+      ],
+      "digitization_method": "webplotdigitizer"
     },
     "shear_strength": {
-      "test_standard": "ASTM D7078 (V-notch rail shear)",
-      "test_config": {
-        "temperature_C": 23,
-        "n_specimens_per_point": 5
-      },
+      "test_standard": "ASTM D7078 (V-notched rail shear)",
       "void_content_pct": [
         0.82,
         1.56,
@@ -87,17 +117,31 @@
       "normalized_values": [
         1.0,
         0.968,
-        0.957,
-        0.869
+        0.925,
+        0.854
       ],
-      "digitization_method": "tabulated"
+      "normalized_uncertainty": [
+        0.031,
+        0.017,
+        0.036,
+        0.046
+      ],
+      "absolute_values_MPa": [
+        84.8,
+        82.1,
+        78.4,
+        72.4
+      ],
+      "absolute_uncertainty_MPa": [
+        2.6,
+        1.4,
+        3.0,
+        3.9
+      ],
+      "digitization_method": "webplotdigitizer"
     },
     "shear_modulus": {
-      "test_standard": "ASTM D7078 (V-notch rail shear)",
-      "test_config": {
-        "temperature_C": 23,
-        "n_specimens_per_point": 5
-      },
+      "test_standard": "ASTM D7078 (V-notched rail shear)",
       "void_content_pct": [
         0.82,
         1.56,
@@ -106,18 +150,34 @@
       ],
       "normalized_values": [
         1.0,
-        0.833,
+        0.834,
         0.822,
-        0.792
+        0.794
       ],
-      "digitization_method": "tabulated"
+      "normalized_uncertainty": [
+        0.095,
+        0.098,
+        0.081,
+        0.02
+      ],
+      "absolute_values_MPa": [
+        4420.0,
+        3680.0,
+        3630.0,
+        3510.0
+      ],
+      "absolute_uncertainty_MPa": [
+        420.0,
+        430.0,
+        360.0,
+        90.0
+      ],
+      "digitization_method": "webplotdigitizer"
     },
     "flexural_modulus": {
-      "test_standard": "ISO 14125 (3-point bend)",
+      "test_standard": "ISO 14125 (three-point bending)",
       "test_config": {
         "loading_direction_deg": 0,
-        "span_to_depth": 32,
-        "temperature_C": 23,
         "n_specimens_per_point": 5
       },
       "void_content_pct": [
@@ -128,17 +188,34 @@
       ],
       "normalized_values": [
         1.0,
-        0.984,
-        0.967,
-        0.959
+        0.949,
+        0.905,
+        0.894
       ],
-      "digitization_method": "tabulated"
+      "normalized_uncertainty": [
+        0.035,
+        0.047,
+        0.043,
+        0.072
+      ],
+      "absolute_values_MPa": [
+        125100.0,
+        118800.0,
+        113300.0,
+        111900.0
+      ],
+      "absolute_uncertainty_MPa": [
+        4400.0,
+        5800.0,
+        5300.0,
+        9000.0
+      ],
+      "digitization_method": "webplotdigitizer"
     },
     "ilss": {
-      "test_standard": "ASTM D2344M",
+      "test_standard": "ASTM D2344M (short-beam shear)",
       "test_config": {
         "loading_direction_deg": 0,
-        "temperature_C": 23,
         "n_specimens_per_point": 5
       },
       "void_content_pct": [
@@ -149,12 +226,30 @@
       ],
       "normalized_values": [
         1.0,
-        0.945,
+        0.944,
         0.904,
-        0.864
+        0.889
       ],
-      "digitization_method": "tabulated"
+      "normalized_uncertainty": [
+        0.032,
+        0.031,
+        0.041,
+        0.032
+      ],
+      "absolute_values_MPa": [
+        70.7,
+        66.8,
+        63.9,
+        62.9
+      ],
+      "absolute_uncertainty_MPa": [
+        2.3,
+        2.2,
+        2.9,
+        2.3
+      ],
+      "digitization_method": "webplotdigitizer"
     }
   },
-  "notes": "4 porosity levels (Reference, Minimum, Medium, Extensive). Different layups per test: (0)16 for shear/flex, (90)16 for transverse, (0)32 for ILSS. Dataset records (0)16 as default; validation runner overrides per-property."
+  "notes": "One point per porosity level, the mean of five specimens (the paper gives no count for the shear test). The voids come from the autoclave pressure alone: 1, 0.6, 0.35 and 0.1 MPa (Figs. 1 and 7; the legends of Figs. 8, 11, 14 and 17 say 0.15 MPa for the last) from 10 min on, at one temperature cycle (125 C from 40 to 130 min). Reference, Minimum, Medium and Extensive porosity: 0.82, 1.56, 1.62 and 3.43 %. No laminate is free of voids; the values are divided by those of the Reference. The voids also change in kind: many small round ones at 1 MPa, few long flat ones along the fibres at 0.1 MPa. Table 1 lists other losses than the figures and the text for the same groups: transverse modulus 0.23, 0.46, 0.93 %; transverse strength 3.8, 4.3, 13.7 %; shear modulus 16.7, 17.8, 20.8 %; shear strength 3.2, 4.3, 13.1 % (Fig. 13(b): 3.2, 7.5, 14.6); 'flexural stiffness' 1.6, 3.3, 4.1 % (flexural modulus in Fig. 16(a): 5.1, 9.5, 10.6; text: 10.59); short-beam strength 5.54, 9.62, 13.6 % (Fig. 19: 5.6, 9.6, 11.1; text: 11.11). The figures are used because they give the values themselves with their scatter and agree with the text; the paper does not explain the table. The void contents belong to the scanned samples and are assumed by the authors to hold for the specimens (p. 2094); the short-beam specimens have 32 plies, so they come from thicker plates than a 2.75 mm sample. 1.56 and 1.62 % are not told apart by one sample each. normalized_uncertainty is half the error bar of the figures over the Reference mean; the text calls the scatter a standard deviation. Assumed: fibre volume fraction 0.56, computed from the 35 % resin weight fraction of the prepreg with 1.77 g/cm3 for the fibre and 1.2 to 1.25 g/cm3 for the resin (not in the paper); the paper gives neither the fibre content nor the thickness of any plate, only nominal specimen sizes (2.5 mm in transverse tension, 2 mm in bending, 4 mm in short-beam shear), and no span or test temperature. The slope of Fig. 14 with the nominal section gives the Reference modulus at a span of 64 mm (32 thicknesses). Left out: the flexural strength (no key), 1594, 1495, 1367 and 1317 MPa in Fig. 16(b)."
 }

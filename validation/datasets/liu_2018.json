@@ -1,46 +1,207 @@
 {
-  "reference": "Liu, H., Cui, H., Wen, W., Su, X., Kang, H., & Engler-Pinto, C. (2018). The effect of voids on the quasi-static tensile properties of carbon fiber/polymer-laminated composites. Journal of Composite Materials, 52(6), 755-771.",
+  "reference": "Liu, H., Cui, H., Wen, W., Su, X., Kang, H., & Engler-Pinto, C. (2018). The effect of voids on the quasi-static tensile properties of carbon fiber/polymer-laminated composites. Journal of Composite Materials, 52(15), 1997-2015.",
   "doi": "10.1177/0021998317737827",
-  "data_source": "Tables 2-3",
+  "data_source": "Table 2 (longitudinal, p. 2004) and Table 3 (transverse, p. 2007): the printed void content, average and standard deviation of each group, UD laminates. Checked against the individual specimen values of the same tables (every average and standard deviation reproduced to the last printed digit but one, 2.1 for the printed 2.2 MPa of the transverse strength at 0.8 %) and against the markers of Figs. 10 and 12 (p. 2005 and 2008), which agree except the longitudinal strength at 9.3 %: 1119 MPa in Fig. 10(b), 1136 in Table 2, whose five specimens average 1136; the table is used. void_content_uncertainty is the standard deviation of the 15 readings per group in Fig. 6(a) (bar heights read to about 0.05 % voids; the group averages come out as 0.80, 3.99 and 9.33 %); the figure leaves out the 2.2 % group",
   "material": {
     "fiber": "T300",
     "matrix": "924 epoxy",
-    "fiber_volume_fraction": 0.60,
-    "n_plies": 8,
-    "ply_angles": [0, 0, 0, 0, 0, 0, 0, 0],
-    "layup_name": "(0)8"
+    "fiber_volume_fraction": 0.49,
+    "n_plies": 12,
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "layup_name": "[0]_12, 1.53 mm; [0]_16, 2.03 mm, for the longitudinal tests at 0.8 % voids"
   },
-  "porosity_measurement": "digital microscopy + density",
-  "baseline_porosity_pct": 0.2,
+  "porosity_measurement": "digital microscopy: area fraction of the voids in binarized optical micrographs (200x, 136 pixels per 100 um) of polished 10 mm x 10 mm sections cut at random positions of the plaque, three images per section",
+  "baseline_porosity_pct": 0.8,
   "properties": {
     "tensile_strength": {
-      "test_standard": "ASTM D3039",
-      "test_config": {"loading_direction_deg": 0, "temperature_C": 23, "n_specimens_per_point": 5},
-      "void_content_pct": [0.2, 0.5, 1.0, 1.5, 2.0, 2.5],
-      "normalized_values": [1.000, 0.985, 0.965, 0.940, 0.910, 0.875],
+      "test_standard": "ASTM D3039/D3039M",
+      "test_config": {
+        "loading_direction_deg": 0,
+        "n_specimens_per_point": 5
+      },
+      "void_content_pct": [
+        0.8,
+        2.2,
+        4.0,
+        9.3
+      ],
+      "void_content_uncertainty": [
+        0.2,
+        null,
+        0.3,
+        0.8
+      ],
+      "normalized_values": [
+        1.0,
+        0.9822,
+        0.9501,
+        0.8103
+      ],
+      "normalized_uncertainty": [
+        0.0385,
+        0.0563,
+        0.0471,
+        0.0649
+      ],
+      "absolute_values_MPa": [
+        1402,
+        1377,
+        1332,
+        1136
+      ],
+      "absolute_uncertainty_MPa": [
+        54,
+        79,
+        66,
+        91
+      ],
       "digitization_method": "tabulated"
     },
     "tensile_modulus": {
-      "test_standard": "ASTM D3039",
-      "test_config": {"loading_direction_deg": 0, "temperature_C": 23, "n_specimens_per_point": 5},
-      "void_content_pct": [0.2, 0.5, 1.0, 1.5, 2.0, 2.5],
-      "normalized_values": [1.000, 0.998, 0.995, 0.990, 0.985, 0.980],
+      "test_standard": "ASTM D3039/D3039M",
+      "test_config": {
+        "loading_direction_deg": 0,
+        "n_specimens_per_point": 5
+      },
+      "void_content_pct": [
+        0.8,
+        2.2,
+        4.0,
+        9.3
+      ],
+      "void_content_uncertainty": [
+        0.2,
+        null,
+        0.3,
+        0.8
+      ],
+      "normalized_values": [
+        1.0,
+        1.0019,
+        0.9966,
+        0.9796
+      ],
+      "normalized_uncertainty": [
+        0.0078,
+        0.0137,
+        0.0147,
+        0.0126
+      ],
+      "absolute_values_MPa": [
+        114670,
+        114890,
+        114280,
+        112330
+      ],
+      "absolute_uncertainty_MPa": [
+        890,
+        1570,
+        1690,
+        1440
+      ],
       "digitization_method": "tabulated"
     },
     "transverse_tensile_strength": {
-      "test_standard": "ASTM D3039",
-      "test_config": {"loading_direction_deg": 90, "temperature_C": 23, "n_specimens_per_point": 5},
-      "void_content_pct": [0.2, 0.5, 1.0, 1.5, 2.0, 2.5],
-      "normalized_values": [1.000, 0.970, 0.920, 0.860, 0.790, 0.710],
+      "test_standard": "ASTM D3039/D3039M",
+      "test_config": {
+        "loading_direction_deg": 90,
+        "n_specimens_per_point": 8
+      },
+      "void_content_pct": [
+        0.8,
+        2.2,
+        4.0,
+        9.3
+      ],
+      "void_content_uncertainty": [
+        0.2,
+        null,
+        0.3,
+        0.8
+      ],
+      "normalized_values": [
+        1.0,
+        0.9141,
+        0.8359,
+        0.6338
+      ],
+      "normalized_uncertainty": [
+        0.0556,
+        0.0581,
+        0.0657,
+        0.0707
+      ],
+      "absolute_values_MPa": [
+        39.6,
+        36.2,
+        33.1,
+        25.1
+      ],
+      "absolute_uncertainty_MPa": [
+        2.2,
+        2.3,
+        2.6,
+        2.8
+      ],
       "digitization_method": "tabulated"
     },
     "transverse_tensile_modulus": {
-      "test_standard": "ASTM D3039",
-      "test_config": {"loading_direction_deg": 90, "temperature_C": 23, "n_specimens_per_point": 5},
-      "void_content_pct": [0.2, 0.5, 1.0, 1.5, 2.0, 2.5],
-      "normalized_values": [1.000, 0.990, 0.970, 0.950, 0.925, 0.895],
+      "test_standard": "ASTM D3039/D3039M",
+      "test_config": {
+        "loading_direction_deg": 90,
+        "n_specimens_per_point": 8
+      },
+      "void_content_pct": [
+        0.8,
+        2.2,
+        4.0,
+        9.3
+      ],
+      "void_content_uncertainty": [
+        0.2,
+        null,
+        0.3,
+        0.8
+      ],
+      "normalized_values": [
+        1.0,
+        0.9745,
+        0.9448,
+        0.8631
+      ],
+      "normalized_uncertainty": [
+        0.0163,
+        0.0255,
+        0.0266,
+        0.0327
+      ],
+      "absolute_values_MPa": [
+        9790,
+        9540,
+        9250,
+        8450
+      ],
+      "absolute_uncertainty_MPa": [
+        160,
+        250,
+        260,
+        320
+      ],
       "digitization_method": "tabulated"
     }
   },
-  "notes": "6 porosity levels controlled via molding pressure. Both longitudinal and transverse measurements."
+  "notes": "One point per plaque group, the mean of 5 (longitudinal) or 8 (transverse) specimens; normalized_uncertainty is the standard deviation (n - 1) over the average of the 0.8 % group. Voids come from the compression-moulding pressure, everything else in the cure kept (6 C/min to 180 C, 2 h): 0.5, 0.3, 0.1 and 0.01 MPa gave 0.8, 2.2, 4 and 9.3 %. Values are divided by the 0.8 % group, the least porous one made; there is no void-free laminate. Confounds: the 0.8 % longitudinal specimens are 16 plies (2.03 mm), all others 12 (1.53 mm); the 0.8 % of the 12-ply transverse specimens is the figure given for group A, which the void section describes as the 16-ply laminate; pressure also changes the void type (mostly voids of 5 to 10 um inside the tows, plus larger ones between plies, more of both at low pressure). The fibre content is 'about 49 %' for all the samples, by image analysis, and Table 1 gives one thickness per layup whatever the pressure, so nothing shows that the porous plaques were thicker or poorer in fibres; how the thickness of the specimens was taken for the stresses is not said. The longitudinal modulus falls by 2 % at 9.3 % voids, close to its scatter (the paper: not affected). Test conditions: room temperature, 1 mm/min, 50 mm (2 in) extensometer, tapered tabs whose adhesive was cured 15 h at 150 C on the specimens. The strain range of the modulus is not given (the transverse curves of Fig. 11 bend from the start). Not data and left out: the dashed lines of Figs. 10 and 12 (linear fits) and the rule-of-mixtures and Mori-Tanaka/finite-element moduli of Table 6."
 }

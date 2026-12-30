@@ -1,0 +1,95 @@
+{
+  "reference": "Liu, H., Cui, H., Wen, W., Su, X., Kang, H., & Engler-Pinto, C. (2018). The effect of voids on the quasi-static tensile properties of carbon fiber/polymer-laminated composites. Journal of Composite Materials, 52(15), 1997-2015.",
+  "doi": "10.1177/0021998317737827",
+  "data_source": "Table 4 (p. 2009): the printed void content, average and standard deviation of each group, laminates [0/+-45/0/90]_s. Checked against the individual specimen values of the same table: every average and standard deviation is reproduced. The text (p. 2006) repeats 523 and 415 MPa for 0.6 and 8.9 % voids",
+  "material": {
+    "fiber": "T300",
+    "matrix": "924 epoxy",
+    "fiber_volume_fraction": 0.49,
+    "n_plies": 10,
+    "ply_angles": [
+      0,
+      45,
+      -45,
+      0,
+      90,
+      90,
+      0,
+      -45,
+      45,
+      0
+    ],
+    "layup_name": "[0/+-45/0/90]_s, 1.26 mm"
+  },
+  "porosity_measurement": "digital microscopy: area fraction of the voids in binarized optical micrographs (200x, 136 pixels per 100 um) of polished 10 mm x 10 mm sections cut at random positions of the plaque, three images per section",
+  "baseline_porosity_pct": 0.6,
+  "properties": {
+    "tensile_strength": {
+      "test_standard": "ASTM D3039/D3039M",
+      "test_config": {
+        "loading_direction_deg": 0,
+        "n_specimens_per_point": 5
+      },
+      "void_content_pct": [
+        0.6,
+        3.8,
+        8.9
+      ],
+      "normalized_values": [
+        1.0,
+        0.9197,
+        0.7935
+      ],
+      "normalized_uncertainty": [
+        0.0325,
+        0.0459,
+        0.0287
+      ],
+      "absolute_values_MPa": [
+        523,
+        481,
+        415
+      ],
+      "absolute_uncertainty_MPa": [
+        17,
+        24,
+        15
+      ],
+      "digitization_method": "tabulated"
+    },
+    "tensile_modulus": {
+      "test_standard": "ASTM D3039/D3039M",
+      "test_config": {
+        "loading_direction_deg": 0,
+        "n_specimens_per_point": 5
+      },
+      "void_content_pct": [
+        0.6,
+        3.8,
+        8.9
+      ],
+      "normalized_values": [
+        1.0,
+        0.98,
+        0.9399
+      ],
+      "normalized_uncertainty": [
+        0.0086,
+        0.0113,
+        0.0104
+      ],
+      "absolute_values_MPa": [
+        54900,
+        53800,
+        51600
+      ],
+      "absolute_uncertainty_MPa": [
+        470,
+        620,
+        570
+      ],
+      "digitization_method": "tabulated"
+    }
+  },
+  "notes": "One point per plaque, the mean of 5 specimens; normalized_uncertainty is the standard deviation (n - 1) over the average of the 0.6 % group. Voids come from the compression-moulding pressure: Table 1 lists 0.01, 0.1 and 0.5 MPa for this layup; that they gave 8.9, 3.8 and 0.6 % in that order is inferred from the unidirectional laminates (9.3, 4 and 0.8 %). Values are divided by the 0.6 % group, the least porous one made; there is no void-free laminate. The spread of the void contents is not given for this layup. The fibre content is 'about 49 %' for the unidirectional samples by image analysis, and the value used in the paper's model of this laminate. Table 1 gives one thickness whatever the pressure; how the thickness of the specimens was taken for the stresses is not said. The strengths are ultimate loads: the +-45 and 90 plies crack and delaminate first, and the paper sees earlier delamination at higher void content. Test conditions as for the unidirectional specimens (1 mm/min, 50 mm extensometer) with glass/epoxy tabs, 25 mm wide, 75 mm between the tabs. Not data and left out: the predicted stress-strain curves of Fig. 19 and the damaged-element counts of Fig. 20 (finite-element model). Same study and prepreg as the unidirectional file, so the two are not independent."
+}
