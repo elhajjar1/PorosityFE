@@ -384,7 +384,10 @@ strength and modulus, plus 8 interlaminar-toughness ones,
 `russell_street_1982`, `vorobyev_2020`, `carraro_2015_0deg` and
 `carraro_2015_45deg`, whose MAE is reported apart from the strength
 headline), schema-validated against
-`validation/schemas/validation_dataset_schema.json`. The datasets are
+`validation/schemas/validation_dataset_schema.json`. Every dataset has a
+fixed letter (`validation/dataset_register.json`, listed in `validation/DATASETS.md`): use the letter
+whenever you report on a dataset, give a new one the next letter, and never reuse one (a dataset that leaves
+keeps its entry as `'removed'`). The datasets are
 tracked in the repository (it is where they are backed up), and CI runs
 the validation tests against them. The PyInstaller spec bundles them into
 the CLI executable so end users get an offline-runnable validator. `validate_porosity_cli.py` calls

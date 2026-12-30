@@ -104,6 +104,25 @@ def load_dataset(path: str) -> Dict[str, Any]:
     return data
 
 
+_REGISTER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                              'dataset_register.json')
+
+
+def load_dataset_register() -> list:
+    """The bundled datasets by letter, in the order they were registered.
+
+    Each entry has the ``letter`` (``'A'`` to ``'Z'``, then ``'AA'``...), the
+    ``dataset`` (the file name without ``.json``) and ``source``, how the numbers
+    of the file stand to the paper it cites: ``'checked'`` (read from its tables,
+    figures or text), ``'not checked'`` or ``'does not match'``. A letter stays with
+    its dataset: a new one takes the next letter at the end, and one that leaves
+    the database keeps its entry with ``source`` ``'removed'``, so no letter is
+    used twice.
+    """
+    with open(_REGISTER_PATH, encoding='utf-8') as f:
+        return json.load(f)
+
+
 # Mapping from a dataset's (fiber, matrix) pair to a named preset in
 # ``porosity_fe_analysis.MATERIALS``.  Every dataset shipped under
 # ``validation/datasets/`` MUST have an entry here; ``resolve_material`` now
@@ -1477,6 +1496,17 @@ def _coefficient_report_lines(results: Dict[str, Any]) -> list:
     return lines + ['']
 
 
+def _register_report_lines(names) -> list:
+    """The table of the registered datasets among ``names``, by letter; empty
+    when there is none (a folder of the user's own)."""
+    entries = [e for e in load_dataset_register() if e['dataset'] in names]
+    if not entries:
+        return []
+    return ['## Datasets by letter', '',
+            '| Letter | Dataset | Numbers against the paper |', '|---|---|---|',
+            *(f"| {e['letter']} | {e['dataset']} | {e['source']} |" for e in entries), '']
+
+
 def _toughness_report_lines(results: Dict[str, Any]) -> list:
     """The Markdown section of the interlaminar toughness entries, separate
     from the strength / modulus headline; empty without such entries."""
@@ -1815,6 +1845,7 @@ def generate_master_report(results: Dict[str, Any], output_dir: str = None,
             '',
         ])
         md_lines.extend(_range_report_lines(results))
+    md_lines.extend(_register_report_lines(results))
 
     md_lines.extend([
         '## Per-(dataset, property) breakdown',

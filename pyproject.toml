@@ -75,7 +75,7 @@ py-modules = ["porosity_fe_analysis", "app", "validate_porosity_cli"]
 packages = ["porosity_fe", "porosity_fe.fe", "porosity_fe.methods", "porosity_app", "porosity_app.tabs", "validation"]
 
 [tool.setuptools.package-data]
-validation = ["datasets/*.json", "schemas/*.json"]
+validation = ["dataset_register.json", "datasets/*.json", "schemas/*.json"]
 "*" = ["py.typed"]
 
 [tool.pytest.ini_options]

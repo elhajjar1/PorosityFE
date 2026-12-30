@@ -65,6 +65,11 @@ reject it.
    extras: `doi`, `data_source`, `porosity_measurement`,
    `baseline_porosity_pct`, `notes`.
 
+   Then add the dataset at the end of `validation/dataset_register.json` with the
+   next free letter (never one used before) and to the table of
+   `validation/DATASETS.md`; `source` is `checked` only when the numbers were read from
+   the paper itself, and `data_source` says where.
+
 3. **Validate the JSON against the schema before saving** (the runner
    will reject it otherwise — see `validation/validate_all.py:load_dataset`):
    ```bash

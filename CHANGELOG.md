@@ -12,6 +12,10 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **The validation datasets have letters**, A to AI, that stay with them: a new dataset takes
+  the next one and none is used twice. `validation/DATASETS.md` lists them with what each measures
+  and whether its numbers were checked against the paper; the detail report of
+  `validate_porosity` has the same table (`validation.validate_all.load_dataset_register`).
 - **Zhang et al. (2026) examined and described, not entered as data.** Four vacuum-bag
   fabric laminates whose bending strength does not follow their void content, and whose
   flexural moduli show how much the entered thickness matters (research page and
