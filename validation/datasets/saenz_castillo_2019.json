@@ -1,0 +1,42 @@
+{
+  "reference": "Saenz-Castillo, D., García-Martínez, V., Calvo, S., Rodriguez-Lence, F., & Güemes, A. (2019). Critical void content of CF/PEEK thermoplastic composites: impact on NDT and mechanical properties. 22nd International Conference on Composite Materials (ICCM22), Melbourne.",
+  "doi": "10.5281/zenodo.15436020",
+  "data_source": "Tables 1 and 2 (void content and in-plane shear strength) and Fig. 7 (shear modulus, read from the bars at about 0.01 GPa), laminates HP400_1.5, HP400 and HP400_0.2",
+  "material": {
+    "fiber": "AS4",
+    "matrix": "PEEK (thermoplastic)",
+    "fiber_volume_fraction": 0.59,
+    "n_plies": 16,
+    "ply_angles": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "layup_name": "[+45/-45]_4S tension coupons, reduced to the lamina in-plane shear properties"
+  },
+  "porosity_measurement": "matrix digestion (EN 2564), three samples per laminate",
+  "baseline_porosity_pct": 0.6,
+  "properties": {
+    "shear_strength": {
+      "test_standard": "EN 6031 (+/-45 tension)",
+      "test_config": {
+        "n_specimens_per_point": 6
+      },
+      "void_content_pct": [0.6, 1.0, 2.7],
+      "void_content_uncertainty": [0.8, 0.3, 0.9],
+      "normalized_values": [1.0, 0.9917, 1.0079],
+      "normalized_uncertainty": [0.0882, 0.0662, 0.027],
+      "absolute_values_MPa": [181.4, 179.9, 182.83],
+      "absolute_uncertainty_MPa": [16, 12, 4.9],
+      "digitization_method": "tabulated"
+    },
+    "shear_modulus": {
+      "test_standard": "EN 6031 (+/-45 tension)",
+      "test_config": {
+        "n_specimens_per_point": 6
+      },
+      "void_content_pct": [0.6, 1.0, 2.7],
+      "void_content_uncertainty": [0.8, 0.3, 0.9],
+      "normalized_values": [1.0, 0.9558, 1.0022],
+      "absolute_values_MPa": [4520, 4320, 4530],
+      "digitization_method": "webplotdigitizer"
+    }
+  },
+  "notes": "APC-2 tape, hot-pressed at 400 C at 1.5, 0.7 and 0.2 MPa (Fig. 2), the only series of the paper in which the consolidation temperature is held. The others reach their void contents by changing the temperature from 340 C, below the melting point (343 C), to 500 C, where the resin degrades, so voids and matrix change together; they are left out: vacuum bag in an oven (0.8 to 14.5 % voids, 222 to 33 MPa), hot press 340 to 500 C (0.8 to 9.0 %, 204 to 51 MPa) and laser tape placement (1.6 to 2.9 %, 148 to 190 MPa). The paper finds no loss of strength in the hot-pressed laminates up to 2.3 % voids. ply_angles is given in the lamina axes ([0]_16), as in cinquin_2007_shear. The fibre volume fraction follows from the 34 % resin by weight with 1.79 and 1.30 g/cm3."
+}

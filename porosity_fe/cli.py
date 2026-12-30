@@ -130,6 +130,17 @@ _FE_LOADINGS = ('compression', 'tension', 'shear', 'ilss',
                 'flexure_3pt', 'flexure_4pt')
 
 
+def _parse_coef_cov(text: str) -> float | str:
+    """``--uq-coef-cov``: a number or ``'studies'``."""
+    if text == 'studies':
+        return text
+    try:
+        return float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"expected a number or 'studies', got {text!r}") from None
+
+
 def _parse_layup_option(text: str | None):
     """``--layup`` as the layup the solvers take: ``'QI'`` (also for no
     option), ``'UD'``, or the ply angles of laminate notation."""
@@ -654,10 +665,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--uq-samples", type=int, default=500, metavar="N",
         help="Latin-hypercube draws per loading mode.")
     uq.add_argument(
-        "--uq-coef-cov", type=float, default=0.10, metavar="COV",
+        "--uq-coef-cov", type=_parse_coef_cov, default=0.10, metavar="COV",
         help=("CoV of the knockdown law's calibration coefficient, as a "
-              "fraction (0.10 = 10%%). The default is an assumed value; this "
-              "is usually the dominant term."))
+              "fraction (0.10 = 10%%), or 'studies' for the scatter between "
+              "the published studies of the validation database (0.31 to 0.74 "
+              "by mode), for a laminate without tests of its own. The default "
+              "is an assumed value; this is usually the dominant term."))
     uq.add_argument(
         "--uq-vp-cov", type=float, default=0.10, metavar="COV",
         help=("CoV of the measured mean porosity, as a fraction of it "

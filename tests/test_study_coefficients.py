@@ -1,0 +1,252 @@
+"""What each published study says about the empirical laws: the headline split at
+the calibrated void content, the coefficient of every study, and the uncertainty
+band that takes their scatter (``coef_cov='studies'``).
+"""
+
+import re
+from pathlib import Path
+
+import numpy as np
+import pytest
+from scipy.stats import norm, qmc
+
+from porosity_fe import Calibration, MATERIALS, fit_knockdown, propagate_uncertainty
+from validation import validate_all as va
+
+ROOT = Path(__file__).resolve().parents[1]
+PROPERTY = {mode: prop for prop, mode in va._PROPERTY_TO_MODE.items()}
+
+
+@pytest.fixture(scope='module')
+def results():
+    return va.run_all_datasets()
+
+
+@pytest.fixture(scope='module')
+def studies(results):
+    return va.study_coefficients(results)
+
+
+# ----------------------------------------------------------------------
+# The headline within and beyond the calibrated void content
+# ----------------------------------------------------------------------
+
+class TestSplit:
+    def test_by_hand(self):
+        entry = {'vp_pcts': [0.0, 2.0, 5.0, 8.0], 'experimental': [1.0, 0.8, 0.5, 0.4],
+                 'predicted': [1.0, 0.88, 0.5, 0.6], 'baseline': [True, False, False, False],
+                 'mae': 20.0, 'n_points': 3}
+        tough = dict(entry, mae=99.0)
+        split = va.summarize_mae_by_range({
+            'a': {'ilss': entry, 'G_Ic': tough}, 'b': {'error': 'unreadable'},
+            'c': {'ilss': {'skipped': 'no model'}}})
+        assert split['bound_pct'] == 5.0
+        assert split['within']['property_weighted_mae'] == pytest.approx(5.0)
+        assert split['beyond']['property_weighted_mae'] == pytest.approx(50.0)
+        assert (split['within']['n_points'], split['beyond']['n_points']) == (2, 1)
+        assert set(split['by_property']) == {'ilss'}
+        assert split['by_property']['ilss']['beyond'] == {
+            'mae': pytest.approx(50.0), 'n_entries': 1}
+
+    def test_nothing_beyond(self):
+        entry = {'vp_pcts': [0.0, 2.0], 'experimental': [1.0, 0.8], 'predicted': [1.0, 0.8],
+                 'baseline': [True, False], 'mae': 0.0, 'n_points': 1}
+        split = va.summarize_mae_by_range({'a': {'ilss': entry}})
+        assert split['beyond']['n_entries'] == 0
+        assert np.isnan(split['by_property']['ilss']['beyond']['mae'])
+        assert va._range_report_lines({'a': {'ilss': entry}}) == []
+
+    def test_database(self, results):
+        """The README's two rows. Every scored point is on one side."""
+        split = va.summarize_mae_by_range(results)
+        sides = split['within'], split['beyond']
+        assert [s['n_entries'] for s in sides] == [50, 21]
+        assert [s['n_points'] for s in sides] == [238, 118]
+        assert sum(s['n_points'] for s in sides) == va.summarize_mae(results)['n_points']
+        assert [round(s['property_weighted_mae'], 1) for s in sides] == [5.7, 13.3]
+        rows = re.findall(r'^\| (?:Up to 5 % voids|Beyond) \((\d+)\) \| \*\*([\d.]+)%\*\* \| (\d+)'
+                          r' \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|',
+                          (ROOT / 'README.md').read_text(encoding='utf-8'), re.M)
+        for row, side, summary in zip(rows, ('within', 'beyond'), sides, strict=True):
+            assert [float(x) for x in row] == pytest.approx(
+                [summary['n_points'], summary['property_weighted_mae'], summary['n_entries']]
+                + [split['by_property'][p][side]['mae'] for p in (
+                    'ilss', 'compression_strength', 'transverse_tensile_strength')], abs=0.051)
+
+    def test_points_above_the_law(self, results):
+        """'79 of the 109 measured strengths are above the law', and how far the
+        others are below it."""
+        above, below = 0, []
+        for name, entries in results.items():
+            for prop in set(entries) & set(va._PROPERTY_TO_MODE):
+                e = entries[prop]
+                for v, m, p in zip(e['vp_pcts'], e['experimental'], e['predicted'], strict=True):
+                    if v > va.CALIBRATED_VP_PCT:
+                        above += m > p
+                        if m <= p:
+                            below.append((round(p - m, 2), name))
+        assert (above, len(below)) == (79, 30)
+        assert max(below) == (0.15, 'goodwin_1997_5h')
+        others = [b for b in below if b[1] != 'goodwin_1997_5h']
+        assert max(others) == (0.08, 'wang_2022')
+        assert max(b for b in others if b[1] != 'wang_2022')[0] == 0.03
+
+    def test_report(self, results):
+        lines = '\n'.join(va._range_report_lines(results))
+        assert '- Up to 5 % voids: **5.74%** (n=50 entries, 238 points)' in lines
+        assert '| ilss | 5.07% (11) | 16.41% (8) |' in lines
+
+
+# ----------------------------------------------------------------------
+# The coefficient each study supports
+# ----------------------------------------------------------------------
+
+class TestCoefficients:
+    @pytest.mark.parametrize('model, law', [
+        ('judd_wright', lambda v: np.exp(-9.0 * v)), ('power_law', lambda v: (1 - v) ** 9.0),
+        ('linear', lambda v: 1 - 9.0 * v)])
+    def test_recovers_the_law(self, model, law):
+        """Two points and four, with points beyond the bound that must not count."""
+        for vp in ([1.0, 4.0, 9.0], [0.0, 1.0, 3.0, 5.0, 8.0]):
+            y = 0.9 * law(np.array(vp) / 100)
+            y[-1] = 1.0
+            entry = {'vp_pcts': vp, 'experimental': y.tolist()}
+            m = va.study_coefficients({'x': {'ilss': entry}, 'bad': {'error': 'no'}}, model)['ilss']
+            study = m['studies']['x']
+            assert study['coefficient'] == pytest.approx(9.0, rel=1e-9)
+            assert study['n_points'] == len(vp) - 1 and study['max_vp_pct'] == vp[-2]
+            assert (study['standard_error'] is None) == (len(vp) == 3)
+            assert m['cov'] == pytest.approx(abs(9.0 / m['calibrated'] - 1.0))
+            assert np.isnan(m['std'])
+
+    def test_a_study_without_two_void_contents_is_left_out(self):
+        entry = {'vp_pcts': [0.0, 7.0, 8.0], 'experimental': [1.0, 0.7, 0.6]}
+        m = va.study_coefficients({'x': {'ilss': entry}})['ilss']
+        assert m['studies'] == {} and np.isnan(m['mean']) and np.isnan(m['cov'])
+        assert va._coefficient_report_lines({'x': {'ilss': entry}}) == []
+
+    def test_unknown_model(self):
+        with pytest.raises(ValueError, match='judd_wright'):
+            va.study_coefficients({}, 'cubic')
+
+    def test_is_the_fit_of_the_package(self, results, studies):
+        e = results['wen_2023']['ilss']
+        fit = fit_knockdown(np.array(e['vp_pcts']) / 100, e['experimental'])
+        assert studies['ilss']['studies']['wen_2023']['coefficient'] == fit.coefficient
+
+    def test_shipped_scatter_is_the_database_s(self, studies):
+        """``Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV``. A new dataset moves it:
+        update the table (it changes no knockdown) and the documentation."""
+        assert Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV == {
+            mode: pytest.approx(m['cov'], abs=0.0051) for mode, m in studies.items()}
+        assert {mode: m['calibrated'] for mode, m in studies.items()} == \
+            Calibration.JUDD_WRIGHT_ALPHA_QI
+
+    def test_documented_table(self, studies):
+        """The table of the empirical theory page."""
+        page = (ROOT / 'docs' / 'theory' / 'empirical.md').read_text(encoding='utf-8')
+        page = page.split('## What each study supports', 1)[1]
+        rows = re.findall(r'^\| `(\w+)` \| ([\d.]+) \| (\d+) \| (-?[\d.]+) to ([\d.]+) \| '
+                          r'([\d.]+) ± ([\d.]+) \| ([\d.]+) \|', page, re.M)
+        assert {r[0] for r in rows} == set(studies)
+        for mode, *numbers in rows:
+            m = studies[mode]
+            fitted = [s['coefficient'] for s in m['studies'].values()]
+            assert [float(x) for x in numbers] == pytest.approx(
+                [m['calibrated'], len(fitted), min(fitted), max(fitted), m['mean'], m['std'],
+                 m['cov']], abs=0.051), mode
+
+    def test_report(self, results):
+        lines = '\n'.join(va._coefficient_report_lines(results))
+        assert '| compression | 6.9 | 7.4 | 2.6 | uhl_1988 3.1 ± 0.1, ' in lines
+        assert 'nettles_2013 8.8 (two points)' in lines
+
+
+# ----------------------------------------------------------------------
+# The band with the scatter between the studies
+# ----------------------------------------------------------------------
+
+class TestBand:
+    def test_is_the_number_of_the_table(self):
+        kw = dict(material='T800_epoxy', mode='shear', vp_cov=0.1, n_samples=60, method='lhs',
+                  seed=3)
+        a = propagate_uncertainty(0.03, coef_cov='studies', **kw)
+        b = propagate_uncertainty(0.03, coef_cov=0.67, **kw)
+        assert a['knockdown'] == b['knockdown'] and a['nominal'] == b['nominal']
+        assert (a['coef_cov'], a['coef_cov_source']) == (0.67, 'studies')
+        assert 'coef_cov_source' not in b
+
+    @pytest.mark.parametrize('kw, words', [
+        (dict(coef_cov='papers'), "or 'studies'"),
+        (dict(coef_cov='studies', model='linear'), "known for the 'judd_wright' law"),
+        (dict(coef_cov='studies', mode='mode_I_toughness'), "known for the 'judd_wright' law")])
+    def test_refused(self, kw, words):
+        with pytest.raises(ValueError, match=words):
+            propagate_uncertainty(0.03, MATERIALS['T800_epoxy'], n_samples=5, **kw)
+
+    def test_command_line(self, tmp_path):
+        import json
+
+        from porosity_fe.cli import main
+        assert main(['--vp', '0.03', '--uq', '--uq-samples', '30', '--uq-coef-cov', 'studies',
+                     '--configs', 'uniform_spherical', '--output-dir', str(tmp_path)]) == 0
+        found = json.loads(next(tmp_path.glob('porosity_uq_*.json')).read_text())['uq']
+        assert {m: u['coef_cov'] for m, u in found.items()} == \
+            Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV
+        with pytest.raises(SystemExit):
+            main(['--uq', '--uq-coef-cov', 'wide'])
+
+    @pytest.fixture(scope='class')
+    @staticmethod
+    def coverage(results, studies):
+        """Share of the measured strengths up to 5 % voids inside the 5 to 95 %
+        band, by mode: ``[points, default, default and strength scatter,
+        'studies', 'studies' and strength scatter]``. The last two leave the
+        study they are compared with out of the scatter."""
+        z = norm.ppf(qmc.Sobol(3, seed=0).random(2 ** 13)).T
+        s_vp, s_strength = (np.sqrt(np.log1p(c ** 2)) for c in (0.10, 0.05))
+
+        def band(alpha, cov, vp, base, strength):
+            a = alpha * np.exp(np.sqrt(np.log1p(cov ** 2)) * z[0])
+            kept = np.exp(-a * (vp * np.exp(s_vp * z[1]) - base))
+            return np.percentile(kept * np.exp(strength * s_strength * z[2]), [5, 95])
+
+        table = {}
+        for mode, m in studies.items():
+            alpha, count = m['calibrated'], np.zeros(5)
+            for name in m['studies']:
+                others = np.array([s['coefficient'] for k, s in m['studies'].items() if k != name])
+                left_out = np.sqrt(np.mean((others / alpha - 1.0) ** 2))
+                e = results[name][PROPERTY[mode]]
+                base = va.load_dataset(str(ROOT / 'validation' / 'datasets' / f'{name}.json')
+                                       ).get('baseline_porosity_pct', 0.0) / 100
+                for v, x, b in zip(e['vp_pcts'], e['experimental'], e['baseline'], strict=True):
+                    if not b and v <= va.CALIBRATED_VP_PCT:
+                        count[0] += 1
+                        for i, (cov, strength) in enumerate(
+                                [(0.1, 0), (0.1, 1), (left_out, 0), (left_out, 1)], start=1):
+                            low, high = band(alpha, cov, v / 100, base, strength)
+                            count[i] += low <= x <= high
+            table[mode] = count
+        return table
+
+    def test_holds_the_studies_it_has_not_seen(self, coverage):
+        total = np.sum(list(coverage.values()), axis=0)
+        share = total[1:] / total[0]
+        assert total[0] == 171
+        assert share == pytest.approx([0.53, 0.81, 0.84, 0.92], abs=0.015)
+
+    def test_documented_table(self, coverage):
+        """The table of docs/research.md, to a point or so of sampling."""
+        page = (ROOT / 'docs' / 'research.md').read_text(encoding='utf-8')
+        names = {'Tension': 'tension', 'Compression': 'compression', 'In-plane shear': 'shear',
+                 'Interlaminar shear': 'ilss', 'Transverse tension': 'transverse_tension'}
+        rows = re.findall(r'^\| ([\w -]+) \| (\d+) \| (\d+) % \| (\d+) % \| (\d+) % \| (\d+) % \|',
+                          page, re.M)
+        rows = {r[0]: [float(x) for x in r[1:]] for r in rows if r[0] in names}
+        assert set(rows) == set(names)
+        for name, row in rows.items():
+            count = coverage[names[name]]
+            assert row[0] == count[0]
+            assert np.array(row[1:]) / 100 == pytest.approx(
+                count[1:] / count[0], abs=1.01 / count[0] + 0.005), name

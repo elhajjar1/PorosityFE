@@ -218,6 +218,7 @@ def main(argv=None) -> int:
             run_all_datasets_fe,
             summarize_fe_mae,
             summarize_mae,
+            summarize_mae_by_range,
             summarize_toughness_mae,
         )
     except ImportError as e:
@@ -312,6 +313,14 @@ def main(argv=None) -> int:
             f"{summary['point_weighted_mae']:.2f}%  "
             f"(n={summary['n_points']} individual data points)"
         )
+        split = summarize_mae_by_range(results)
+        if split['within']['n_entries'] and split['beyond']['n_entries']:
+            print(f"  up to {split['bound_pct']:g} % voids (calibrated):     "
+                  f"{split['within']['property_weighted_mae']:.2f}%  "
+                  f"(n={split['within']['n_entries']} entries)")
+            print(f"  beyond it (extrapolated):       "
+                  f"{split['beyond']['property_weighted_mae']:.2f}%  "
+                  f"(n={split['beyond']['n_entries']} entries)")
         print(f"Best MAE:            {summary['best_mae']:.2f}%")
         print(f"Worst MAE:           {summary['worst_mae']:.2f}%")
 

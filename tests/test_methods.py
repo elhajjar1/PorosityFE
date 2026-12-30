@@ -136,21 +136,23 @@ class TestTheRule:
         return {name: np.mean(v, axis=0) for name, v in found.items()}
 
     def test_established_beats_assuming_no_effect(self, errors):
-        """The strengths by far, the in-plane moduli by less; the README has the
-        numbers."""
+        """The strengths by more than the in-plane moduli; the README has the
+        numbers. In shear and transverse tension the error is little more than halved."""
         table = _page('README.md').split('Assuming no effect of voids |\n', 1)[1]
         rows = [[float(x) for x in re.findall(r'([\d.]+)%', line)]
-                for line in table.splitlines()[1:10]]
-        names = ['ilss', 'tensile_strength', 'tensile_modulus', 'transverse_tensile_modulus',
-                 'transverse_tensile_strength', 'flexural_modulus', 'compression_strength',
-                 'shear_strength', 'shear_modulus']
+                for line in table.splitlines()[1:11]]
+        names = ['ilss', 'tensile_strength', 'tensile_modulus', 'compression_modulus',
+                 'transverse_tensile_modulus', 'transverse_tensile_strength',
+                 'flexural_modulus', 'compression_strength', 'shear_strength', 'shear_modulus']
         for name, row in zip(names, rows, strict=True):
             assert errors[name][:2] == pytest.approx(row, abs=0.051), name
-            if name.endswith('strength') or name == 'ilss':
-                assert errors[name][0] < 0.5 * errors[name][1]
             assert errors[name][0] < errors[name][1]
             if name != 'flexural_modulus':
                 assert errors[name][2] > 0.5 * errors[name][3], name
+        assert {name: errors[name][0] / errors[name][1] for name in names
+                if name.endswith('strength') or name == 'ilss'} == pytest.approx({
+            'ilss': 0.246, 'tensile_strength': 0.266, 'compression_strength': 0.341,
+            'shear_strength': 0.532, 'transverse_tensile_strength': 0.576}, abs=0.005)
 
     def test_the_flexural_modulus_misses_most_of_the_loss(self, errors):
         """Why it is a research method. If this fails the model has improved."""

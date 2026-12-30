@@ -770,9 +770,14 @@ def _build_uq_expander(result: dict):
                 "Draws", min_value=50, max_value=5000, value=500, step=50,
                 key="uq_samples")
         with c2:
+            studies = st.checkbox(
+                "Coefficient CoV from published studies", key="uq_studies",
+                help="Takes the scatter of the coefficient between the published studies of the "
+                     "validation database, for a laminate you have no tests of. The band then "
+                     "covers that the law may not fit this laminate.")
             coef_cov = st.number_input(
                 "Coefficient CoV", min_value=0.0, max_value=1.0, value=0.10,
-                step=0.01, key="uq_coef_cov",
+                step=0.01, key="uq_coef_cov", disabled=studies,
                 help="Coefficient of variation of the coefficient, as a fraction: 0.10 means 10 %.")
             vp_cov = st.number_input(
                 "Porosity CoV", min_value=0.0, max_value=1.0, value=0.10,
@@ -783,7 +788,8 @@ def _build_uq_expander(result: dict):
                 "Strength CoV", min_value=0.0, max_value=1.0, value=0.05,
                 step=0.01, key="uq_strength_cov",
                 help="Coefficient of variation of the pristine strength, as a fraction: 0.10 means 10 %.")
-        params = (_config_to_key(cfg), mode, int(n_samples), float(coef_cov),
+        params = (_config_to_key(cfg), mode, int(n_samples),
+                  "studies" if studies else float(coef_cov),
                   float(vp_cov), float(strength_cov))
         if st.button("Run uncertainty analysis", key="uq_run"):
             st.session_state["uq_params"] = params
@@ -801,6 +807,8 @@ def _build_uq_expander(result: dict):
                   delta_color="off")
         m3.metric("Knockdown p95", f"{kd['p95']:.3f}", f"{fs['p95']:.0f} MPa",
                   delta_color="off")
+        if studies:
+            st.caption(f"Coefficient CoV between the published studies: {uq['coef_cov']:.2f}.")
         _show_figure(plot_uq(uq), f"knockdown_uq_{mode}", "dl_png_uq")
         ranking = uq["sensitivity"]["failure_stress"]
         st.markdown("**Which inputs drive the failure stress**")

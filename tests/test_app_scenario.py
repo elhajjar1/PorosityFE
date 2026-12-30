@@ -111,6 +111,15 @@ class TestRunAnalysis:
         assert res["knockdown"]["percentiles"] == plain["knockdown"]["percentiles"]
         assert res["failure_stress"]["percentiles"] == plain["failure_stress"]["percentiles"]
 
+    def test_uncertainty_with_the_scatter_between_studies(self):
+        key = app_config._config_to_key(_cfg())
+        run = app_runners.run_uq_cached.__wrapped__
+        res, _ = run(key, "shear", 32, "studies", 0.1, 0.05)
+        assert (res["coef_cov"], res["coef_cov_source"]) == (0.67, "studies")
+        low, high = res["knockdown"]["percentiles"]["p5"], res["knockdown"]["percentiles"]["p95"]
+        narrow = run(key, "shear", 32, 0.1, 0.1, 0.05)[0]["knockdown"]["percentiles"]
+        assert low < narrow["p5"] and high > narrow["p95"]
+
     def test_convergence_check_refuses_a_custom_plate(self, custom_result, plain_result):
         assert "standard 50 x 20 mm coupon" in \
             app_convergence.convergence_unavailable_reason(custom_result)

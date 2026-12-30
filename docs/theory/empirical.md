@@ -61,8 +61,8 @@ through 1 at its least porous coupons, gives $\alpha = 6.95$ and $4.21$, close t
 the tabulated values; with a free intercept
 ({func}`~porosity_fe.fit_knockdown`) it gives $7.21$ and $4.29$. The dataset has no
 shear or ILSS strengths: the repository does not record what the values of those
-two modes were fitted to, only how they compare with other tests (10.4 and 5.0 %
-off, over four and nine datasets). Every
+two modes were fitted to, only how they compare with other tests
+([below](#what-each-study-supports)). Every
 quasi-isotropic and in-plane isotropic layup uses them unscaled.
 
 | Mode | $\alpha$ (Judd-Wright) | $n$ (power law) | $\beta$ (linear) |
@@ -89,6 +89,34 @@ $\alpha = 3.1$. {meth}`~porosity_fe.EmpiricalSolver.get_failure_load`
 checks the specimen average. {meth}`~porosity_fe.EmpiricalSolver.apply_loading`
 also checks the local peak of a clustered or interface profile, because its
 per-node field evaluates the law at the local $V_p$.
+
+## What each study supports
+
+The coefficients above are one number per mode. Fitted to each study of the
+validation database on its own, up to 5 % voids and with a free void-free strength
+({func}`~porosity_fe.fit_knockdown`), the Judd-Wright coefficient is:
+
+| Mode | $\alpha$ used | Studies | Lowest to highest | Mean ± standard deviation | Scatter about $\alpha$ |
+|---|---|---|---|---|---|
+| `compression` | 6.9 | 5 | 3.1 to 9.1 | 7.4 ± 2.6 | 0.34 |
+| `tension` | 3.9 | 8 | 1.4 to 5.9 | 4.6 ± 1.5 | 0.40 |
+| `shear` | 8.0 | 5 | -0.5 to 11.2 | 4.4 ± 4.4 | 0.67 |
+| `ilss` | 10.0 | 11 | 4.0 to 14.2 | 8.8 ± 2.9 | 0.31 |
+| `transverse_tension` | 10.0 | 4 | 3.3 to 21.7 | 11.3 ± 8.5 | 0.74 |
+
+Every coefficient in use is within one standard deviation of the mean of its studies,
+and none has been refitted to them. What the table shows is how much one laminate
+differs from another: by a third in the better-tested modes, and by more than the
+coefficient is worth in in-plane shear, where one study (carbon/PEEK) found no loss up to
+2.7 % voids and another a loss of 11 % per 1 %. The average void content leaves out what
+the sources blame for it: the shape of the voids, where they sit, and the resin.
+
+So for a laminate with tests of its own, fit the coefficient to them. For one without,
+the last column, the root mean square of the studies' relative difference from the
+$\alpha$ in use, is the scatter to put on the coefficient:
+`propagate_uncertainty(..., coef_cov='studies')`
+({ref}`its band <a-band-for-a-laminate-without-tests>`). `validate_porosity` writes the
+coefficient of every study into its report.
 
 ## Layup scaling
 
@@ -147,10 +175,10 @@ The per-mode values are on the solver's `layup_scale` attribute
 ({class}`~porosity_fe.EmpiricalSolver`).
 
 ```{note}
-**Scales above 1 are unvalidated.** None of the 17 bundled strength and
+**Scales above 1 are unvalidated.** None of the 25 bundled strength and
 modulus datasets is modelled with an angle-ply, off-axis or 90°-rich layup.
-Twelve are UD (including the two ±45 in-plane shear datasets, given in
-lamina axes), two are cross-ply and three are QI, and all of them get
+Sixteen are entered as UD (including the three ±45 in-plane shear datasets, given in
+lamina axes, and the fabrics), five are cross-ply and four are QI, and all of them get
 $s = 1$. The amplification
 therefore rests only on CLT and the calibrated mode alphas.
 {meth}`~porosity_fe.EmpiricalSolver.get_failure_load` records any scale

@@ -25,7 +25,8 @@ Porosity
 Knockdown coefficient
 : `coef_cov` makes the calibrated coefficient for the mode ($\alpha$, $n$
   or $\beta$) a median-preserving lognormal. The layup scaling
-  (`EmpiricalSolver.layup_scale`) is applied on top.
+  (`EmpiricalSolver.layup_scale`) is applied on top. `coef_cov='studies'` takes the
+  scatter between published studies, below.
 
 The knockdown is a function of $V_p$ and the coefficient only. Scatter in
 the material strengths therefore widens the failure-stress band but leaves
@@ -56,6 +57,33 @@ about its nominal value (the uncalibrated placeholder by default; the
 in N/mm (`failure_stress_units` says so), or `None` when the material has
 no pristine toughness, and the result carries `toughness_uncalibrated`,
 the flag of the nominal result.
+
+(a-band-for-a-laminate-without-tests)=
+### A band for a laminate without tests
+
+The scatter of your own coupons about a fitted law says how well the coefficient is
+known *for them*. For a laminate you have not tested, the question is how far its
+coefficient may be from the calibrated one, and the published studies answer that:
+their coefficients scatter by 31 % (interlaminar shear) to 74 % (transverse tension)
+about it ({doc}`empirical`, "What each study supports").
+
+```python
+propagate_uncertainty(0.03, 'T800_epoxy', 'ilss', vp_cov=0.1, coef_cov='studies',
+                      method='lhs', seed=0)['knockdown']['percentiles']
+# p5 0.598, p50 0.743, p95 0.836; with coef_cov=0.1: 0.685, 0.741, 0.788
+```
+
+To see whether such a band holds a laminate it has not seen, every study was left out
+of the scatter it was compared with. Of the 171 strengths measured up to 5 % voids the
+5 to 95 % band then holds 84 %, against 53 % with the default CoV of 0.1, and 92 %
+against 81 % with a 5 % scatter of the strength added ({doc}`../research`, "Uncertainty of
+the empirical knockdown", has the table by strength).
+
+Three limits. The scatter comes from 4 to 11 studies per mode, so it is itself
+uncertain, most of all in in-plane shear, where the band still misses four points in ten.
+It includes the scatter of each study's own coupons. And it is a scatter about the
+calibrated value, up to 5 % voids: it does not cover the error of the law beyond that. It
+is not a design allowable.
 
 ## Delamination load factor
 

@@ -70,7 +70,7 @@ def run_analysis_cached(cfg_key: tuple) -> dict:
 
 
 @st.cache_data(show_spinner=False, max_entries=16)
-def run_uq_cached(cfg_key: tuple, mode: str, n_samples: int, coef_cov: float,
+def run_uq_cached(cfg_key: tuple, mode: str, n_samples: int, coef_cov: float | str,
                   vp_cov: float, strength_cov: float) -> tuple[dict, list[str]]:
     """Latin-hypercube uncertainty propagation for the analysed laminate.
 

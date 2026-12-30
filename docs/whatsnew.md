@@ -158,7 +158,7 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
 - **Progressive failure (FE)**: `FESolver.progressive_failure` follows the
   ply failures after the first one to the ultimate load of the laminate, and
   `FESolver.ultimate_envelope` does it around a plane of in-plane loads. Over
-  the seven tension datasets the FE error falls from 4.0 to 2.3 %. `porosity-analyze
+  the eight tension datasets the FE error falls from 6.8 to 3.5 %. `porosity-analyze
   --progressive`, `validate_porosity --fe-ultimate` and a Results-tab panel run
   it. `delta_T=` puts the cure residual stress under the load, here and in the
   first-ply envelopes. By default the stiffness a cracked ply keeps is an
@@ -172,7 +172,7 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
 - **Fibre kinking (FE, opt-in)**: `failure_criterion='larc04'` runs the
   NASA LaRC04 criteria, in which the compressive strength of a porous ply
   follows from its shear strength and stiffness. From the calibrated shear
-  law alone it predicts the four compression datasets to 9.3 %, about as well
+  law alone it predicts the five compression datasets to 9.0 %, as well
   as the law fitted to compression data (9.0 %). See {doc}`theory/failure`, "LaRC04".
 - **Combined in-plane loading and failure envelopes (FE)**:
   `FESolver.in_plane` strains the coupon by any combination of N_x, N_y
@@ -194,11 +194,19 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   are labelled illustrative: the released drawing or process
   specification governs.
 - **`validate_porosity --fe`** runs the FE solver against the strength
-  and modulus datasets. The FE moduli are off by 5.7 % on average and the FE
-  first-ply-failure strengths by 6.6 %, against 6.0 % for the empirical laws
-  whose coefficients they use (and which were fitted to these data). The 1.2
-  strength rule is off by 21.9 % (`--fe-strength stiffness`). See
+  and modulus datasets. The FE moduli are off by 5.2 % on average and the FE
+  first-ply-failure strengths by 9.2 %, against 8.7 % for the empirical laws
+  whose coefficients they use. The 1.2
+  strength rule is off by 24.6 % (`--fe-strength stiffness`). See
   {doc}`theory/failure`, "Calibrated strengths", for the limits.
+- **More validation data, and what it says.** Eight strength and modulus datasets
+  were added (25 now), none used to fit anything. The headline error rises from 6.0 to
+  7.6 %: 5.7 % up to the 5 % voids the laws are calibrated to and 13.3 % beyond.
+  `validate_porosity` prints both, and writes the coefficient each study supports into its
+  report. See {doc}`theory/empirical`, "What each study supports".
+- **An uncertainty band for a laminate without tests**:
+  `propagate_uncertainty(coef_cov='studies')` and `--uq-coef-cov studies` scatter the
+  coefficient as the published studies do. See {doc}`theory/uncertainty`.
 - **`fit_knockdown`** fits the coefficient of a knockdown law to coupon
   strengths against void content, with a confidence interval, ready to
   pass to `EmpiricalSolver` as an override.
@@ -240,7 +248,7 @@ the {doc}`changelog`.
   coupon at 3 % uniform voids keeps 0.960 of its stiffness, not 0.992. **Give the
   plies the thickness of the porous laminate.** For a void-free thickness, and for the
   old numbers, use `porosity_degradation='isotropic'`. The mean error over the
-  measured moduli falls from 7.3 to 5.8 %. See {doc}`theory/micromechanics`,
+  measured moduli falls from 6.6 to 5.3 %. See {doc}`theory/micromechanics`,
   "Diluted fibres".
 - **FE strengths fall much further with porosity.** Each ply strength
   now follows the calibrated law of its mode instead of the square root of

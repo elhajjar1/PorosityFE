@@ -104,5 +104,31 @@ class TestPanel:
         assert [m.label for m in panel.metric] == ["Lowest retention", "Reserve"]
 
 
+def test_uncertainty_panel_takes_the_scatter_between_studies():
+    """The checkbox replaces the typed CoV and says which one it took."""
+    from streamlit.testing.v1 import AppTest
+
+    def script():
+        from porosity_app.runners import run_analysis
+        from porosity_app.tabs.results import _build_uq_expander
+        _build_uq_expander(run_analysis({
+            "material_name": "T800_epoxy", "angles": [0.0, 90.0, 90.0, 0.0],
+            "n_plies": 4, "t_ply": 0.25, "Vp": 3.0, "distribution": "uniform",
+            "cluster_location": "midplane", "void_shape": "spherical",
+            "loading_mode": "ilss", "nx": 6, "ny": 3, "nz": 4}))
+    panel = AppTest.from_function(script, default_timeout=60).run()
+    panel.selectbox(key="uq_mode").set_value("ilss").run()
+    panel.button(key="uq_run").click().run()
+    assert not panel.exception
+    narrow = [float(m.value) for m in panel.metric]
+    panel.checkbox(key="uq_studies").check().run()
+    assert panel.number_input(key="uq_coef_cov").disabled and not panel.metric
+    panel.button(key="uq_run").click().run()
+    assert not panel.exception
+    wide = [float(m.value) for m in panel.metric]
+    assert wide[0] < narrow[0] and wide[2] > narrow[2]
+    assert any("between the published studies: 0.31" in c.value for c in panel.caption)
+
+
 def test_a_mode_without_a_plain_coupon_says_so():
     assert app_runners.envelope_unavailable_reason({"fe_loading": "ilss"})

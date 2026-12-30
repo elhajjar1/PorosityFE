@@ -1,0 +1,29 @@
+{
+  "reference": "Gagauz, I., Kawashita, L.F., & Hallett, S.R. (2017). Understanding the effect of void morphology and characteristics on laminate mechanical properties. 21st International Conference on Composite Materials (ICCM21), Xi'an.",
+  "doi": "10.5281/zenodo.15432737",
+  "data_source": "Fig. 4a (short-beam shear strength against average void content), read from the vector graphics of the open-access PDF (Zenodo record 15432737, CC-BY-SA-4.0): every marker is a vector path, so its centre was converted to data with the plot-area calibration (0 and 8 %, 40 and 90 MPa). The two specimens whose values are printed in Fig. 5 (6.37 %, 57.34 MPa and 5.13 %, 57.61 MPa) are reproduced within 0.01 % and 0.1 MPa",
+  "material": {
+    "fiber": "IM7",
+    "matrix": "8552 epoxy",
+    "fiber_volume_fraction": 0.577,
+    "n_plies": 19,
+    "ply_angles": [0, 90, 0, 90, 0, 90, 0, 90, 0, 90, 0, 90, 0, 90, 0, 90, 0, 90, 0],
+    "layup_name": "cross-ply, 19 plies of 0.125 mm"
+  },
+  "porosity_measurement": "X-ray CT of every specimen before its test (voxel 12.6 to 13 um)",
+  "baseline_porosity_pct": 0.0,
+  "properties": {
+    "ilss": {
+      "test_standard": "ASTM D2344",
+      "test_config": {
+        "span_to_depth": 4.5,
+        "n_specimens_per_point": 1
+      },
+      "void_content_pct": [0.0, 5.13, 5.22, 5.22, 5.38, 5.79, 6.01, 6.06, 6.22, 6.37, 6.51, 6.56, 6.76, 6.92, 6.94, 7.04, 7.29],
+      "normalized_values": [1.0, 0.7037, 0.6857, 0.7216, 0.7082, 0.6813, 0.6722, 0.6924, 0.6813, 0.7015, 0.6566, 0.6633, 0.7418, 0.7082, 0.7374, 0.6768, 0.6521],
+      "absolute_values_MPa": [81.83, 57.58, 56.11, 59.05, 57.95, 55.75, 55.01, 56.66, 55.75, 57.4, 53.73, 54.28, 60.7, 57.95, 60.34, 55.38, 53.36],
+      "digitization_method": "webplotdigitizer"
+    }
+  },
+  "notes": "One point per specimen (16, two batches of eight), each with its own void content, against one autoclave-cured reference (batch 3) at 0 %. The porous panels were compacted between heated plates at 0.3 MPa and 30 or 90 C and then cured free-standing in an oven. All porous specimens hold five to seven per cent voids, beyond the 5 % the laws are calibrated to, so the dataset says nothing about the first per cent. The exact stacking is not given ('cross-plies with a total of 19 plies'), nor the fibre volume fraction (0.577 is the nominal value of the prepreg); the shear law depends on neither."
+}

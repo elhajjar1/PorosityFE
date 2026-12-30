@@ -41,9 +41,16 @@ from porosity_fe_analysis import (
     compute_degraded_clt_flexural_modulus,
     compute_degraded_clt_moduli,
 )
-from porosity_fe import FESolver, ToughnessKnockdown, toughness_knockdown_factor
+from porosity_fe import (
+    Calibration,
+    FESolver,
+    ToughnessKnockdown,
+    fit_knockdown,
+    toughness_knockdown_factor,
+)
 from porosity_fe._types import _DEFAULT_STRENGTH_DEGRADATION as _DEFAULT_FE_STRENGTH
 from porosity_fe._types import _UNRECORDED_STRENGTH_DEGRADATION
+from porosity_fe.empirical import _VP_CALIBRATION_MAX
 from porosity_fe.homogenization import _DEFAULT_POROSITY_DEGRADATION, _check_porosity_degradation
 
 # Share the project-wide rcParams (fonts, DPI, cividis colormap, etc.)
@@ -131,6 +138,15 @@ _FIBER_MATRIX_TO_PRESET = {
     # An unnamed intermediate-modulus fibre with a 180 C-cure epoxy
     # (Cinquin et al. 2007): IM7/8552 is the closest preset of that class.
     ('Intermediate-modulus carbon', '180 C-cure epoxy'): 'IM7_8552_epoxy',
+    ('IM7', '8552 epoxy'): 'IM7_8552_epoxy',
+    ('AS4', 'PEEK (thermoplastic)'): 'CF_PEEK',
+    # Named systems without a preset: the closest one by the modulus class of
+    # the fibre and the kind of matrix.
+    ('IMA', 'M21 epoxy'): 'IM7_8552_epoxy',
+    ('T800', '5320 epoxy'): 'T800_epoxy',
+    ('UTS50', '#135 epoxy'): 'T700_epoxy',
+    ('HTS 12k', '6376C epoxy'): 'HTA_EHkF420_epoxy',
+    ('AS4 fabric', 'Araldite F epoxy'): 'AS4_3501_6_epoxy',
 }
 
 
@@ -393,9 +409,10 @@ def predict_modulus(dataset: Dict[str, Any], prop_key: str,
                 mat, ply_angles, vp, method=method,
                 porosity_degradation=porosity_degradation)['Ef_x']
     elif prop_key in ('transverse_tensile_modulus', 'shear_modulus',
-                      'tensile_modulus'):
+                      'tensile_modulus', 'compression_modulus'):
         key_map = {
             'tensile_modulus': 'Ex',
+            'compression_modulus': 'Ex',      # linear elastic: one modulus
             'transverse_tensile_modulus': 'Ey',
             'shear_modulus': 'Gxy',
         }
@@ -423,6 +440,7 @@ _FE_PROPERTY_LOADING = {
     'transverse_tensile_strength': ('tension', 90.0),
     'shear_strength': ('shear', 0.0),
     'ilss': ('ilss', 0.0),
+    'compression_modulus': ('compression', 0.0),
     'tensile_modulus': ('tension', 0.0),
     'transverse_tensile_modulus': ('tension', 90.0),
     'shear_modulus': ('shear', 0.0),
@@ -631,6 +649,117 @@ def summarize_mae(results: Dict[str, Any]) -> Dict[str, float]:
     return _aggregate_mae(results, toughness=False)
 
 
+#: Void content (percent) the empirical laws are calibrated to. Points beyond
+#: it are extrapolations: they stay in the headline MAE, which
+#: :func:`summarize_mae_by_range` splits there.
+CALIBRATED_VP_PCT = 100.0 * _VP_CALIBRATION_MAX
+
+
+def summarize_mae_by_range(results: Dict[str, Any],
+                           bound_pct: float = CALIBRATED_VP_PCT) -> Dict[str, Any]:
+    """The headline MAE split at the void content the laws are calibrated to.
+
+    Returns ``{'bound_pct', 'within', 'beyond', 'by_property'}``: the summary
+    of :func:`summarize_mae` over the points up to ``bound_pct`` and over those
+    above it (an entry with points on both sides counts in both, each time with
+    the points of that side only), and, by property, the property-weighted MAE
+    and the number of entries of each side. The baseline points are left out, as
+    everywhere, and so are the toughness entries.
+    """
+    sides: Dict[str, Dict[str, Any]] = {'within': {}, 'beyond': {}}
+    by_property: Dict[str, Dict[str, list]] = {}
+    for name, entries in results.items():
+        if 'error' in entries:
+            continue
+        for prop, r in entries.items():
+            if prop in _TOUGHNESS_PROPS or not {'mae', 'vp_pcts', 'baseline'} <= r.keys():
+                continue
+            vp = np.asarray(r['vp_pcts'], dtype=float)
+            scored = ~np.asarray(r['baseline'], dtype=bool)
+            for side, mask in (('within', scored & (vp <= bound_pct + 1e-9)),
+                               ('beyond', scored & (vp > bound_pct + 1e-9))):
+                if not mask.any():
+                    continue
+                mae = compute_mae(np.asarray(r['predicted'], dtype=float)[mask],
+                                  np.asarray(r['experimental'], dtype=float)[mask])
+                sides[side].setdefault(name, {})[prop] = {
+                    'mae': mae, 'n_points': int(mask.sum())}
+                by_property.setdefault(prop, {'within': [], 'beyond': []})[side].append(mae)
+    return {
+        'bound_pct': float(bound_pct),
+        'within': _aggregate_mae(sides['within'], toughness=False),
+        'beyond': _aggregate_mae(sides['beyond'], toughness=False),
+        'by_property': {prop: {side: {
+            'mae': float(np.mean(maes)) if maes else float('nan'), 'n_entries': len(maes)}
+            for side, maes in found.items()} for prop, found in by_property.items()},
+    }
+
+
+def _two_point_coefficient(x: np.ndarray, y: np.ndarray, model: str) -> float:
+    """The coefficient of the law through two points, its void-free value free."""
+    a, b = (float(v) for v in x)
+    p, q = (float(v) for v in y)
+    if model == 'judd_wright':
+        return float(np.log(p / q) / (b - a))
+    if model == 'power_law':
+        return float(np.log(q / p) / np.log((1.0 - b) / (1.0 - a)))
+    return (p - q) / (p * b - q * a)
+
+
+def study_coefficients(results: Dict[str, Any], model: str = 'judd_wright',
+                       bound_pct: float = CALIBRATED_VP_PCT) -> Dict[str, Dict[str, Any]]:
+    """The coefficient of a knockdown law that each study supports on its own.
+
+    By loading mode: ``{'calibrated', 'studies', 'mean', 'std', 'cov'}``. ``studies`` has
+    one entry per dataset with at least two void contents up to ``bound_pct``:
+    the ``coefficient`` of :func:`porosity_fe.fit_knockdown` (free void-free
+    strength, so the baseline coupons are a point like the others), its
+    ``standard_error`` (``None`` for two points, which any law fits exactly),
+    ``n_points`` and ``max_vp_pct``. ``mean`` and ``std`` are over the studies,
+    each counted once; ``cov`` is the root mean square of their relative
+    difference from the calibrated value, what that value does not say about the
+    next laminate (``Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV``). Nothing is refitted: ``calibrated`` is what
+    :class:`~porosity_fe.EmpiricalSolver` uses.
+    """
+    tables = {'judd_wright': Calibration.JUDD_WRIGHT_ALPHA_QI,
+              'power_law': Calibration.POWER_LAW_N_QI,
+              'linear': Calibration.LINEAR_BETA_QI}
+    if model not in tables:
+        raise ValueError(f"Unknown knockdown model {model!r}. Use one of {sorted(tables)}.")
+    found: Dict[str, Dict[str, Any]] = {}
+    for name, entries in sorted(results.items()):
+        if 'error' in entries:
+            continue
+        for prop, r in entries.items():
+            mode = _PROPERTY_TO_MODE.get(prop)
+            if mode is None or 'vp_pcts' not in r:
+                continue
+            vp = np.asarray(r['vp_pcts'], dtype=float) / 100.0
+            kept = vp <= bound_pct / 100.0 + 1e-12
+            x, y = vp[kept], np.asarray(r['experimental'], dtype=float)[kept]
+            if x.size < 2 or np.ptp(x) == 0.0:
+                continue
+            if x.size == 2:
+                fitted, error = _two_point_coefficient(x, y, model), None
+            else:
+                fit = fit_knockdown(x, y, model)
+                fitted, error = fit.coefficient, fit.standard_error
+            found.setdefault(mode, {})[name] = {
+                'coefficient': fitted, 'standard_error': error,
+                'n_points': int(x.size), 'max_vp_pct': float(100.0 * x.max())}
+    out = {}
+    for mode, calibrated in tables[model].items():
+        studies = found.get(mode, {})
+        values = np.array([s['coefficient'] for s in studies.values()])
+        out[mode] = {
+            'calibrated': float(calibrated), 'studies': studies,
+            'mean': float(values.mean()) if values.size else float('nan'),
+            'std': float(values.std(ddof=1)) if values.size > 1 else float('nan'),
+            'cov': (float(np.sqrt(np.mean((values / calibrated - 1.0) ** 2)))
+                    if values.size else float('nan'))}
+    return out
+
+
 def summarize_toughness_mae(results: Dict[str, Any]) -> Dict[str, float]:
     """MAE summary of the interlaminar toughness entries alone.
 
@@ -642,8 +771,9 @@ def summarize_toughness_mae(results: Dict[str, Any]) -> Dict[str, float]:
     return _aggregate_mae(results, toughness=True)
 
 
-_MODULUS_PROPS = {'tensile_modulus', 'transverse_tensile_modulus',
-                  'flexural_modulus', 'shear_modulus'}
+_MODULUS_PROPS = {'compression_modulus', 'tensile_modulus',
+                  'transverse_tensile_modulus', 'flexural_modulus',
+                  'shear_modulus'}
 
 
 def _run_one_dataset(path: str, porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION):
@@ -980,6 +1110,7 @@ _PARITY_TITLES = {
     'shear_strength': 'In-plane shear strength',
     'ilss': 'Interlaminar shear strength',
     'transverse_tensile_strength': 'Transverse tensile strength',
+    'compression_modulus': 'Compression modulus',
     'tensile_modulus': 'Tensile modulus',
     'transverse_tensile_modulus': 'Transverse tensile modulus',
     'shear_modulus': 'In-plane shear modulus',
@@ -1288,6 +1419,59 @@ def _parity_report_lines(written: list, fe: bool = False) -> list:
         lines.append(f'- {captions[name]}: `{name}`')
         lines.extend(['', f'![{captions[name]}]({name})', ''])
     return lines
+
+
+def _range_report_lines(results: Dict[str, Any]) -> list:
+    """The Markdown section that splits the MAE at the calibrated void content."""
+    split = summarize_mae_by_range(results)
+    if not (split['within']['n_entries'] and split['beyond']['n_entries']):
+        return []
+
+    def cell(part: Dict[str, Any]) -> str:
+        return f"{part['mae']:.2f}% ({part['n_entries']})" if part['n_entries'] else '-'
+
+    bound = f"{split['bound_pct']:g} % voids"
+    lines = [
+        '## Within and beyond the calibrated void content', '',
+        f"- Up to {bound}: **{split['within']['property_weighted_mae']:.2f}%** "
+        f"(n={split['within']['n_entries']} entries, {split['within']['n_points']} points)",
+        f"- Beyond it: **{split['beyond']['property_weighted_mae']:.2f}%** "
+        f"(n={split['beyond']['n_entries']} entries, {split['beyond']['n_points']} points)",
+        '',
+        '_The laws are calibrated up to there; the points beyond it are extrapolations. '
+        'Property-weighted, number of entries in brackets; an entry with points on both '
+        'sides counts in both._', '',
+        f'| Property | Up to {bound} | Beyond |', '|---|---|---|']
+    lines += [f"| {prop} | {cell(p['within'])} | {cell(p['beyond'])} |"
+              for prop, p in sorted(split['by_property'].items())]
+    return lines + ['']
+
+
+def _coefficient_report_lines(results: Dict[str, Any]) -> list:
+    """The Markdown section with the Judd-Wright coefficient of each study."""
+    modes = study_coefficients(results)
+    if not any(m['studies'] for m in modes.values()):
+        return []
+    lines = [
+        '', '## The coefficient each study supports', '',
+        f'Judd-Wright `alpha`, fitted to each dataset on its own up to {CALIBRATED_VP_PCT:g} % '
+        'voids with a free void-free strength (`fit_knockdown`); the standard error is the '
+        'scatter about that fit. The calibrated value is what the model uses; nothing is '
+        'refitted here.', '',
+        '| Mode | Calibrated | Mean of the studies | Standard deviation between them | Studies |',
+        '|---|---|---|---|---|']
+    for mode, m in modes.items():
+        if not m['studies']:
+            continue
+        spread = f"{m['std']:.1f}" if np.isfinite(m['std']) else '-'
+        lines.append(f"| {mode} | {m['calibrated']:g} | {m['mean']:.1f} | {spread} | "
+                     + ', '.join(
+                         f"{name} {s['coefficient']:.1f}"
+                         + (f" ± {s['standard_error']:.1f}" if s['standard_error'] is not None
+                            else ' (two points)')
+                         for name, s in sorted(m['studies'].items(),
+                                               key=lambda kv: kv[1]['coefficient'])) + ' |')
+    return lines + ['']
 
 
 def _toughness_report_lines(results: Dict[str, Any]) -> list:
@@ -1627,6 +1811,7 @@ def generate_master_report(results: Dict[str, Any], output_dir: str = None,
             'left out of the MAE and the point count._',
             '',
         ])
+        md_lines.extend(_range_report_lines(results))
 
     md_lines.extend([
         '## Per-(dataset, property) breakdown',
@@ -1649,6 +1834,7 @@ def generate_master_report(results: Dict[str, Any], output_dir: str = None,
             else:
                 md_lines.append(f"| {ds_name} | {prop} | {r['n_points']} | {r['mae']:.2f} |")
 
+    md_lines.extend(_coefficient_report_lines(results))
     md_lines.extend(_toughness_report_lines(results))
     parity = (generate_parity_plots(results, output_dir, fe_results=fe_results)
               if emit_parity_pngs else [])

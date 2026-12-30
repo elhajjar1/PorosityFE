@@ -155,7 +155,12 @@ that.
 pressures: with 7.2 % voids the laminate was about 18 % thicker than without, more
 than the voids alone, because less resin bled out. Its failure *load* in tension fell
 by about 4 %, and they advise comparing fibre-dominated properties by the number of
-plies instead of the thickness.
+plies instead of the thickness. Two other papers in the validation database give the
+thicknesses: 8.4 % more at 4 to 5 % voids (Nettles 2013, sixteen plies cured at
+atmospheric pressure instead of 0.55 MPa) and 2.3 % more at about 5 % (Rojek et al.
+2019). So laminates have thickened by 0.5 to 2.5 % per 1 % voids, on both sides of the
+1 % taken here. In the coupons of Rojek et al. the tensile modulus fell by 5.9 %, which
+the default gives (5.8 %) and `'isotropic'` does not (0.7 %).
 
 **Against a cell with every fibre in it.** A periodic cell of fibres, resin and voids
 meshed one by one (`tests/test_void_dilution.py`; T700/epoxy, $V_f = 0.58$, long
@@ -191,15 +196,21 @@ Halpin-Tsai estimates with the ply's void content come closer.
 
 | Modulus | Sets | `'isotropic'` | `'diluted'` | Assuming no effect |
 |---|---|---|---|---|
-| Tensile | 3 | 1.57 % | 0.78 % | 1.66 % |
-| Transverse tensile | 3 | 4.06 % | 3.30 % | 5.19 % |
-| Shear | 2 | 11.85 % | 11.86 % | 15.88 % |
+| Tensile | 4 | 2.56 % | 0.62 % | 2.81 % |
+| Compressive | 1 | 7.65 % | 1.77 % | 9.10 % |
 | Flexural | 5 | 10.77 % | 7.86 % | 10.92 % |
-| All | 13 | 7.27 % | 5.79 % | 8.22 % |
+| Transverse tensile | 4 | 3.35 % | 4.20 % | 5.23 % |
+| Shear | 3 | 9.19 % | 9.63 % | 11.40 % |
+| All | 17 | 6.63 % | 5.25 % | 7.65 % |
 
-Eleven of the thirteen sets come closer than with `'isotropic'`. The two that do not are the shear modulus of
-Cinquin et al. 2007 (4.1 to 6.9 %) and the transverse modulus of Stamopoulos et al.
-2016 (2.0 to 4.5 %), whose coupons lost almost nothing.
+Thirteen of the seventeen sets come closer than with `'isotropic'`, all ten of the moduli that
+the fibres carry (7.2 to 4.4 %) among them. The moduli that the matrix carries do not gain: over
+those seven sets the error is 6.5 % against 5.8 %. The four sets that get worse are the
+shear moduli of Cinquin et al. 2007 (4.1 to 6.9 %) and Saenz-Castillo et al. 2019 (3.9 to
+5.2 %) and the transverse moduli of Stamopoulos et al. 2016 (2.0 to 4.5 %) and Aratama et
+al. 2019 (1.2 to 6.9 %). All four lost less than the default gives, as the shear of the
+meshed cell does above, so with this mapping the loss of the transverse and shear moduli is
+more likely too large than too small.
 
 **What is left of the flexural modulus.** Share kept at the highest void content of
 each study, and what each explanation could give at most:
