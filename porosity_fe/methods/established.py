@@ -14,19 +14,19 @@ ESTABLISHED: tuple[Method, ...] = (
             "void content, in tension, compression, in-plane shear, interlaminar shear and "
             "transverse tension."),
         evidence=(
-            "Against 33 sets of published strength tests on porous carbon-fibre laminates the "
-            "default law (Judd-Wright) is 13.4 % off on average, where assuming no effect of "
-            "voids is 25.2 %: 8.0 % in tension, 10.1 % in compression, 10.6 % in in-plane "
-            "shear, 16.4 % in interlaminar shear and 18.4 % in transverse tension. Over the "
-            "points up to 5 % voids it is 8.1 % off. The tension and compression coefficients "
-            "were fitted to one of these sets. On the 28 sets whose numbers were read from the "
-            "papers it is 15.0 % off, and 8.8 % up to 5 % voids."),
+            "Against 38 sets of published strength tests on porous carbon-fibre laminates the "
+            "default law (Judd-Wright) is 13.8 % off on average, where assuming no effect of "
+            "voids is 25.5 %: 8.0 % in tension, 10.1 % in compression, 10.6 % in in-plane "
+            "shear, 16.2 % in interlaminar shear and 18.4 % in transverse tension. Over the "
+            "points up to 5 % voids it is 8.7 % off. The tension and compression coefficients "
+            "were fitted to one of these sets. On the 33 sets whose numbers were read from the "
+            "papers it is 15.1 % off, and 9.4 % up to 5 % voids."),
         limits=(
             "Use it up to 5 % voids; beyond that it extrapolates, warns and is far less "
             "accurate. The law in transverse tension does not meet the rule of this section: it "
             "is further off than assuming no effect (15.8 %), because it takes too much off. In "
             "in-plane shear too the coefficient is above that of every study. The power law, "
-            "10.4 % off, loses less with its built-in exponents. No test here has glass fibres "
+            "10.8 % off, loses less with its built-in exponents. No test here has glass fibres "
             "or measures transverse compression, and all compare the share of strength kept, "
             "not MPa."),
         entry_points=('EmpiricalSolver.get_failure_load', 'EmpiricalSolver.get_all_failure_loads',
@@ -71,7 +71,7 @@ ESTABLISHED: tuple[Method, ...] = (
         evidence=(
             "Run on the published tests behind the empirical knockdowns and the ply stiffness, "
             "with the voids spread evenly and the Tsai-Wu criterion, it is 6.9 % off on the "
-            "moduli (19 sets of tests) and 14.5 % on the strengths (33 sets). Its ply strengths "
+            "moduli (19 sets of tests) and 14.7 % on the strengths (38 sets). Its ply strengths "
             "use the coefficients of the empirical knockdowns, so this shows that it reproduces "
             "that fit; it is not an independent check."),
         limits=(
@@ -91,9 +91,9 @@ ESTABLISHED: tuple[Method, ...] = (
             "Builds the short beam of ASTM D2344 and solves it loaded as in the test, for the "
             "apparent interlaminar shear strength."),
         evidence=(
-            "15.7 % off on 13 sets of interlaminar shear tests on porous laminates, with the "
-            "coefficient of the empirical knockdown: 7.4 % on six of them and 15 to 33 % on "
-            "seven that go far beyond 5 % voids."),
+            "15.6 % off on 18 sets of interlaminar shear tests on porous laminates, with the "
+            "coefficient of the empirical knockdown: 8.0 % on nine of them and 15 to 33 % on "
+            "nine that go beyond 5 % voids."),
         limits=(
             "The first-ply load is good to about 5 %, because it moves with the mesh. The "
             "stresses right under the supports and the load do not settle at all. The model has no "

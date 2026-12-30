@@ -25,6 +25,10 @@
   },
   "porosity_measurement": "acid digestion (ASTM 3171), mean of three pieces per plate",
   "baseline_porosity_pct": 0.62,
+  "void_origin": {
+    "method": "consolidation pressure",
+    "detail": "autoclave pressure from 0.6 to 0 MPa, or applied early or late"
+  },
   "properties": {
     "flexural_modulus": {
       "test_standard": "ASTM D790",

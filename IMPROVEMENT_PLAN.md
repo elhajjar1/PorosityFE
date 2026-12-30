@@ -100,10 +100,10 @@ Still open:
   coupons of Tang 1987 and Ghiorse 1993, if the papers give them
   (Olivier 1995, Liu 2006 and Stamopoulos 2016 do not, coupon by coupon); the two cross-ply studies lose more than anything explains.
 - **The default `--uq` band** (decision): it leaves out the error of the law, and holds
-  40 % of the measured strengths where it says 90. `coef_cov='studies'` (opt-in) holds 63 %;
+  35 % of the measured strengths where it says 90. `coef_cov='studies'` (opt-in) holds 61 %;
   whether it becomes the default is open.
 - **The coefficients themselves** (owner, #221): the studies average 7.0 in compression (6.9
-  used), 2.7 in tension (3.9), 2.8 in in-plane shear (8.0), 7.4 in interlaminar shear (10.0)
+  used), 2.7 in tension (3.9), 2.8 in in-plane shear (8.0), 7.1 in interlaminar shear (10.0)
   and 4.2 in transverse tension (10.0). In-plane shear and transverse tension are above every study; beyond 5 % voids
   the exponential law loses too much in most laminates. Nothing was refitted.
 - **Power-law exponents and the source of the shear and ILSS coefficients**

@@ -28,7 +28,7 @@ def test_letters_run_in_order_and_every_dataset_has_one():
 def test_a_letter_does_not_move():
     """The first ones registered, on 2026-12-30. A change here gives a letter
     that was used in a report to another dataset."""
-    assert {e['letter']: e['dataset'] for e in REGISTER[:37]} == {
+    assert {e['letter']: e['dataset'] for e in REGISTER[:44]} == {
         'A': 'aratama_2019',
         'B': 'bowles_1992',
         'C': 'cinquin_2007_qi',
@@ -66,6 +66,13 @@ def test_a_letter_does_not_move():
         'AI': 'vorobyev_2020',
         'AJ': 'hao_2025',
         'AK': 'liu_2018_md',
+        'AL': 'bender_2020',
+        'AM': 'costa_2001_fabric',
+        'AN': 'costa_2001_tape',
+        'AO': 'koushyar_2011_rtd',
+        'AP': 'koushyar_2011_hw',
+        'AQ': 'zhu_2026',
+        'AR': 'zhang_2026',
     }
 
 

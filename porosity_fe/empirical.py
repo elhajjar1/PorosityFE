@@ -158,12 +158,12 @@ class Calibration:
     #: How far the Judd-Wright coefficient of one published study is from the
     #: calibrated ``JUDD_WRIGHT_ALPHA_QI``, by mode: the root mean square of the
     #: relative difference over the studies of the validation database, each
-    #: fitted on its own up to 5 % voids (4 to 11 studies per mode;
+    #: fitted on its own up to 5 % voids (4 to 16 studies per mode;
     #: ``validation.validate_all.study_coefficients``, which a test compares with
     #: this table). It is the ``coef_cov='studies'`` of
     #: :func:`~porosity_fe.propagate_uncertainty` and changes no knockdown.
     JUDD_WRIGHT_ALPHA_STUDY_COV: dict[str, float] = {
-        'compression': 0.35, 'tension': 0.53, 'shear': 0.72, 'ilss': 0.43,
+        'compression': 0.35, 'tension': 0.53, 'shear': 0.72, 'ilss': 0.47,
         'transverse_tension': 0.61,
     }
 

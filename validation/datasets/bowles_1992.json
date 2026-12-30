@@ -25,6 +25,10 @@
   },
   "porosity_measurement": "density by water immersion (ASTM D792) and fibre content by acid digestion (ASTM D3171), metallography below about 1 %, where the report calls the calculation not accurate",
   "baseline_porosity_pct": 0.0,
+  "void_origin": {
+    "method": "consolidation pressure",
+    "detail": "cure pressure of a matched die, panel by panel"
+  },
   "notes": "Unidirectional AS4 / PMR-15 polyimide from drum-wound prepreg, cured in a matched metal die at 316 C. The voids come from the cure pressure, which was changed from panel to panel. It changed the fibre content too: 50 to 62 % in the first two groups of panels, which hold 0 to 6 % voids, and 44 to 53 % in the third, which holds the most porous ones (Table 4; 0.53 is the mean of the table, read as volume percent, which the report does not say; the shear law does not depend on it). So part of the loss of the most porous panels may be that of fewer fibres. The panels were made and tested in three groups (1 to 12, 20 to 30, 31 to 48). Panel by panel the two or three void contents differ by up to 4 points (panel 36: 6.1 and 10.1 %; panel 41: 7.0 and 10.2 %). The voids of the panel with 12 % are spread evenly, those of one with 1.25 % lie between the plies. 8 to 20 specimens per panel, span to depth 5; the report names the standard as ASTM D-2433, taken as a slip for D2344. Not epoxy: the resin needs its own (fibre, matrix) entry in _FIBER_MATRIX_TO_PRESET.",
   "properties": {
     "ilss": {

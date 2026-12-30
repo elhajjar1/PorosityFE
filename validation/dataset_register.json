@@ -35,5 +35,12 @@
   {"letter": "AH", "dataset": "russell_street_1982", "source": "checked"},
   {"letter": "AI", "dataset": "vorobyev_2020", "source": "checked"},
   {"letter": "AJ", "dataset": "hao_2025", "source": "held back"},
-  {"letter": "AK", "dataset": "liu_2018_md", "source": "checked"}
+  {"letter": "AK", "dataset": "liu_2018_md", "source": "checked"},
+  {"letter": "AL", "dataset": "bender_2020", "source": "checked"},
+  {"letter": "AM", "dataset": "costa_2001_fabric", "source": "checked"},
+  {"letter": "AN", "dataset": "costa_2001_tape", "source": "checked"},
+  {"letter": "AO", "dataset": "koushyar_2011_rtd", "source": "checked"},
+  {"letter": "AP", "dataset": "koushyar_2011_hw", "source": "checked"},
+  {"letter": "AQ", "dataset": "zhu_2026", "source": "held back"},
+  {"letter": "AR", "dataset": "zhang_2026", "source": "held back"}
 ]

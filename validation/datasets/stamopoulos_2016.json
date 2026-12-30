@@ -29,6 +29,10 @@
   },
   "porosity_measurement": "X-ray computed tomography of small samples (13.45 x 9.46 x 2.75 mm) cut from the plates, 11 um voxels, VGStudio MAX defect detection with a lowest size of 8 voxels; one value per porosity level",
   "baseline_porosity_pct": 0.82,
+  "void_origin": {
+    "method": "consolidation pressure",
+    "detail": "autoclave pressure from 1 to 0.1 MPa"
+  },
   "properties": {
     "transverse_tensile_strength": {
       "test_standard": "ASTM D3039M",

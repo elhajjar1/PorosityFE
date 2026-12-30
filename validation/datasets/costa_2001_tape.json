@@ -1,0 +1,92 @@
+{
+  "reference": "Costa, M.L., Almeida, S.F.M. de, & Rezende, M.C. (2001). Resistência ao cisalhamento interlaminar de compósitos com resina epóxi com diferentes arranjos das fibras na presença de vazios. Polímeros: Ciência e Tecnologia, 11(4), 182-189.",
+  "doi": "10.1590/S0104-14282001000400008",
+  "data_source": "Table 1 (void content) and Table 2 (ILSS), printed values",
+  "material": {
+    "fiber": "Carbon",
+    "matrix": "epoxy",
+    "fiber_volume_fraction": 0.67,
+    "n_plies": 16,
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "layup_name": "unidirectional tape, 3 mm"
+  },
+  "porosity_measurement": "acid digestion (ASTM D3171)",
+  "baseline_porosity_pct": 0.2,
+  "void_origin": {
+    "method": "added agent",
+    "detail": "water sprayed between the plies and a lower resin pressure"
+  },
+  "properties": {
+    "ilss": {
+      "test_standard": "ASTM D2344",
+      "test_config": {
+        "span_to_depth": 4,
+        "n_specimens_per_point": 10
+      },
+      "void_content_pct": [
+        0.2,
+        0.8,
+        1.2,
+        1.7,
+        3.2,
+        4.2,
+        11.7
+      ],
+      "normalized_values": [
+        1.0,
+        0.9061,
+        0.771,
+        0.7476,
+        0.6194,
+        0.6076,
+        0.5186
+      ],
+      "normalized_uncertainty": [
+        0.0196,
+        0.0587,
+        0.0391,
+        0.0294,
+        0.0294,
+        0.0391,
+        0.0685
+      ],
+      "absolute_values_MPa": [
+        102.2,
+        92.6,
+        78.8,
+        76.4,
+        63.3,
+        62.1,
+        53.0
+      ],
+      "absolute_uncertainty_MPa": [
+        2,
+        6,
+        4,
+        3,
+        3,
+        4,
+        7
+      ],
+      "digitization_method": "tabulated"
+    }
+  },
+  "notes": "Neither the fibre, the resin (Hexcel supplied the prepregs), the number of plies nor the stacking of the tape laminates is stated; unidirectional is inferred from 'fitas unidirecionais' and 16 plies is an estimate from the 3 mm. The fibre content is given only as a range, 64-70 %; 0.67 is its middle. Most of the loss is reached by 3.2 % voids (0.62) and the last point is 0.52 at 11.7 %. Voids were made by lowering the effective resin pressure during the cure together with water sprayed between the plies; every laminate was cured at 180 C in the autoclave. The paper does not define its +- values (taken as one standard deviation of the ten coupons). Same study as costa_2001_fabric, another prepreg."
+}

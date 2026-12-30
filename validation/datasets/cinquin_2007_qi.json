@@ -7,20 +7,65 @@
     "matrix": "180 C-cure epoxy",
     "fiber_volume_fraction": 0.58,
     "n_plies": 16,
-    "ply_angles": [45, 0, -45, 90, 45, 0, -45, 90, 90, -45, 0, 45, 90, -45, 0, 45],
+    "ply_angles": [
+      45,
+      0,
+      -45,
+      90,
+      45,
+      0,
+      -45,
+      90,
+      90,
+      -45,
+      0,
+      45,
+      90,
+      -45,
+      0,
+      45
+    ],
     "layup_name": "[45/0/-45/90]_2s quasi-isotropic"
   },
   "porosity_measurement": "hydrostatic weighing and acid digestion (Section 2.5; they agree within about 0.6 %, and the mechanical figures do not say which one they plot); porosity made on purpose with foaming agents (DY5054, AIBN) placed between plies 4/5, 8/9 and 12/13",
   "baseline_porosity_pct": 0.0,
+  "void_origin": {
+    "method": "added agent",
+    "detail": "blowing agents placed at three ply interfaces"
+  },
   "properties": {
     "compression_strength": {
       "test_standard": "AITM 1.0008",
       "test_config": {
         "loading_direction_deg": 0
       },
-      "void_content_pct": [0.0, 0.89, 1.38, 2.1, 7.84, 9.22, 11.12],
-      "normalized_values": [1.0, 1.0327, 0.8182, 0.8625, 0.8333, 0.8239, 0.7912],
-      "absolute_values_MPa": [439.5, 453.8, 359.6, 379.0, 366.2, 362.1, 347.7],
+      "void_content_pct": [
+        0.0,
+        0.89,
+        1.38,
+        2.1,
+        7.84,
+        9.22,
+        11.12
+      ],
+      "normalized_values": [
+        1.0,
+        1.0327,
+        0.8182,
+        0.8625,
+        0.8333,
+        0.8239,
+        0.7912
+      ],
+      "absolute_values_MPa": [
+        439.5,
+        453.8,
+        359.6,
+        379.0,
+        366.2,
+        362.1,
+        347.7
+      ],
       "digitization_method": "direct"
     },
     "compression_modulus": {
@@ -28,9 +73,33 @@
       "test_config": {
         "loading_direction_deg": 0
       },
-      "void_content_pct": [0.0, 0.89, 1.38, 2.1, 7.84, 9.22, 11.12],
-      "normalized_values": [1.0, 0.985, 0.937, 0.947, 0.911, 0.876, 0.856],
-      "absolute_values_MPa": [49320, 48580, 46213, 46706, 44931, 43204, 42218],
+      "void_content_pct": [
+        0.0,
+        0.89,
+        1.38,
+        2.1,
+        7.84,
+        9.22,
+        11.12
+      ],
+      "normalized_values": [
+        1.0,
+        0.985,
+        0.937,
+        0.947,
+        0.911,
+        0.876,
+        0.856
+      ],
+      "absolute_values_MPa": [
+        49320,
+        48580,
+        46213,
+        46706,
+        44931,
+        43204,
+        42218
+      ],
       "digitization_method": "webplotdigitizer"
     }
   },

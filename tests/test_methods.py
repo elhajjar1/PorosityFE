@@ -154,7 +154,7 @@ class TestTheRule:
                 assert errors[name][2] > 0.5 * errors[name][3], name
         assert {name: errors[name][0] / errors[name][1] for name in names
                 if name.endswith('strength') or name == 'ilss'} == pytest.approx({
-            'ilss': 0.423, 'tensile_strength': 0.730, 'compression_strength': 0.377,
+            'ilss': 0.454, 'tensile_strength': 0.730, 'compression_strength': 0.377,
             'shear_strength': 0.655, 'transverse_tensile_strength': 1.163}, abs=0.005)
 
     def test_across_the_fibres_they_do_not(self, errors):

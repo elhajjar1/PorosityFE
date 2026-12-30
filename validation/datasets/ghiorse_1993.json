@@ -44,6 +44,10 @@
   },
   "porosity_measurement": "acid digestion + optical metallography",
   "baseline_porosity_pct": 0.5,
+  "void_origin": {
+    "method": "not stated",
+    "detail": "the paper has not been read"
+  },
   "properties": {
     "ilss": {
       "test_standard": "ASTM D2344",

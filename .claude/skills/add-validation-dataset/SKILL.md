@@ -58,12 +58,14 @@ reject it.
    present, qualify with a one-word system tag like the existing
    `zhang_peek_2025.json`.
 
-2. **Write the JSON.** Use `validation/datasets/elhajjar_2025.json` as
+2. **Write the JSON.** Use `validation/datasets/olivier_1995_t2h.json` as
    the canonical template — it exercises the full schema (two property
    blocks, `test_config`, `digitization_method`, `notes`). Required
    top-level keys: `reference`, `material`, `properties`. Recommended
    extras: `doi`, `data_source`, `porosity_measurement`,
-   `baseline_porosity_pct`, `notes`.
+   `baseline_porosity_pct`, `notes`. Every strength or modulus dataset also needs
+   `void_origin`: how the voids were made, as a `method` of the schema's list
+   (`not stated` when the paper does not say) and a `detail` in a few words.
 
    Then add the dataset at the end of `validation/dataset_register.json` with the
    next free letter (never one used before) and to the table of

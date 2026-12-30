@@ -378,7 +378,7 @@ handling, change it here, not at the call sites.
 
 ### Validation database
 
-`validation/datasets/*.json` holds 33 experimental datasets (25
+`validation/datasets/*.json` holds 38 experimental datasets (30
 strength and modulus, plus 8 interlaminar-toughness ones,
 `hakim_2017`, `agius_fox_2015`, `olivier_2007`, `asp_brandt_1997`,
 `russell_street_1982`, `vorobyev_2020`, `carraro_2015_0deg` and
@@ -397,20 +397,21 @@ and the parity figures `validation_parity_*.png` (`generate_parity_plots`:
 predicted against measured per property; each result entry's `baseline` mask
 marks the normalization anchors the MAE and the figures leave out; the README
 copy in `screenshots/` is rendered at `savefig.dpi` 110).
-The headline (11.07 %) counts every point; `summarize_mae_by_range` splits it at the
-5 % voids the laws are calibrated to (7.40 % within, 18.27 % beyond), and
+The headline (11.49 %) counts every point; `summarize_mae_by_range` splits it at the
+5 % voids the laws are calibrated to (7.87 % within, 19.36 % beyond), and
 `study_coefficients` fits each study's own Judd-Wright `alpha`; its `cov` is
 `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV` (`propagate_uncertainty(coef_cov='studies')`),
 which a new dataset moves (`tests/test_study_coefficients.py`). New data never refits
 the coefficients: that is the owner's decision. Of one import (May 2026) three files are still
 not checked or do not hold their paper's data (E, H, W; the README says which), and ten of the eleven that
 were compared did not: enter a dataset only from the paper's own tables or
-figures, with how each value was read in `data_source`.
+figures, with how each value was read in `data_source` and how the voids were made in `void_origin`
+(`coefficients_by_void_origin` groups the studies by it).
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
 against the strength and modulus datasets, one solve per data point, and
-reports its MAE apart from the headline: 6.92 % on the moduli and 14.55 % on
+reports its MAE apart from the headline: 6.92 % on the moduli and 14.66 % on
 the first-ply-failure strengths (which take the empirical coefficients).
-`--fe-strength stiffness` runs the old heuristic (21.54 %), and
+`--fe-strength stiffness` runs the old heuristic (21.77 %), and
 `--fe-ultimate` the ultimate loads. The full-database numbers of both are pinned by tests behind
 `POROSITY_FE_VALIDATION=1` (about a minute each).
 

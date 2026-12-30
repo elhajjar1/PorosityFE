@@ -172,6 +172,10 @@ _FIBER_MATRIX_TO_PRESET = {
     # material.
     ('Carbon fabric', 'PMR-15 polyimide'): 'T700_epoxy',
     ('AS4', 'PMR-15 polyimide'): 'AS4_3501_6_epoxy',
+    # Interlaminar shear only, whose law does not read the material.
+    ('Carbon fabric', 'vinyl hybrid'): 'T700_epoxy',
+    ('Carbon fabric', 'F584 epoxy'): 'T700_epoxy',
+    ('IM7', '977-2 epoxy'): 'IM7_8552_epoxy',
 }
 
 
@@ -782,6 +786,39 @@ def study_coefficients(results: Dict[str, Any], model: str = 'judd_wright',
             'std': float(values.std(ddof=1)) if values.size > 1 else float('nan'),
             'cov': (float(np.sqrt(np.mean((values / calibrated - 1.0) ** 2)))
                     if values.size else float('nan'))}
+    return out
+
+
+def coefficients_by_void_origin(results: Dict[str, Any], model: str = 'judd_wright',
+                                bound_pct: float = CALIBRATED_VP_PCT,
+                                datasets_dir: str | None = None) -> Dict[str, Dict[str, Any]]:
+    """The coefficients of :func:`study_coefficients` by how the voids were made.
+
+    By the ``method`` of each dataset's ``void_origin`` (``'consolidation
+    pressure'``, ``'atmospheric cure'``, ``'resin infusion'``, ``'added agent'``,
+    ``'not stated'``): ``{'studies', 'mean', 'std'}``. ``studies`` maps
+    ``(dataset, mode)`` to the study's coefficient over the calibrated one of its
+    mode, so that the modes can be put together; 1 is a study that follows the
+    law. ``mean`` and ``std`` count each entry once. ``datasets_dir`` is where the
+    files of ``results`` are (default: the bundled ones); a dataset without a file
+    there is left out.
+    """
+    folder = datasets_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'datasets')
+    origin: Dict[str, str] = {}
+    for name in results:
+        path = os.path.join(folder, f'{name}.json')
+        if os.path.isfile(path):
+            origin[name] = load_dataset(path).get('void_origin', {}).get('method', 'not stated')
+    found: Dict[str, Dict[tuple, float]] = {}
+    for mode, m in study_coefficients(results, model, bound_pct).items():
+        for name, s in m['studies'].items():
+            if name in origin:
+                found.setdefault(origin[name], {})[name, mode] = s['coefficient'] / m['calibrated']
+    out = {}
+    for method, studies in sorted(found.items(), key=lambda kv: (kv[0] == 'not stated', kv[0])):
+        values = np.array(list(studies.values()))
+        out[method] = {'studies': studies, 'mean': float(values.mean()),
+                       'std': float(values.std(ddof=1)) if values.size > 1 else float('nan')}
     return out
 
 
@@ -1496,6 +1533,18 @@ def _coefficient_report_lines(results: Dict[str, Any]) -> list:
                             else ' (two points)')
                          for name, s in sorted(m['studies'].items(),
                                                key=lambda kv: kv[1]['coefficient'])) + ' |')
+    groups = coefficients_by_void_origin(results)
+    if groups:
+        lines += [
+            '', 'The same coefficients by how the voids were made, each over the calibrated one of '
+            'its mode (1 follows the law, below 1 lost less):', '',
+            '| Voids from | Entries | Lowest to highest | Mean | Standard deviation |',
+            '|---|---|---|---|---|']
+        for method, g in groups.items():
+            values = list(g['studies'].values())
+            spread = f"{g['std']:.2f}" if np.isfinite(g['std']) else '-'
+            lines.append(f"| {method} | {len(values)} | {min(values):.2f} to {max(values):.2f} | "
+                         f"{g['mean']:.2f} | {spread} |")
     return lines + ['']
 
 
