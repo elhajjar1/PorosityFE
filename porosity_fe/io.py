@@ -187,6 +187,8 @@ def _write_json(obj, filename: str | os.PathLike) -> None:
 # same for ``strength_degradation`` ('stiffness' or 'empirical'), the rule
 # of the degraded ply strengths: 'stiffness', the only rule before the
 # option existed, in a file without it (not today's default, 'empirical').
+# ``strength_porosity`` ('ply') joins it, and the envelope and progressive
+# failure blocks, only when it is not the default 'element'.
 JSON_SCHEMA_VERSION = "1.3"
 FORMAT_EMPIRICAL_SWEEP = "porosity-fe.empirical-sweep"
 FORMAT_FE_FIELDS = "porosity-fe.fe-fields"

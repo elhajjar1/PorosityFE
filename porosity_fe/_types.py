@@ -96,6 +96,25 @@ _DEFAULT_STRENGTH_DEGRADATION: StrengthDegradation = 'empirical'
 #: it was written when ``'stiffness'`` was the only rule. Never the default.
 _UNRECORDED_STRENGTH_DEGRADATION: StrengthDegradation = 'stiffness'
 
+#: Which void content a ply strength of the FE path reads
+#: (:class:`~porosity_fe.fe.solver.FESolver`, ``strength_porosity=``):
+#: ``'element'`` (the default) the element's own; ``'ply'`` the mean over the
+#: thickness of the ply it belongs to, at its place in the plane
+#: (:func:`porosity_fe.fe.failure.ply_porosity`). They differ only where the
+#: void content varies through a ply. The stiffness always reads the element's own.
+StrengthPorosity = Literal['element', 'ply']
+#: The values of :data:`StrengthPorosity`, the default first.
+STRENGTH_POROSITIES: tuple[str, ...] = ('element', 'ply')
+_DEFAULT_STRENGTH_POROSITY: StrengthPorosity = 'element'
+
+
+def recorded_strength_porosity(strength_porosity: str) -> dict[str, str]:
+    """The entry an export takes for it: none for the default, so a result
+    without one read each element's own void content."""
+    return {} if strength_porosity == _DEFAULT_STRENGTH_POROSITY \
+        else {'strength_porosity': str(strength_porosity)}
+
+
 #: Built-in empirical knockdown model names. Source of truth:
 #: ``porosity_fe.empirical._KNOCKDOWN_LAWS``.
 KnockdownModel = Literal['judd_wright', 'power_law', 'linear']

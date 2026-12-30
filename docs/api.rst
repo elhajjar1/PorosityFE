@@ -572,6 +572,13 @@ type checkers use them; at run time each function validates its own input.
    theory page on failure, "Degraded strengths"). The stiffness does not
    depend on it.
 
+.. py:data:: StrengthPorosity
+
+   ``'element' | 'ply'``, which void content the ply strengths of
+   :class:`FESolver` read (``strength_porosity=``): the element's own (the
+   default), or the mean through the thickness of its ply at its place in the
+   plane, which does not depend on how many element layers a ply has.
+
 .. py:data:: KnockdownModel
 
    ``'judd_wright' | 'power_law' | 'linear'``, the built-in empirical

@@ -110,7 +110,8 @@
       "properties": {
         "formulation": {"type": "string"},
         "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional", "diluted"]},
-        "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]}
+        "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
+        "strength_porosity": {"type": "string", "enum": ["element", "ply"]}
       }
     },
     "stiffness": {
@@ -384,10 +385,22 @@
     },
     "recommended_disposition": {
       "type": ["object", "null"],
-      "description": "NCR recommended (not final) disposition path of the porosity: path, structural_class, rationale, cited_criteria, required_mrb_actions, disclaimer and policy. null for a delamination indication (schema_version 1.3), which gets no recommended path; for a combined indication it covers the porosity only.",
+      "description": "NCR recommended (not final) disposition path of the porosity: path, structural_class, rationale, cited_criteria, required_mrb_actions, disclaimer, policy and, optionally, loads. null for a delamination indication (schema_version 1.3), which gets no recommended path; for a combined indication it covers the porosity only.",
       "properties": {
         "path": {"type": "string"},
         "structural_class": {"type": "string"},
+        "loads": {
+          "type": "object",
+          "description": "Which loads set the path (reporting.disposition_loads; build_ncr_record with meta['loads']; additive, schema_version 1.3): considered and left_out, one entry per strength mode, the lowest knockdown first, with the path it would give alone and, for the considered ones, whether it governs; set_by, 'void content' when the path would be the same with no strength lost; governing_knockdown over the considered ones; statement.",
+          "properties": {
+            "considered": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["load", "model", "knockdown", "path", "governs"]}},
+            "left_out": {"type": "array", "items": {"type": "object", "required": ["load", "model", "knockdown", "path"]}},
+            "set_by": {"type": "string", "enum": ["strength", "void content"]},
+            "governing_knockdown": {"type": "number", "minimum": 0, "maximum": 1},
+            "statement": {"type": "string"}
+          },
+          "required": ["considered", "left_out", "set_by", "governing_knockdown", "statement"]
+        },
         "policy": {
           "type": "object",
           "description": "The bands the path was chosen with (reporting.DispositionPolicy; additive, schema_version 1.3): band i (i = 0, 1, 2) holds a void content of at most vp_percent_bounds[i] percent with a governing knockdown of at least knockdown_bounds[i]; paths[3] is the path outside them. source says where the bands come from; default is true for the illustrative default bands, which are not taken from a cited standard.",
@@ -457,6 +470,7 @@
         "fixed": {"type": "object", "additionalProperties": {"type": "number"}},
         "criterion": {"type": "string", "enum": ["tsai_wu", "hashin", "max_stress", "larc04"]},
         "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
+        "strength_porosity": {"type": "string", "enum": ["element", "ply"]},
         "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional", "diluted"]},
         "region": {"type": "string", "enum": ["interior", "all"]},
         "thickness_mm": {"type": "number", "exclusiveMinimum": 0},
@@ -502,6 +516,7 @@
         "direction": {"type": ["array", "null"], "items": {"type": "number"}, "minItems": 3, "maxItems": 3},
         "failure_criterion": {"type": "string", "enum": ["hashin", "max_stress", "larc04"]},
         "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
+        "strength_porosity": {"type": "string", "enum": ["element", "ply"]},
         "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional", "diluted"]},
         "discount": {"type": "object", "properties": {"fiber": {"type": "number"}, "matrix": {"type": "number"}}, "required": ["fiber", "matrix"]},
         "matrix_cracking": {"type": "string", "enum": ["discount", "density"]},
@@ -546,6 +561,7 @@
         "pristine_first_ply_load_factors": {"type": "array", "items": {"type": "number"}},
         "failure_criterion": {"type": "string", "enum": ["hashin", "max_stress", "larc04"]},
         "strength_degradation": {"type": "string", "enum": ["stiffness", "empirical"]},
+        "strength_porosity": {"type": "string", "enum": ["element", "ply"]},
         "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional", "diluted"]},
         "thickness": {"type": "number", "exclusiveMinimum": 0},
         "axes": {"type": "object"}
@@ -562,6 +578,42 @@
         "basis": {"type": "string"}
       },
       "required": ["conditions", "per_mode", "governing", "basis"]
+    },
+    "nonconformance": {
+      "type": "object",
+      "description": "NCR export: the laminate and its measured void content (measured_Vp_percent, the analysis's) and, optionally, readings.",
+      "properties": {
+        "readings": {
+          "type": "object",
+          "description": "Optional NCR block (build_ncr_record with meta['readings']; additive, schema_version 1.3): several void contents measured across a panel, in percent. n, mean, std (null for one reading), lowest and highest; entries, one per reading with its location, its governing case from the empirical laws and the path it would get alone; governing_location, the highest reading, which sets the recommended path; statement.",
+          "properties": {
+            "n": {"type": "integer", "minimum": 1},
+            "mean_Vp_percent": {"type": "number", "minimum": 0, "maximum": 100},
+            "std_Vp_percent": {"type": ["number", "null"]},
+            "lowest_Vp_percent": {"type": "number", "minimum": 0, "maximum": 100},
+            "highest_Vp_percent": {"type": "number", "minimum": 0, "maximum": 100},
+            "entries": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "location": {"type": "string"},
+                  "Vp_percent": {"type": "number", "minimum": 0, "maximum": 100},
+                  "governing_mode": {"type": "string"},
+                  "governing_model": {"type": "string"},
+                  "governing_knockdown": {"type": "number", "minimum": 0, "maximum": 1},
+                  "path": {"type": "string"}
+                },
+                "required": ["location", "Vp_percent", "governing_mode", "governing_model", "governing_knockdown", "path"]
+              }
+            },
+            "governing_location": {"type": "string"},
+            "statement": {"type": "string"}
+          },
+          "required": ["n", "mean_Vp_percent", "std_Vp_percent", "lowest_Vp_percent", "highest_Vp_percent", "entries", "governing_location", "statement"]
+        }
+      }
     },
     "engineering_analysis": {
       "type": "object",

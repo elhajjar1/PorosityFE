@@ -140,6 +140,9 @@ different numerical answers for the same inputs**, not the same answer:
   quantities read the rule, so no cache is keyed on it. A result or scenario
   that records no rule used `'stiffness'`
   (`_types._UNRECORDED_STRENGTH_DEGRADATION`): never read it as the default.
+  Which void content the strengths read is `strength_porosity=`: `'element'` (default) or `'ply'`
+  (`failure.ply_porosity`, the mean through the ply, passed down as `strength_Vp`); a new failure
+  evaluation takes `failure.strength_porosity_of(mesh, ...)`, and the stiffness never does.
   `failure_criterion='larc04'` (`fe/larc.py`, NASA/TM-2005-213530, linear
   shear) takes fibre compression as kinking: `phi_0`, the friction
   coefficients and `g` are the *pristine* ply's (`larc04_constants`),
@@ -213,7 +216,9 @@ factorization.
 
 `PorosityField` is a through-thickness profile (`_distributed_porosity(z)`)
 plus discrete voids, with an optional in-plane `PorosityMap`
-(`in_plane_map=`, `PorosityField.from_map`; `porosity_fe/porosity_map.py`).
+(`in_plane_map=`, `PorosityField.from_map`; `porosity_fe/porosity_map.py`). A measured
+profile (`profile=`, `PorosityField.from_profile`) replaces the named one (`distribution` is then
+`'profile'`, which the constructor does not accept by name).
 Sample the distributed part with `_distributed(x, y, z)`, which applies the
 map over its mean and equals the profile without one: `CompositeMesh.
 _sample_porosity` and `EmpiricalSolver._local_vp_peak` do. `Vp` is the
@@ -347,7 +352,8 @@ hint when the value looks like a percent (`Vp ≥ 1.001`). Any new API that
 accepts porosity input must keep that convention; plotting may multiply by
 100 for display only. The only percent inputs, each labelled as such, are the
 Streamlit "Void content Vp (%)" field, the CLI's `--vp-pct`, and
-`reporting.recommend_disposition(Vp_percent, ...)` (NCR convention). See "Inputs and Conventions" in README.md for the
+`reporting.recommend_disposition(Vp_percent, ...)` with its companions `disposition_loads`,
+`parse_readings` and `meta["readings"]` of `build_ncr_record` (NCR convention). See "Inputs and Conventions" in README.md for the
 full table.
 
 ### Ply-angle resolution

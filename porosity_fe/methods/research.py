@@ -279,7 +279,8 @@ RESEARCH: tuple[Method, ...] = (
         section='research',
         summary=(
             "Gives the finite-element model voids that are not spread evenly (clustered in some "
-            "plies, or by a measured or random map in the plane) or not round, and the spread "
+            "plies, by a void content measured ply by ply, or by a measured or random map in the "
+            "plane) or not round, and the spread "
             "of its results over many random maps."),
         evidence=(
             "Every comparison with tests here takes round voids, spread evenly. The random maps "
@@ -293,7 +294,8 @@ RESEARCH: tuple[Method, ...] = (
             "of the scatter is probably counted twice, since the coupons behind the laws were "
             "not uniform either. The scatter and the correlation length describe your part "
             "and have no defaults. The empirical path uses only the average of a map."),
-        entry_points=('PorosityField', 'PorosityMap', 'PorosityField.from_map', 'PorosityField.random',
+        entry_points=('PorosityField', 'PorosityMap', 'PorosityField.from_map',
+                      'PorosityField.from_profile', 'PorosityField.random',
                       'fe_porosity_uncertainty'),
         options=('--fe-uq', '--fe-uq-samples', '--porosity-cov', '--correlation-length'),
         docs='theory/uncertainty#random-porosity-fields',
@@ -394,21 +396,25 @@ RESEARCH: tuple[Method, ...] = (
         title='Directional and stiffness-based degradation options',
         section='research',
         summary=(
-            "Two alternatives to the default effect of voids on a ply in the finite-element "
-            "path: strengths that follow the loss of stiffness, and flat voids that weaken "
-            "the ply more through its thickness than in its plane."),
+            "Three alternatives to the default effect of voids on a ply in the finite-element "
+            "path: strengths that follow the loss of stiffness, flat voids that weaken "
+            "the ply more through its thickness than in its plane, and strengths that read "
+            "the void content of the whole ply instead of each element's own."),
         evidence=(
             "The stiffness-based strengths are 21.8 % off over 38 sets of strength tests on "
             "porous laminates, against 14.7 % for the default and 25.5 % for assuming that voids "
             "do nothing: they fall too little. The directional option is about as close as the "
             "default to the through-thickness stiffness measured in two studies, and both "
             "lose too little. Together the two keep 0.87 of the through-thickness strength "
-            "at 6 % voids, where tests kept 0.50."),
+            "at 6 % voids, where tests kept 0.50. No test here can tell whole-ply strengths "
+            "from the default."),
         limits=(
             "Use the stiffness-based strengths to see where and how a laminate fails first, "
             "not how much strength the voids cost. The directional option changes nothing for "
             "spherical voids, and changes strengths only together with the stiffness-based "
-            "rule. It is too stiff where flat voids are crowded, from about 8 % locally."),
+            "rule. It is too stiff where flat voids are crowded, from about 8 % locally. "
+            "Whole-ply strengths differ from the default only on a mesh with several element "
+            "layers per ply."),
         entry_points=('FESolver', 'degraded_ply'),
         options=('--strength-degradation', '--porosity-degradation'),
         docs='theory/failure#degraded-strengths',
@@ -419,7 +425,8 @@ RESEARCH: tuple[Method, ...] = (
         section='research',
         summary=(
             "Suggests use as is, engineering evaluation, repair or scrap for a nonconformance "
-            "report (NCR), from the void content and the lowest predicted strength."),
+            "report (NCR), from the void content and the lowest predicted strength. Takes "
+            "several readings across a panel, and names the loads that set the path."),
         evidence=(
             "The bands behind the suggestion (at most 1, 2 or 5 % voids with at least 95, 90 "
             "or 80 % of the strength kept) are illustrative. They come from no standard or "
@@ -428,9 +435,10 @@ RESEARCH: tuple[Method, ...] = (
         limits=(
             "It is a suggestion for the review board, not a disposition: the porosity limit "
             "of the released drawing or process specification governs. Put in the bands of "
-            "your own organisation. A delamination gets no suggested path."),
+            "your own organisation. A load left out of the assessment is a claim about the "
+            "part, not a result. A delamination gets no suggested path."),
         entry_points=('reporting.recommend_disposition', 'reporting.DispositionPolicy',
-                      'reporting.build_ncr_record'),
+                      'reporting.disposition_loads', 'reporting.build_ncr_record'),
         docs='theory/delamination#in-the-app-the-cli-and-the-ncr',
     ),
 )

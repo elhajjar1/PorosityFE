@@ -16,6 +16,12 @@ been tested. Most of what this page describes is new, and much of it is in the
 second. `porosity-analyze --list-methods` prints both lists, and the app keeps
 the research results in a tab of their own.
 
+## The NCR summary
+
+The nonconformance summary takes several void content readings across a panel, each
+with its own suggested path, and names the loads that set the path. The bands behind
+it can be your organisation's own ([NCR disposition path](research.md#ncr-disposition-path)).
+
 ## Delamination and fracture mechanics (FE)
 
 A delamination is now an explicit crack in the FE model, alongside the
@@ -58,6 +64,11 @@ cohesive zone or R-curve; in the app's Results tab and
   `PorosityPatch` zones), and `PorosityField.from_map` makes it the
   in-plane variation of the field. The FE path resolves it; the empirical
   failure load sees its mean.
+- **Measured profiles**: `PorosityField.from_profile` takes a void content per ply
+  or per slice through the thickness.
+- **Strengths of whole plies**: `FESolver(strength_porosity='ply')` lets the ply
+  strengths read the void content of the ply instead of each element's, which grows
+  as the mesh is refined through a ply (opt-in).
 
 **Open-hole coupons.** `CompositeMesh.for_open_hole` meshes the ASTM D5766 /
 D6484 coupon around its hole, and `open_hole_analysis` gives the stress

@@ -364,7 +364,8 @@ def _laminate(material: MaterialProperties, stack: PlyStack | None,
         ply_vp = ply_porosities(porosity, at=at)
         radii = porosity.void_shape_radii if void_shape is None \
             else _void_radii(void_shape)
-        description = (f"{porosity.distribution} profile, specimen average "
+        shape = 'measured' if porosity.distribution == 'profile' else porosity.distribution
+        description = (f"{shape} profile, specimen average "
                        f"Vp = {porosity.Vp:.6g}")
         if porosity.distribution == 'clustered':
             description += f", clustered at the {porosity.cluster_location}"

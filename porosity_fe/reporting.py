@@ -30,6 +30,7 @@ import io
 import math
 import numbers
 import re
+import statistics
 import textwrap
 import warnings
 
@@ -694,28 +695,217 @@ def write_allowable_json(filepath, record: dict, laminate: dict | None = None,
         f.write(text)
 
 
-def _allowable_porosity_of(result: dict, required_knockdown) -> dict:
-    """The allowable-porosity record of an analysis result at a requirement.
-
-    Rebuilds the empirical solver of ``run_analysis`` (default
-    coefficients, the result's material and layup); the allowable does not
-    depend on the mesh. The solver's warnings are not raised: the record
-    flags an extrapolated entry itself.
-    """
+def _empirical_solver_of(result: dict, needed_by: str):
+    """The empirical solver of ``run_analysis`` (default coefficients, the
+    result's material and layup)."""
     from porosity_fe.empirical import EmpiricalSolver
     missing = [key for key in ("mesh", "material") if key not in result]
     if "angles" not in result["config"]:
         missing.append("config['angles']")
     if missing:
         raise ValueError(
-            f"required_knockdown needs the mesh, material and layup of the "
+            f"{needed_by} needs the mesh, material and layup of the "
             f"analysis result; it has no {', '.join(missing)}.")
-    solver = EmpiricalSolver(result["mesh"], result["material"],
-                             ply_angles=result["config"]["angles"])
+    return EmpiricalSolver(result["mesh"], result["material"],
+                           ply_angles=result["config"]["angles"])
+
+
+def _allowable_porosity_of(result: dict, required_knockdown) -> dict:
+    """The allowable-porosity record of an analysis result at a requirement.
+
+    The allowable does not depend on the mesh. The solver's warnings are not
+    raised: the record flags an extrapolated entry itself.
+    """
+    solver = _empirical_solver_of(result, "required_knockdown")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         table = solver.get_all_allowable_porosities(required_knockdown)
     return allowable_porosity_record(table, result["config"]["Vp"])
+
+
+#: The strength modes of the empirical path as a part's loads, in words.
+_LOAD_NAMES = {
+    "compression": "compression",
+    "tension": "tension",
+    "shear": "in-plane shear",
+    "ilss": "interlaminar shear",
+    "transverse_tension": "transverse tension",
+}
+
+
+def _join(words: list) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def disposition_loads(knockdowns: dict, Vp_percent: float, *, loads="all",
+                      policy: DispositionPolicy | dict | None = None) -> dict:
+    """Which loads set the recommended path of a porosity NCR.
+
+    :func:`recommend_disposition` reads one knockdown, the lowest. This reads
+    them all: the path each load alone would get, and whether the strength
+    lost under some load or the void content itself decides.
+
+    Parameters
+    ----------
+    knockdowns : dict
+        Per strength mode the knockdown, or a dict of model to knockdown whose
+        lowest counts (the table of an NCR record).
+    Vp_percent : float
+        Measured void content, in percent as for :func:`recommend_disposition`.
+    loads : 'all' or sequence of str
+        The modes the part carries. The others are left out of the governing
+        case and named in the statement: leaving one out is a claim about the
+        part that the review has to confirm.
+    policy : DispositionPolicy, dict or None
+        As for :func:`recommend_disposition`.
+
+    Returns
+    -------
+    dict
+        ``considered`` and ``left_out``, one entry per load (``load``,
+        ``model``, ``knockdown``, ``path``, and ``governs`` for the
+        considered ones), the most severe first; ``set_by``, ``'strength'`` or
+        ``'void content'`` (the path would be the same with no strength lost);
+        ``governing_knockdown``; and ``statement``, one or two sentences.
+    """
+    if not (0.0 <= Vp_percent <= 100.0):  # also rejects NaN
+        raise ValueError(
+            f"Vp_percent must be the void content in percent, in [0, 100]; "
+            f"got {Vp_percent!r}.")
+    chosen = list(knockdowns) if isinstance(loads, str) and loads == "all" else loads
+    if isinstance(chosen, str) or not chosen or any(m not in knockdowns for m in chosen):
+        raise ValueError(
+            f"loads must be 'all' or one or more of {list(knockdowns)}; got {loads!r}.")
+    policy = _as_policy(policy)
+
+    def entry(mode: str) -> dict:
+        value = knockdowns[mode]
+        model, kd = min(value.items(), key=lambda kv: kv[1]) \
+            if isinstance(value, dict) else (None, value)
+        return {"load": mode, "model": model, "knockdown": float(kd),
+                "path": policy.paths[policy.band(Vp_percent, kd)]}
+
+    entries = sorted((entry(m) for m in knockdowns), key=lambda e: e["knockdown"])
+    considered = [e for e in entries if e["load"] in chosen]
+    left_out = [e for e in entries if e["load"] not in chosen]
+    lowest = considered[0]["knockdown"]
+    band = policy.band(Vp_percent, lowest)
+    by_voids = policy.band(Vp_percent, 1.0) == band
+    for e in considered:
+        e["governs"] = not by_voids and policy.band(Vp_percent, e["knockdown"]) == band
+
+    def words(rows: list) -> str:
+        return _join([f"{_LOAD_NAMES.get(e['load'], e['load'])} "
+                      f"({e['knockdown'] * 100:.1f}% retained)" for e in rows])
+
+    if band == 0:
+        statement = (f"Every load considered stays in the first band; the lowest is "
+                     f"{words(considered[:1])}.")
+    elif by_voids:
+        statement = (f"The void content of {Vp_percent:.2f}% sets the path whatever the "
+                     f"strength; the load that loses most is {words(considered[:1])}.")
+    else:
+        ruling = [e for e in considered if e["governs"]]
+        others = [e for e in considered if not e["governs"]]
+        verb = "sets" if len(ruling) == 1 else "set"
+        statement = f"{words(ruling)} {verb} the path."
+        statement = statement[0].upper() + statement[1:]
+        if others:
+            statement += (f" Without {'it' if len(ruling) == 1 else 'them'} the path would be: "
+                          f"{others[0]['path']}.")
+    if left_out:
+        statement += (f" Left out, because the part is stated not to carry "
+                      f"{'it' if len(left_out) == 1 else 'them'}: {words(left_out)}.")
+    return {"considered": considered, "left_out": left_out,
+            "set_by": "void content" if by_voids else "strength",
+            "governing_knockdown": lowest, "statement": statement}
+
+
+def parse_readings(text: str) -> list:
+    """Void content readings in percent from text, for ``meta["readings"]``.
+
+    Entries are separated by commas, semicolons or new lines; each is a number
+    or ``place: number`` (``"2.1, 2.4; corner: 3.6"``), with an optional ``%``.
+    Empty text gives an empty list; a number outside ``[0, 100]`` is refused.
+    """
+    out = []
+    for part in re.split(r"[,;\n]+", text):
+        if not part.strip():
+            continue
+        place, colon, number = part.rpartition(":")
+        try:
+            value = float(number.strip().removesuffix("%"))
+        except ValueError:
+            raise ValueError(
+                f"Cannot read {part.strip()!r} as a void content in percent. Write "
+                f"numbers separated by commas, each with an optional place: "
+                f"'2.1, 2.4, corner: 3.6'.") from None
+        out.append({"location": place.strip(), "Vp_percent": value} if colon else value)
+    if out:
+        _checked_readings(out)
+    return out
+
+
+def _checked_readings(readings) -> list:
+    """``[(location, percent), ...]`` of ``meta["readings"]``."""
+    rows = readings.items() if isinstance(readings, dict) else [
+        (r.get("location"), r["Vp_percent"]) if isinstance(r, dict) else (None, r)
+        for r in readings]
+    out = []
+    for i, (place, value) in enumerate(rows, start=1):
+        value = float(value)
+        if not (0.0 <= value <= 100.0):  # also rejects NaN
+            raise ValueError(
+                f"Every reading must be a void content in percent, in [0, 100]; "
+                f"got {value!r}.")
+        out.append((str(place) if place else f"reading {i}", value))
+    if not out:
+        raise ValueError("readings has no void content.")
+    return out
+
+
+def _readings_record(result: dict, readings, loads, policy) -> dict:
+    """The ``readings`` block of an NCR record: every reading with the case
+    and the path it gives on its own, and the numbers of the panel."""
+    from porosity_fe.empirical import _VP_CALIBRATION_MAX
+    rows = _checked_readings(readings)
+    solver = _empirical_solver_of(result, "readings")
+    models = {mode: list(table) for mode, table in result["empirical"].items()}
+    entries = []
+    for place, value in rows:
+        table = {mode: {m: solver._builtin_kd(m, value / 100.0, mode) for m in names}
+                 for mode, names in models.items()}
+        case = disposition_loads(table, value, loads=loads, policy=policy)
+        worst = case["considered"][0]
+        entries.append({
+            "location": place, "Vp_percent": value, "governing_mode": worst["load"],
+            "governing_model": worst["model"], "governing_knockdown": worst["knockdown"],
+            "path": worst["path"], "loads": case})
+    values = [v for _, v in rows]
+    mean = statistics.fmean(values)
+    worst = max(entries, key=lambda e: e["Vp_percent"])
+    counts = [f"{sum(e['path'] == p for e in entries)} of {len(entries)}: {p}"
+              for p in _as_policy(policy).paths if any(e["path"] == p for e in entries)]
+    analysed = float(result["config"]["Vp"])
+    statement = (
+        f"{len(values)} reading{'s' if len(values) > 1 else ''} from {min(values):.2f} "
+        f"to {max(values):.2f}% voids, mean {mean:.2f}%. The highest, "
+        f"{worst['location']}, sets the path: the knockdown laws hold for the void "
+        f"content of a coupon, so for the place each reading stands for, not for the "
+        f"mean of the panel. By reading: {'; '.join(counts)}.")
+    if not math.isclose(analysed, max(values), abs_tol=5e-3):
+        statement += (f" The table of strengths is the analysis's, at {analysed:.2f}% voids.")
+    if max(values) > 100.0 * _VP_CALIBRATION_MAX * (1.0 + 1e-12):
+        statement += (f" The laws are calibrated up to {100.0 * _VP_CALIBRATION_MAX:g}% "
+                      f"voids; readings above that are extrapolated.")
+    return {
+        "n": len(values), "mean_Vp_percent": mean,
+        "std_Vp_percent": statistics.stdev(values) if len(values) > 1 else None,
+        "lowest_Vp_percent": min(values), "highest_Vp_percent": max(values),
+        "entries": entries,
+        "governing_location": worst["location"],
+        "statement": statement,
+    }
 
 
 def recommend_disposition(
@@ -1210,6 +1400,46 @@ def _planform_text(rec: dict) -> str:
             f"{rec['depth_from_top_mm']:.2f} mm below the top surface")
 
 
+def _porosity_disposition(result: dict, Vp: float, worst: dict, structural_class: str,
+                          meta: dict) -> tuple[dict, dict | None]:
+    """The recommended path of the porosity and the ``readings`` block, with
+    the loads and the readings ``meta`` gives."""
+    policy, loads = meta.get("policy"), meta.get("loads")
+    readings = None
+    named = None
+    knockdown = worst["knockdown"]
+    if meta.get("readings") is not None:
+        readings = _readings_record(result, meta["readings"], loads or "all", policy)
+        top = max(readings["entries"], key=lambda e: e["Vp_percent"])
+        Vp, named = top["Vp_percent"], top["loads"]
+        for e in readings["entries"]:
+            del e["loads"]
+    elif loads is not None:
+        named = disposition_loads(
+            {mode: {model: r["knockdown"] for model, r in table.items()}
+             for mode, table in result["empirical"].items()},
+            Vp, loads=loads, policy=policy)
+    if named is not None:
+        knockdown = named["governing_knockdown"]
+    out = recommend_disposition(Vp, knockdown, structural_class, policy=policy)
+    if readings is not None:
+        out["rationale"] += (
+            f" The void content is the highest of {readings['n']} readings "
+            f"({readings['governing_location']}; mean {readings['mean_Vp_percent']:.2f}%).")
+        out["required_mrb_actions"].append(
+            "Confirm that the readings cover the panel: the place with the most voids "
+            "sets the path.")
+    if loads is not None and named is not None:
+        out["loads"] = named
+        out["rationale"] += f" {named['statement']}"
+        if named["left_out"]:
+            names = _join([_LOAD_NAMES.get(e["load"], e["load"]) for e in named["left_out"]])
+            out["required_mrb_actions"].append(
+                f"Confirm that the part does not carry {names}: the recommended path "
+                f"leaves the loss of strength there out.")
+    return out, readings
+
+
 def build_ncr_record(result: dict, meta: dict) -> dict:
     """Build an analysis validation summary to attach to an NCR.
 
@@ -1249,6 +1479,21 @@ def build_ncr_record(result: dict, meta: dict) -> dict:
     (:func:`allowable_porosity_record`). It needs ``result["mesh"]``,
     ``result["material"]`` and ``result["config"]["angles"]``, which
     ``run_analysis`` returns, and does not change the recommended path.
+
+    ``meta["loads"]`` (optional: ``"all"``, or the strength modes the part
+    carries) names the loads that set the path
+    (``recommended_disposition["loads"]``, :func:`disposition_loads`, and a
+    sentence of the rationale). With a list, a mode left out does not count
+    towards the path, and confirming that becomes a required action.
+    ``engineering_analysis`` keeps the worst case over every mode.
+
+    ``meta["readings"]`` (optional: void contents in percent, or
+    ``{"location": ..., "Vp_percent": ...}`` records, or a dict of location to
+    percent; :func:`parse_readings` reads them from text) enters several
+    readings across a panel. ``nonconformance["readings"]`` takes each with its
+    own governing case and path, and the recommended path is that of the
+    highest reading, instead of the analysis's void content. It needs what
+    ``required_knockdown`` needs.
     """
     payload = build_export_payload(result)
     cfg = payload["config"]
@@ -1261,12 +1506,19 @@ def build_ncr_record(result: dict, meta: dict) -> dict:
             f"Unknown indication {indication!r}; expected one of "
             f"{list(INDICATION_TYPES)}.")
 
+    if indication == "delamination":
+        given = [key for key in ("loads", "readings") if meta.get(key) is not None]
+        if given:
+            raise ValueError(
+                f"{' and '.join(given)} belong to the recommended path of the porosity; "
+                f"the indication 'delamination' has none.")
+
     delamination = None
     disposition = None
+    readings = None
     if indication in ("porosity", "combined"):
-        disposition = recommend_disposition(
-            Vp, worst["knockdown"], structural_class, policy=meta.get("policy")
-        )
+        disposition, readings = _porosity_disposition(
+            result, Vp, worst, structural_class, meta)
     if indication in ("delamination", "combined"):
         fe, front, _ = _delamination_inputs(result)
         assessment = assess_delamination(
@@ -1336,6 +1588,8 @@ def build_ncr_record(result: dict, meta: dict) -> dict:
         },
         "recommended_disposition": disposition,
     }
+    if readings is not None:
+        record["nonconformance"]["readings"] = readings
     if meta.get("required_knockdown") is not None:
         record["engineering_analysis"]["allowable_porosity"] = \
             _allowable_porosity_of(result, meta["required_knockdown"])
@@ -1473,6 +1727,17 @@ def _allowable_rows(allowable: dict) -> list:
     return rows
 
 
+_READING_COLUMNS = ("Place", "Vp (%)", "Governing load", "Retained (%)", "Path of this reading")
+
+
+def _reading_rows(readings: dict) -> list:
+    """The readings of a panel as text rows, for Markdown and PDF."""
+    return [(e["location"].replace("|", "/"), f"{e['Vp_percent']:.2f}",
+             _LOAD_NAMES.get(e["governing_mode"], e["governing_mode"]),
+             f"{e['governing_knockdown'] * 100:.1f}", e["path"])
+            for e in readings["entries"]]
+
+
 def _per_mode_rows(ea: dict) -> list:
     """Flatten the per-mode/model knockdown table to (mode, model, MPa, kd)."""
     rows = []
@@ -1522,6 +1787,14 @@ def serialise_ncr_markdown(ncr: dict) -> str:
     lines.append(f"| Void morphology | {nc['void_shape']} |")
     lines.append(f"| Analysis mesh | {nc['analysis_mesh']} |")
     lines.append("")
+    if "readings" in nc:
+        lines.append(f"**Readings across the panel:** {nc['readings']['statement']}")
+        lines.append("")
+        lines.append("| " + " | ".join(_READING_COLUMNS) + " |")
+        lines.append("|" + "---|" * len(_READING_COLUMNS))
+        for row in _reading_rows(nc["readings"]):
+            lines.append("| " + " | ".join(row) + " |")
+        lines.append("")
 
     lines.append("## 2. Engineering Analysis (predicted porosity knockdown)")
     lines.append("")
@@ -1656,6 +1929,12 @@ def _ncr_text_lines(ncr: dict) -> list:
     out.append(f"  Void morphology:         {nc['void_shape']}")
     out.append(f"  Analysis mesh:           {nc['analysis_mesh']}")
     out.append("")
+    if "readings" in nc:
+        para(f"Readings across the panel: {nc['readings']['statement']}")
+        out.append("")
+        for place, vp, load, kept, path in _reading_rows(nc["readings"]):
+            para(f"{place}: {vp}% voids, {load} {kept}% retained: {path}", indent="  ")
+        out.append("")
 
     out.append("2. ENGINEERING ANALYSIS (predicted porosity knockdown)")
     rule()
@@ -1667,11 +1946,11 @@ def _ncr_text_lines(ncr: dict) -> list:
     )
     out.append("")
     out.append(
-        f"  {'Mode':<14}{'Model':<14}{'Resid. (MPa)':>14}{'Knockdown':>12}"
+        f"  {'Mode':<20}{'Model':<14}{'Resid. (MPa)':>14}{'Knockdown':>12}"
     )
-    out.append("  " + "-" * 52)
+    out.append("  " + "-" * 58)
     for mode, model, mpa, kd in _per_mode_rows(ea):
-        out.append(f"  {mode:<14}{model:<14}{mpa:>14}{kd:>12}")
+        out.append(f"  {mode:<20}{model:<14}{mpa:>14}{kd:>12}")
     out.append("")
     allowable = ea.get("allowable_porosity")
     if allowable is not None:

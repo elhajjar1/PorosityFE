@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import functools
+from collections.abc import Sequence
 
 import numpy as np
 
 from ._types import ClusterLocation, Distribution
+from ._vp import check_fraction
 from .materials import MaterialProperties
 from .ply_stack import PlyStack, as_material
 from .porosity_map import PorosityMap
@@ -94,6 +96,29 @@ POROSITY_CONFIGS = {
 }
 
 
+def _checked_profile(profile) -> tuple[tuple[np.ndarray, np.ndarray], float]:
+    """The heights and void contents of a measured profile, and its average
+    through the thickness."""
+    try:
+        heights, values = profile
+    except (TypeError, ValueError):
+        raise ValueError(
+            "profile must be (heights, void contents), two sequences of one length.") from None
+    heights = np.array(heights, dtype=float)
+    values = check_fraction(values, 'profile void contents').copy()
+    if heights.ndim != 1 or heights.size < 2 or values.shape != heights.shape:
+        raise ValueError(
+            f"profile needs at least two heights and one void content for each; got "
+            f"shapes {heights.shape} and {values.shape}.")
+    if not (heights[0] >= 0.0 and heights[-1] <= 1.0 and np.all(np.diff(heights) > 0.0)):
+        raise ValueError(
+            "The heights of a profile are strictly increasing fractions of the "
+            f"thickness in [0, 1], from the bottom up; got {heights.tolist()}.")
+    mean = float(np.sum(0.5 * (values[1:] + values[:-1]) * np.diff(heights))
+                 + heights[0] * values[0] + (1.0 - heights[-1]) * values[-1])
+    return (heights, values), mean
+
+
 class PorosityField:
     """Continuous through-thickness porosity profile plus discrete voids.
 
@@ -156,6 +181,13 @@ class PorosityField:
         map's extent. :meth:`from_map` takes the average from the map
         itself, which keeps the map's absolute values. ``None`` (default):
         no in-plane variation.
+    profile : tuple of two sequences, optional
+        Keyword-only. A measured through-thickness profile
+        ``(heights, void contents)``, linear between its points and constant
+        beyond them, with the heights as fractions of the thickness from the
+        bottom. It takes the place of ``distribution``, and is scaled so that
+        ``void_volume_fraction`` stays the average. :meth:`from_profile` takes
+        the average from the profile itself, which keeps its values.
 
     Attributes
     ----------
@@ -168,7 +200,11 @@ class PorosityField:
     Vp : float
         Mean void volume fraction (after the snap-to-1.0 tolerance).
     distribution : str
-        One of the three names listed above.
+        One of the three names listed above, or ``'profile'`` with a measured
+        :attr:`profile`.
+    profile : tuple of two numpy.ndarray, or None
+        The heights (fractions of the thickness) and void contents of the
+        measured profile, as given.
     cluster_location : str
         One of ``'midplane'``, ``'surface'``, ``'quarter'``.
     void_shape_radii : tuple of 3 float
@@ -222,7 +258,8 @@ class PorosityField:
                  cluster_location: ClusterLocation = 'midplane',
                  discrete_voids: list[VoidGeometry] | None = None,
                  seed: int | None = None, *,
-                 in_plane_map: PorosityMap | None = None):
+                 in_plane_map: PorosityMap | None = None,
+                 profile: tuple[Sequence[float], Sequence[float]] | None = None):
         if void_volume_fraction is None:
             raise ValueError("void_volume_fraction is None; expected a finite float in [0, 1].")
         if not isinstance(void_volume_fraction, (int, float, np.floating, np.integer)):
@@ -268,7 +305,7 @@ class PorosityField:
         self.material = material
         self.ply_stack = stack
         self.Vp = Vp
-        self.distribution = distribution
+        self.distribution: str = distribution
         self.cluster_location = cluster_location
         self.discrete_voids = discrete_voids or []
         # The constructor is RNG-free; `seed` is recorded into provenance
@@ -285,6 +322,19 @@ class PorosityField:
                     "in_plane_map is zero everywhere: it gives no pattern to "
                     "spread a non-zero void_volume_fraction over.")
         self.in_plane_map = in_plane_map
+        self.profile: tuple[np.ndarray, np.ndarray] | None = None
+        self._profile_mean = 0.0
+        if profile is not None:
+            if distribution != 'uniform':
+                raise ValueError(
+                    f"profile replaces the distribution: leave distribution out "
+                    f"(got {distribution!r}).")
+            self.profile, self._profile_mean = _checked_profile(profile)
+            if Vp > 0.0 and not self._profile_mean > 0.0:
+                raise ValueError(
+                    "profile is zero everywhere: it gives no pattern to spread a "
+                    "non-zero void_volume_fraction over.")
+            self.distribution = 'profile'
 
         # Resolve void shape
         if isinstance(void_shape, str):
@@ -312,6 +362,10 @@ class PorosityField:
         match self.distribution:
             case 'uniform':
                 return np.full_like(z, self.Vp)
+            case 'profile' if self.profile is not None:
+                values = np.interp(z / self.Lz, *self.profile)
+                return values if not self._profile_mean > 0.0 \
+                    else values * (self.Vp / self._profile_mean)
             case 'interface' if self.ply_stack is not None:
                 t = self.ply_stack.thicknesses
                 centres = tuple(self.ply_stack.interface_z.tolist())
@@ -347,6 +401,64 @@ class PorosityField:
             raise TypeError(
                 f"porosity_map must be a PorosityMap; got {type(porosity_map).__name__}.")
         return cls(material, porosity_map.mean, in_plane_map=porosity_map, **kwargs)
+
+    @classmethod
+    def from_profile(cls, material: MaterialProperties | PlyStack, Vp: Sequence[float],
+                     heights: Sequence[float] | None = None, **kwargs) -> PorosityField:
+        """A field with a measured through-thickness void content.
+
+        For void contents read ply by ply, or slice by slice from a micro-CT
+        scan or a polished section.
+
+        Parameters
+        ----------
+        material : MaterialProperties or PlyStack
+            The laminate.
+        Vp : sequence of float
+            The void contents, fractions from the bottom up.
+        heights : sequence of float, optional
+            Where they were read, as strictly increasing fractions of the
+            thickness (0 at the bottom, 1 at the top). ``None`` (default): one
+            value per ply, at its middle.
+        **kwargs
+            The other constructor arguments (``void_shape``, ``in_plane_map``,
+            ``discrete_voids``, ``seed``).
+
+        Returns
+        -------
+        PorosityField
+            Linear between the points and constant beyond them, with
+            :attr:`Vp` the average through the thickness.
+
+        Notes
+        -----
+        The void content changes gradually, not in steps at the ply
+        interfaces: one ply at 5 % between two at 1 % averages 4 % over its
+        own thickness, its neighbours take the rest, and with plies of one
+        thickness the laminate's average is that of the values given. A mesh
+        reads the profile at its node layers and keeps the average, so give a
+        ply at least two element layers for its own value to count.
+
+        Examples
+        --------
+        >>> from dataclasses import replace
+        >>> from porosity_fe import MATERIALS
+        >>> ply = replace(MATERIALS['T800_epoxy'], n_plies=4)
+        >>> field = PorosityField.from_profile(ply, [0.01, 0.05, 0.01, 0.01])
+        >>> round(field.Vp, 6)
+        0.02
+        """
+        if heights is None:
+            reference, stack = as_material(material)
+            bounds = np.linspace(0.0, 1.0, int(reference.n_plies) + 1) if stack is None \
+                else stack.ply_bounds / stack.total_thickness
+            heights = (0.5 * (bounds[:-1] + bounds[1:])).tolist()
+            if np.shape(Vp) != (len(bounds) - 1,):
+                raise ValueError(
+                    f"Without heights, Vp needs one void content per ply "
+                    f"({len(bounds) - 1}); got shape {np.shape(Vp)}.")
+        points, mean = _checked_profile((heights, Vp))
+        return cls(material, mean, profile=points, **kwargs)
 
     @classmethod
     def random(cls, material: MaterialProperties, Vp: float, *, cov: float,

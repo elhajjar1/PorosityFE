@@ -22,7 +22,12 @@ from xml.sax.saxutils import quoteattr
 
 import numpy as np
 
-from .._types import _UNRECORDED_POROSITY_DEGRADATION, _UNRECORDED_STRENGTH_DEGRADATION
+from .._types import (
+    _DEFAULT_STRENGTH_POROSITY,
+    _UNRECORDED_POROSITY_DEGRADATION,
+    _UNRECORDED_STRENGTH_DEGRADATION,
+    recorded_strength_porosity,
+)
 from ..io import FORMAT_FE_FIELDS, _dumps_json, _finite_or_none, _wrap_envelope
 from ..mesh import CompositeMesh
 from .element import _DEFAULT_FORMULATION
@@ -680,6 +685,9 @@ def export_results(field_results: FieldResults,
         # degraded ply strengths ('stiffness' in a file without it).
         'strength_degradation': str(getattr(field_results, 'strength_degradation',
                                             _UNRECORDED_STRENGTH_DEGRADATION)),
+        # Schema 1.3, additive: only when it is not the element's own.
+        **recorded_strength_porosity(getattr(field_results, 'strength_porosity',
+                                             _DEFAULT_STRENGTH_POROSITY)),
     }
     if field_results.reaction_forces is not None:
         results_data['stiffness'] = {
