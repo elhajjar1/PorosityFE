@@ -55,14 +55,21 @@ Linear
 ## Calibrated coefficients
 
 The compression and tension coefficients below ({class}`~porosity_fe.Calibration`)
-come from the Elhajjar (2025) $[0/45/90/-45/0]_s$ coupons, which run from 0.5 to
-10 % voids. A least-squares fit of $\ln KD$ against $V_p$ on that dataset alone,
-through 1 at its least porous coupons, gives $\alpha = 6.95$ and $4.21$, close to
-the tabulated values; with a free intercept
-({func}`~porosity_fe.fit_knockdown`) it gives $7.21$ and $4.29$. The dataset has no
-shear or ILSS strengths: the repository does not record what the values of those
-two modes were fitted to, only how they compare with other tests
-([below](#what-each-study-supports)). Every
+were fitted to an earlier data file for the Elhajjar (2025) $[0/45/90/-45/0]_s$ coupons,
+whose 27 points per strength are not in the paper. The coupons themselves were digitized
+from its Fig. 5a in December 2026: 22 in compression and 29 in tension, from 0.07 to 11.5 %
+voids. With a free intercept ({func}`~porosity_fe.fit_knockdown`) they support:
+
+| Mode | $\alpha$ in use | All coupons | Up to 5 % voids |
+|---|---|---|---|
+| `compression` | 6.9 | 2.6 ± 0.4 | 2.5 ± 0.8 |
+| `tension` | 3.9 | 1.1 ± 0.4 | -0.5 ± 0.7 |
+
+The values in use take more off than these coupons lost: at 10 % voids they keep 0.50 and 0.68
+where the coupons kept about 0.75 and 0.84. That is the safe side. The coefficients have not been
+changed; that is a decision for the owner of the calibration, with the other studies in view
+([below](#what-each-study-supports)). The paper has no shear or ILSS strengths, and the
+repository does not record what the values of those two modes were fitted to. Every
 quasi-isotropic and in-plane isotropic layup uses them unscaled.
 
 | Mode | $\alpha$ (Judd-Wright) | $n$ (power law) | $\beta$ (linear) |
@@ -78,11 +85,12 @@ and interface mechanisms.
 
 **Validity.** The bound is $V_p \lesssim 0.05$, where most of the data lie. Above that
 the solver emits a `UserWarning`. Beyond the bound the compression law is
-conservative on the one other dataset that goes there: the quasi-isotropic
+conservative on both datasets that go there: the quasi-isotropic
 coupons of Cinquin et al. 2007 (`cinquin_2007_qi`, artificial porosity)
 keep 0.79 to 0.83 of their strength at 7.8 to 11 % voids, where
-$e^{-6.9 V_p}$ gives 0.46 to 0.58. Within the bound the evidence is
-mixed: the Elhajjar (2025) coupons fit $\alpha = 6.95$, while the
+$e^{-6.9 V_p}$ gives 0.46 to 0.58, and those of Elhajjar (2025) 0.72 to 0.94 at 6.5 to 11.5 %.
+Within the bound the evidence is mixed: two studies support 8.8 and 9.1, while the
+Elhajjar (2025) coupons support 2.5 and the
 quasi-isotropic graphite/epoxy of Uhl et al. 1988 (`uhl_1988`) loses
 10.6 % from 0.34 to 4.05 % voids: the fit printed in that paper is
 $\alpha = 3.1$. {meth}`~porosity_fe.EmpiricalSolver.get_failure_load`
@@ -98,18 +106,19 @@ validation database on its own, up to 5 % voids and with a free void-free streng
 
 | Mode | $\alpha$ used | Studies | Lowest to highest | Mean ± standard deviation | Scatter about $\alpha$ |
 |---|---|---|---|---|---|
-| `compression` | 6.9 | 4 | 3.1 to 9.1 | 7.0 ± 2.8 | 0.35 |
-| `tension` | 3.9 | 7 | 1.0 to 5.9 | 2.7 ± 1.8 | 0.53 |
+| `compression` | 6.9 | 4 | 2.5 to 9.1 | 5.9 ± 3.6 | 0.47 |
+| `tension` | 3.9 | 7 | -0.5 to 5.9 | 2.0 ± 2.0 | 0.68 |
 | `shear` | 8.0 | 4 | -0.5 to 6.0 | 2.8 ± 2.9 | 0.72 |
-| `ilss` | 10.0 | 16 | 2.3 to 14.2 | 7.1 ± 3.7 | 0.47 |
+| `ilss` | 10.0 | 17 | 2.3 to 14.2 | 7.2 ± 3.6 | 0.45 |
 | `transverse_tension` | 10.0 | 5 | 1.7 to 6.6 | 4.2 ± 1.9 | 0.61 |
 
 None of the coefficients in use has been refitted to these studies. Those of compression, tension
 and interlaminar shear are within one standard deviation of the mean of theirs. Those of in-plane
 shear and transverse tension are above every study: on these laminates the law takes too much off
-in both. What the table shows is how much one laminate
-differs from another: by a third to a half in the better-tested modes, and by as much as the
-mean is worth in in-plane shear, where one study (carbon/PEEK) found no loss up to
+in both. In tension six of the seven studies are below it, and the seventh is not checked against
+its paper. What the table shows is how much one laminate
+differs from another: by about a half in most modes, and by as much as the
+mean is worth in tension and in-plane shear, where one in-plane study (carbon/PEEK) found no loss up to
 2.7 % voids and another a loss of 6 % per 1 %. The average void content leaves out what
 the sources blame for it: the shape and size of the voids, where they sit, and the resin.
 Olivier et al. (1995) cured two prepregs on the same kind of schedule and found the one
@@ -128,7 +137,7 @@ study that follows the law and below 1 one that lost less
 |---|---|---|---|
 | Added agent | 4 | 0.53 to 1.32 | 1.01 ± 0.36 |
 | Atmospheric cure | 3 | 0.23 to 1.28 | 0.62 ± 0.57 |
-| Consolidation pressure | 21 | -0.07 to 1.52 | 0.57 ± 0.38 |
+| Consolidation pressure | 22 | -0.13 to 1.52 | 0.50 ± 0.37 |
 | Resin infusion | 2 | 0.40 to 0.74 | 0.57 ± 0.24 |
 | Not stated | 6 | 0.33 to 1.42 | 0.79 ± 0.42 |
 

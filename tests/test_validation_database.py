@@ -240,11 +240,36 @@ def test_elhajjar_validation_matches_existing():
     results = run_all_datasets()
     elh = results.get('elhajjar_2025', {})
     assert 'compression_strength' in elh
-    # Historical Elhajjar compression MAE was ~6.9% (pre-migration) and
-    # 5.64% under the f_md / 0.5 layup rule, which scaled the calibration
-    # coupon itself by 0.8. With the IMPROVEMENT_PLAN 2.7 layup scaling the
-    # coupon gets the QI coefficients unscaled: 1.53%.
-    assert abs(elh['compression_strength']['mae'] - 1.53) < 0.5
+    # 1.53% until December 2026 against the 27 points of a file that were not
+    # in the paper; 17.41% against the 22 coupons of its Fig. 5a, which lost
+    # about half of what the law takes off.
+    assert abs(elh['compression_strength']['mae'] - 17.41) < 0.5
+    assert (elh['compression_strength']['n_points'], elh['tensile_strength']['n_points']) == (22, 29)
+
+
+def test_liu_conference_papers_load():
+    """The laminate of liu_2006, other specimens: read from vector graphics, so
+    the paper's own statements about the points must hold."""
+    from validation.validate_all import load_dataset
+    root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        'validation', 'datasets')
+    data = {n: load_dataset(os.path.join(root, f'{n}.json'))
+            for n in ('liu_2006', 'liu_2006_ilss', 'liu_2004')}
+    assert len({json.dumps(d['material'], sort_keys=True) for d in data.values()}) == 1
+    ilss = data['liu_2006_ilss']['properties']['ilss']
+    vp, kept = (np.array(ilss[k]) for k in ('void_content_pct', 'normalized_values'))
+    assert (len(vp), vp[0], kept[0], vp[-1]) == (19, 0.54, 1.0, 13.0)
+    # "each 1% increase in porosity will cause an approximate 8% decrease", 0 to 5 %
+    low = vp <= 4.2
+    assert -np.polyfit(vp[low], 100 * kept[low], 1)[0] == pytest.approx(8.0, abs=0.7)
+    flex = data['liu_2004']['properties']['flexural_modulus']
+    vp, kept = (np.array(flex[k]) for k in ('void_content_pct', 'normalized_values'))
+    assert (len(vp), vp[0], kept[0], vp[-1]) == (20, 0.54, 1.0, 8.0)
+    # "a decrease of ... 22% in flexural modulus when the void content goes from
+    # zero to 4%", 5.5 % per 1 %; and whole percents, as plotted
+    low = vp <= 4.2
+    assert -np.polyfit(vp[low], 100 * kept[low], 1)[0] == pytest.approx(5.5, abs=0.6)
+    assert np.allclose(100 * kept, np.round(100 * kept), atol=0.051)
 
 
 # ---------------------------------------------------------------------------
@@ -459,8 +484,8 @@ _MAE_BASELINES = {
     ('cinquin_2007_shear', 'shear_strength'): 14.735,
     ('costa_2001_fabric', 'ilss'): 6.418,
     ('costa_2001_tape', 'ilss'): 17.549,
-    ('elhajjar_2025', 'compression_strength'): 1.53,
-    ('elhajjar_2025', 'tensile_strength'): 1.364,
+    ('elhajjar_2025', 'compression_strength'): 17.41,
+    ('elhajjar_2025', 'tensile_strength'): 8.337,
     ('gagauz_2017_8552', 'ilss'): 22.2,
     ('gagauz_2017_m21', 'ilss'): 35.129,
     ('ghiorse_1993', 'flexural_modulus'): 16.268,
@@ -472,7 +497,9 @@ _MAE_BASELINES = {
     ('jeong_1997_tape', 'ilss'): 2.441,
     ('koushyar_2011_hw', 'ilss'): 13.816,
     ('koushyar_2011_rtd', 'ilss'): 9.679,
+    ('liu_2004', 'flexural_modulus'): 21.792,
     ('liu_2006', 'flexural_modulus'): 16.757,
+    ('liu_2006_ilss', 'ilss'): 12.319,
     ('liu_2006', 'tensile_modulus'): 2.131,
     ('liu_2018', 'tensile_modulus'): 3.722,
     ('liu_2018', 'tensile_strength'): 7.368,
@@ -599,8 +626,8 @@ def test_run_one_dataset_is_picklable():
 def test_headline_mae_pinned(_all_results):
     from validation.validate_all import summarize_mae
     s = summarize_mae(_all_results)
-    assert s['n_entries'] == 57
-    assert s['n_points'] == 405
+    assert s['n_entries'] == 59
+    assert s['n_points'] == 439
     assert {(d, p) for d, r in _all_results.items() for p in r
             if p not in ('G_Ic', 'G_IIc')} == set(_MAE_BASELINES)
     # Baseline points (normalized to 1, predicted exactly) are left out of
@@ -619,9 +646,10 @@ def test_headline_mae_pinned(_all_results):
     # 9.524 / 11.271 over 58 and 370 before the same was done for Bowles 1992,
     # Liu 2018 and Stamopoulos 2016 and three more files were removed;
     # 11.072 / 13.238 over 52 and 352 before Bender 2020, Costa 2001 and
-    # Koushyar 2011.
-    assert s['property_weighted_mae'] == pytest.approx(11.491, abs=0.05)
-    assert s['point_weighted_mae'] == pytest.approx(13.224, abs=0.05)
+    # Koushyar 2011; 11.491 / 13.224 over 57 and 405 before the coupons of
+    # Elhajjar 2025 were digitized and the two conference papers of Liu et al.
+    assert s['property_weighted_mae'] == pytest.approx(12.067, abs=0.05)
+    assert s['point_weighted_mae'] == pytest.approx(14.894, abs=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -828,7 +856,7 @@ def test_run_all_includes_toughness_apart_from_the_headline(_all_results):
     assert tough['point_weighted_mae'] == pytest.approx(25.397, abs=0.01)
     # The strength / modulus headline does not see them.
     s = summarize_mae(_all_results)
-    assert (s['n_entries'], s['n_points']) == (57, 405)
+    assert (s['n_entries'], s['n_points']) == (59, 439)
 
 
 def test_summaries_split_by_property_key():
@@ -936,5 +964,5 @@ def test_report_has_a_separate_toughness_section(_all_results, tmp_path):
     assert '| russell_street_1982 | G_Ic | mixed | insert | 2 | 14.20 |' in tail
     assert '| russell_street_1982 | G_IIc | initiation | insert | 1 | 33.16 |' in tail
     assert '| vorobyev_2020 | G_Ic | initiation | insert | 2 | 76.29 |' in tail
-    assert 'Property-weighted: **11.49%**' in head
+    assert 'Property-weighted: **12.07%**' in head
     assert 'not an independent validation' in tail

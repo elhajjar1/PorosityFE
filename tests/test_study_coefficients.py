@@ -61,10 +61,10 @@ class TestSplit:
         """The README's two rows. Every scored point is on one side."""
         split = va.summarize_mae_by_range(results)
         sides = split['within'], split['beyond']
-        assert [s['n_entries'] for s in sides] == [55, 38]
-        assert [s['n_points'] for s in sides] == [250, 155]
+        assert [s['n_entries'] for s in sides] == [57, 40]
+        assert [s['n_points'] for s in sides] == [275, 164]
         assert sum(s['n_points'] for s in sides) == va.summarize_mae(results)['n_points']
-        assert [round(s['property_weighted_mae'], 1) for s in sides] == [7.9, 19.4]
+        assert [round(s['property_weighted_mae'], 1) for s in sides] == [8.1, 21.1]
         rows = re.findall(r'^\| (?:Up to 5 % voids|Beyond) \((\d+)\) \| \*\*([\d.]+)%\*\* \| (\d+)'
                           r' \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|',
                           (ROOT / 'README.md').read_text(encoding='utf-8'), re.M)
@@ -96,7 +96,7 @@ class TestSplit:
                 found[name in named].setdefault(prop, []).append(
                     [law.mean()] + ([law[low].mean(), none[low].mean()] if low.any()
                                     else [np.nan, np.nan]))
-        rows = re.findall(r'^\| (?:Read from the papers|E, H and W) \| (\d+) \| ([\d.]+)% \| '
+        rows = re.findall(r'^\| (?:Read from the papers|H and W) \| (\d+) \| ([\d.]+)% \| '
                           r'([\d.]+)% \| ([\d.]+)% \|', passage, re.M)
         for row, side in zip(rows, (False, True), strict=True):
             values = np.array([x for entries in found[side].values() for x in entries])
@@ -111,7 +111,7 @@ class TestSplit:
                 np.nanmean(np.array(found[False][prop])[:, 1:], axis=0), abs=0.051), prop
 
     def test_points_above_the_law(self, results):
-        """'112 of the 139 measured strengths are above the law', and how far the
+        """'130 of the 143 measured strengths are above the law', and how far the
         others are below it."""
         above, below = 0, []
         for name, entries in results.items():
@@ -122,15 +122,15 @@ class TestSplit:
                         above += m > p
                         if m <= p:
                             below.append((round(p - m, 2), name))
-        assert (above, len(below)) == (112, 27)
+        assert (above, len(below)) == (130, 13)
         assert max(below) == (0.15, 'goodwin_1997_5h')
         others = [b for b in below if b[1] != 'goodwin_1997_5h']
         assert max(others)[0] == 0.03
 
     def test_report(self, results):
         lines = '\n'.join(va._range_report_lines(results))
-        assert '- Up to 5 % voids: **7.87%** (n=55 entries, 250 points)' in lines
-        assert '| ilss | 9.39% (16) | 25.40% (15) |' in lines
+        assert '- Up to 5 % voids: **8.15%** (n=57 entries, 275 points)' in lines
+        assert '| ilss | 9.12% (17) | 25.33% (16) |' in lines
 
 
 # ----------------------------------------------------------------------
@@ -230,8 +230,8 @@ class TestCoefficients:
 
     def test_report(self, results):
         lines = '\n'.join(va._coefficient_report_lines(results))
-        assert '| consolidation pressure | 21 | -0.07 to 1.52 | 0.57 | 0.38 |' in lines
-        assert '| compression | 6.9 | 7.0 | 2.8 | uhl_1988 3.1 ± 0.1, ' in lines
+        assert '| consolidation pressure | 22 | -0.13 to 1.52 | 0.50 | 0.37 |' in lines
+        assert '| compression | 6.9 | 5.9 | 3.6 | elhajjar_2025 2.5 ± 0.8, uhl_1988 3.1 ± 0.1, ' in lines
         assert 'nettles_2013 8.8 (two points)' in lines
 
 
@@ -304,8 +304,8 @@ class TestBand:
     def test_holds_the_studies_it_has_not_seen(self, coverage):
         total = np.sum(list(coverage.values()), axis=0)
         share = total[1:] / total[0]
-        assert total[0] == 185
-        assert share == pytest.approx([0.35, 0.67, 0.61, 0.80], abs=0.015)
+        assert total[0] == 196
+        assert share == pytest.approx([0.21, 0.61, 0.52, 0.74], abs=0.015)
 
     def test_documented_table(self, coverage):
         """The table of docs/research.md, to a point or so of sampling."""

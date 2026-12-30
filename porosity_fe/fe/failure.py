@@ -506,8 +506,8 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     Heuristic correlation: per-component strength scales as the square
     root of the stiffness retention ratio. Loosely motivated by Puck-
     style strength-stiffness coupling (Puck & Schurmann 2002), but not
-    directly derived from a published model, and 21.8 % off the strengths
-    measured on porous laminates (38 sets of tests). Alternative
+    directly derived from a published model, and 21.3 % off the strengths
+    measured on porous laminates (39 sets of tests). Alternative
     scalings exist in the literature -- e.g. linear (``r``), quadratic
     (``r**2``), and Davila-style critical-element forms.
 
@@ -521,8 +521,8 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     ``Xc`` compression, ``Yt`` transverse tension, ``S12`` and ``Yc``
     in-plane shear, ``S23`` interlaminar shear. The void shape and
     ``porosity_degradation`` do not enter. On the validation database it
-    brings the FE first-ply-failure strengths from a 21.8 % mean absolute
-    error to 14.7 %, against 13.8 % for the empirical solver itself
+    brings the FE first-ply-failure strengths from a 21.3 % mean absolute
+    error to 15.1 %, against 14.3 % for the empirical solver itself
     (``validate_porosity --fe --fe-strength empirical``). The coefficients
     are fitted to laminate coupons up to 5 % voids and applied here to a
     ply at the local void content, an assumption; and a first-ply failure

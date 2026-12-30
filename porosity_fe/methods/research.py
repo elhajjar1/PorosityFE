@@ -129,9 +129,9 @@ RESEARCH: tuple[Method, ...] = (
             "compressive strength of a porous ply follows from its shear strength and shear "
             "stiffness."),
         evidence=(
-            "Against four sets of compression tests on porous laminates it is 10.1 % off with "
+            "Against four sets of compression tests on porous laminates it is 14.3 % off with "
             "no coefficient fitted to compression tests; the empirical law, which has one, is "
-            "10.1 % off, and assuming that voids do nothing 26.8 %. On two of the four, "
+            "14.1 % off, and assuming that voids do nothing 22.1 %. On three of the four, "
             "whose coupons lost little for their void content, assuming nothing is closer. No "
             "test of a porous laminate in transverse compression or under combined loading is "
             "in the database."),
@@ -172,15 +172,15 @@ RESEARCH: tuple[Method, ...] = (
             "Gives the flexural modulus of a porous laminate, from laminate theory or from the "
             "three- and four-point flexure specimens of ASTM D7264."),
         evidence=(
-            "Against six sets of flexure tests on porous laminates it is 10.1 % off, where "
-            "assuming that voids do nothing is 12.8 %, and it is the closer in each set. But the "
-            "tests lost 10.8 % on average and the model loses 2.5 %, less than a quarter. None "
+            "Against seven sets of flexure tests on porous laminates it is 11.8 % off, where "
+            "assuming that voids do nothing is 14.8 %, and it is the closer in each set. But the "
+            "tests lost 12.1 % on average and the model loses 2.6 %, less than a quarter. None "
             "of the studies here records how much thicker the porous coupons were, which would "
             "tell part of the rest."),
         limits=(
             "Do not use it for the flexural stiffness that voids cost: at their highest void content "
-            "five of the six sets lost 2 to 6 times what it gives, the two cross-ply studies the "
-            "most, and the sixth two thirds of it. "
+            "six of the seven sets lost 2 to 6 times what it gives, the three cross-ply ones the "
+            "most, and the seventh two thirds of it. "
             "Do not use it for flexural strength: the strength laws were 8 to 40 % off there, and "
             "the property was taken out of the database."),
         entry_points=('CompositeMesh.for_flexure', 'compute_degraded_clt_flexural_modulus'),
@@ -331,15 +331,15 @@ RESEARCH: tuple[Method, ...] = (
             "through the empirical knockdown, and ranks which of them matters most."),
         evidence=(
             "The band is too narrow with the default scatters: the range meant to hold 90 % of "
-            "the results holds 35 % of the 185 strengths measured on laminates with up to 5 % "
-            "voids, and 66 % with the scatter of the strength added. With the scatter of the "
-            "coefficient between published studies ('studies') it holds 61 and 80 %, each study "
-            "left out of the scatter it is compared with, but 42 and 50 % in in-plane shear. The "
+            "the results holds 21 % of the 196 strengths measured on laminates with up to 5 % "
+            "voids, and 61 % with the scatter of the strength added. With the scatter of the "
+            "coefficient between published studies ('studies') it holds 52 and 74 %, each study "
+            "left out of the scatter it is compared with, but 26 and 68 % in compression. The "
             "sampling itself is standard and matches a case with a known answer."),
         limits=(
             "The default scatter of the inputs (10 % on the coefficient, 10 % on the void "
             "content, 5 % on the strength) is assumed: use your own, or 'studies' for a laminate "
-            "you have no tests of. The scatter between studies rests on 4 to 16 of them per "
+            "you have no tests of. The scatter between studies rests on 4 to 17 of them per "
             "strength and holds up to 5 % voids. It is not a design allowable."),
         entry_points=('propagate_uncertainty', 'sensitivity_ranking'),
         options=('--uq', '--uq-samples', '--uq-coef-cov', '--uq-vp-cov', '--uq-strength-cov'),
@@ -380,7 +380,7 @@ RESEARCH: tuple[Method, ...] = (
             "Raises the loss of tensile and compressive strength for layups that load the "
             "matrix more than a quasi-isotropic one does, such as [±45] or [90]."),
         evidence=(
-            "None of the 30 strength and modulus datasets is modelled with such a layup, so "
+            "None of the 32 strength and modulus datasets is modelled with such a layup, so "
             "the scale rests on lamination theory and the coefficients of the other modes. It "
             "reaches 2.56 in tension and 1.16 in compression. Unidirectional, cross-ply and "
             "quasi-isotropic layups have a scale of 1 and are not affected."),
@@ -401,8 +401,8 @@ RESEARCH: tuple[Method, ...] = (
             "the ply more through its thickness than in its plane, and strengths that read "
             "the void content of the whole ply instead of each element's own."),
         evidence=(
-            "The stiffness-based strengths are 21.8 % off over 38 sets of strength tests on "
-            "porous laminates, against 14.7 % for the default and 25.5 % for assuming that voids "
+            "The stiffness-based strengths are 21.3 % off over 39 sets of strength tests on "
+            "porous laminates, against 15.1 % for the default and 25.2 % for assuming that voids "
             "do nothing: they fall too little. The directional option is about as close as the "
             "default to the through-thickness stiffness measured in two studies, and both "
             "lose too little. Together the two keep 0.87 of the through-thickness strength "

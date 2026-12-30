@@ -260,7 +260,7 @@ class TestAgainstMeasuredModuli:
         return {prop: np.mean(v, axis=0) for prop, v in found.items()}
 
     @pytest.mark.parametrize('prop, isotropic, diluted, nothing', [
-        ('flexural_modulus', 12.63, 10.12, 12.76), ('tensile_modulus', 3.06, 2.31, 3.47),
+        ('flexural_modulus', 14.61, 11.79, 14.78), ('tensile_modulus', 3.06, 2.31, 3.47),
         ('compression_modulus', 7.65, 1.77, 9.10),
         # Where the matrix carries the load 'isotropic' is the closer of the two, and
         # across the fibres 'diluted' is further off than assuming no effect.

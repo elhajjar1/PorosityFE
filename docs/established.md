@@ -46,39 +46,40 @@ solver.get_failure_load('ilss').knockdown              # 0.741
 On the command line it is the default analysis: `porosity-analyze --vp 0.03
 --layup QI`.
 
-**How far off it was.** Against 38 sets of published strength tests, with
-points up to 12 % voids:
+**How far off it was.** Against 39 sets of published strength tests, with
+points up to 13 % voids:
 
 | Strength | Sets of tests | Error, Judd-Wright | Up to 5 % voids | Beyond |
 |---|---|---|---|---|
-| Tension | 7 | 8.0 % | 5.2 % | 12.3 % |
-| Compression | 4 | 10.1 % | 6.4 % | 18.8 % |
+| Tension | 7 | 8.9 % | 6.0 % | 15.5 % |
+| Compression | 4 | 14.1 % | 8.1 % | 32.1 % |
 | In-plane shear | 4 | 10.6 % | 11.2 % | 12.4 % |
 | Transverse tension | 5 | 18.4 % | 11.5 % | 35.4 % |
-| Interlaminar shear | 18 | 16.2 % | 9.4 % | 25.4 % |
-| All | 38 | 13.8 % | 8.7 % | |
+| Interlaminar shear | 19 | 16.0 % | 9.1 % | 25.3 % |
+| All | 39 | 14.3 % | 9.0 % | |
 
-Assuming that voids do nothing is 25.5 % off over the same 38 sets. Transverse tension does not meet
-the rule of this page: assuming no effect is 15.8 % off there, closer than the law, which takes too
-much off. The linear law is 19.8 % off over all sets and the power law 10.8 %.
+Assuming that voids do nothing is 25.2 % off over the same 39 sets. Two strengths fall short of
+the rule of this page. Transverse tension does not meet the rule: assuming no effect is 15.8 % off
+there, closer than the law. Tension does not meet the rule either: the law and assuming no effect
+are both 8.9 % off. In both the law takes too much off. The linear law is 20.6 % off over all sets
+and the power law 10.5 %.
 
-The tension and compression coefficients were fitted to one of the sets, the coupons
-of Elhajjar (2025), where the error is 1.4 and 1.5 %. On the sets they were not fitted
-to it is 9.1 % in tension (six sets) and 12.9 % in compression (three).
+The tension and compression coefficients were fitted to an earlier data file for the coupons
+of Elhajjar (2025), which did not hold the points of the paper. Against the coupons themselves,
+digitized from the paper's figure, the law is 8.3 % off in tension and 17.4 % in compression;
+on the other sets 9.1 % (six sets) and 12.9 % (three).
 
-**Which numbers were checked.** 33 of the 38 sets were read from the papers. On those
-the law is 15.1 % off, and 9.4 % over the points up to 5 % voids, where assuming no effect is
+**Which numbers were checked.** 36 of the 39 sets were read from the papers. On those
+the law is 14.9 % off, and 9.1 % over the points up to 5 % voids, where assuming no effect is
 13.1 % off. It is the closer of the two in compression and interlaminar shear there, about as
 far off in in-plane shear, and further off in tension and transverse tension, where it takes too
-much off. The other five sets, the coupons of Elhajjar (2025) among them, are not checked against
-the papers or do not hold their data; the
-[README](https://github.com/elhajjar1/PorosityFE#validation) names the files. So the errors in
-the table are probably too small.
+much off. The other three sets are not checked against their papers; the
+[README](https://github.com/elhajjar1/PorosityFE#validation) names the files.
 
 **Where not to use it.**
 
-- Beyond 5 % voids. The laws extrapolate there, and the solver warns. Of the 139
-  strengths measured there 112 are above the default law, some far above it: quasi-isotropic coupons (Cinquin
+- Beyond 5 % voids. The laws extrapolate there, and the solver warns. Of the 143
+  strengths measured there 130 are above the default law, some far above it: quasi-isotropic coupons (Cinquin
   et al. 2007) 79 to 83 % of their compressive strength at 7.8 to 11 % voids, where the
   law gives 46 to 58 %, and two tape laminates (Gagauz et al. 2017) 69 and 61 % of their
   interlaminar strength, where it gives 54 and 39 %. But a satin-weave fabric (Goodwin
@@ -88,9 +89,9 @@ the table are probably too small.
   in-plane shear and transverse tension every study is below the one in use
   ([What each study supports](theory/empirical.md#what-each-study-supports)).
   {func}`~porosity_fe.fit_knockdown` gives the one of your own coupons.
-- With the power law, where the answer matters: its built-in exponents are
-  about half of what the calibration tests support, so it loses too little
-  strength.
+- With the power law in compression or interlaminar shear, where the answer matters: its
+  built-in exponents there are a half and two thirds of what the studies average, so it loses
+  too little strength in most of them.
 - For glass-fibre laminates, or for transverse compression: no test here
   covers them.
 - For laminates such as [±45] or [90] loaded in tension or compression along
@@ -175,11 +176,11 @@ the Tsai-Wu criterion:
 
 | Quantity | Sets of tests | Error |
 |---|---|---|
-| Moduli | 19 | 6.9 % |
-| Strengths (first-ply failure) | 38 | 14.7 % |
+| Moduli | 20 | 7.6 % |
+| Strengths (first-ply failure) | 39 | 15.1 % |
 
-By strength the errors are 14.4 % in tension, 10.2 % in compression, 10.6 % in
-in-plane shear, 15.6 % in interlaminar shear and 18.4 % in transverse tension. Beyond 5 % voids
+By strength the errors are 14.8 % in tension, 14.4 % in compression, 10.6 % in
+in-plane shear, 15.4 % in interlaminar shear and 18.4 % in transverse tension. Beyond 5 % voids
 they grow as those of the empirical laws do. The ply strengths follow the empirical laws with the same coefficients,
 so this shows that the FE path reproduces those laws. It is not an
 independent check of them.
@@ -214,10 +215,10 @@ short_beam_shear(FESolver(beam, material, field).solve('ilss'), beam)
 
 Command line: `--fe ilss`.
 
-**How far off it was.** 15.6 % on 18 sets of interlaminar shear tests on porous
+**How far off it was.** 15.4 % on 19 sets of interlaminar shear tests on porous
 laminates, with the coefficient of the empirical knockdown. Nine sets that go beyond
 5 % voids (Bender, Bowles, Costa's tape, Gagauz, Goodwin, Jeong's polyimide and Olivier's first prepreg)
-are 15 to 33 % off and the other nine 8.0 %.
+are 15 to 33 % off and the other ten 8.4 %.
 
 **Where not to use it.** For a first-ply load closer than about 5 %: it moves by
 that much with the mesh. The stresses right under the supports and the load do
@@ -272,10 +273,10 @@ own = EmpiricalSolver(mesh, material, judd_wright_alpha=fit.as_override())
 ```
 
 **How far off it was.** It is a least-squares line, and it matches SciPy and
-the closed forms to nine digits. On the tests of Elhajjar (2025), 27 points
-each to 10 % voids, it gives 7.21 (6.99 to 7.44) in compression and 4.29 (4.17
-to 4.41) in tension. The built-in coefficients, which come from the same
-coupons, are 6.9 and 3.9: just below both intervals.
+the closed forms to nine digits. On the coupons of Elhajjar (2025), up to
+11.5 % voids, it gives 2.64 (1.83 to 3.46) in compression (22 coupons) and 1.12 (0.38
+to 1.86) in tension (29). The built-in coefficients, 6.9 and 3.9, are above both
+intervals ([Calibrated coefficients](theory/empirical.md#calibrated-coefficients)).
 
 **Where not to use it.** The interval is the scatter of your coupons about the
 law. It does not say that the law has the right form. Do not use the fit beyond

@@ -12,6 +12,18 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **The coupons of Elhajjar (2025), digitized from Fig. 5a** (dataset **E**: 22 in compression, 29 in tension, up
+  to 11.5 % voids), in place of a file whose points are not in the paper and to which the tension and
+  compression coefficients were fitted. The coupons support 2.6 ± 0.4 in compression (6.9 is in use) and 1.1 ± 0.4
+  in tension (3.9). No coefficient has been changed.
+- **Three papers more**: interlaminar shear up to 13 % voids (**AS**, Liu, Guo and Zhang 2006) and the flexural
+  modulus up to 8 % (**AT**, Liu, Zhang and Wang 2004) of the laminate of dataset N, read from the vector graphics.
+  Patlolla et al. 2012 (**AU**) is held back, since interlaminar tension has no key, and quoted in the theory:
+  curved beams kept 0.52 at 5.8 % voids, less than the law gives.
+  - Headline 11.49 to 12.07 % over 59 entries and 439 points (8.15 % up to 5 % voids, 21.08 % beyond). In tension
+    the law is now no closer than assuming no effect (8.9 % both), and the Established page says so.
+    `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV`: compression 0.35 to 0.47, tension 0.53 to 0.68, interlaminar shear
+    0.47 to 0.45. The band of `--uq` holds 21 % of the measured strengths up to 5 % voids (was 35 %).
 - **Ply strengths that read the void content of the whole ply** (`FESolver(strength_porosity='ply')`,
   opt-in, research). The default reads each element's own, whose peak grows as the mesh is refined through
   a ply. The two are the same number with one element layer per ply or a uniform void content. Recorded on

@@ -52,7 +52,7 @@ _TOUGHNESS_FRACTURE_MODE: dict[str, ToughnessMode] = {
 }
 
 #: Upper porosity bound (as a fraction) over which the empirical knockdown
-#: coefficients were calibrated (Elhajjar 2025, ``Vp ≲ 0.05``). Evaluating a
+#: coefficients are meant to hold (``Vp ≲ 0.05``). Evaluating a
 #: built-in knockdown model at a larger specimen-average ``Vp``, or at a larger
 #: local ``Vp`` in the per-node field, extrapolates beyond the validated range,
 #: so :meth:`EmpiricalSolver.apply_loading` (local peak) and
@@ -123,17 +123,16 @@ class Calibration:
     # ------------------------------------------------------------------
     # Empirical Vp -> strength knockdown coefficients (QI-calibrated)
     # ------------------------------------------------------------------
-    # QI-calibrated coefficients (compression and tension: Elhajjar 2025, Sci.
-    # Rep. 15:25977, 0.5 to 10 % voids; it has no shear or ILSS strengths, and
-    # what those two were fitted to is not on record). The calibration coupon
-    # is ``[0/45/90/-45/0]_s``; a least-squares fit of ``ln(KD)`` vs ``Vp`` on
-    # that dataset alone, through 1 at its baseline, gives alpha = 6.95
-    # (compression) and 4.21 (tension), close to the shipped 6.9 / 3.9, so
-    # the tables are effectively raw coupon fits (the old comment that they
-    # were "tuned with the layup scaling already applied" is not supported
-    # by the data; IMPROVEMENT_PLAN 2.7). The layup scaling below leaves
-    # every quasi-isotropic and in-plane-isotropic layup at scale 1, so the
-    # tables are used unscaled there.
+    # QI-calibrated coefficients. Compression and tension were fitted to an
+    # early data file for the ``[0/45/90/-45/0]_s`` coupons of Elhajjar 2025
+    # (Sci. Rep. 15:25977) whose points are not in the paper. The coupons
+    # themselves, digitized from its Fig. 5a, support alpha = 2.6 +- 0.4
+    # (compression) and 1.1 +- 0.4 (tension): the shipped 6.9 / 3.9 take too
+    # much off, which is the safe side, and changing them is the owner's
+    # decision (#221). What shear and ILSS were fitted to is not on record.
+    # The layup scaling below leaves every quasi-isotropic and
+    # in-plane-isotropic layup at scale 1, so the tables are used unscaled
+    # there.
     # See README "Empirical Strength Knockdown" for definitions, units (alpha, n
     # are dimensionless when Vp is a fraction in [0, 1]), validity bounds, and
     # the calibration recipe for custom materials.
@@ -158,12 +157,12 @@ class Calibration:
     #: How far the Judd-Wright coefficient of one published study is from the
     #: calibrated ``JUDD_WRIGHT_ALPHA_QI``, by mode: the root mean square of the
     #: relative difference over the studies of the validation database, each
-    #: fitted on its own up to 5 % voids (4 to 16 studies per mode;
+    #: fitted on its own up to 5 % voids (4 to 17 studies per mode;
     #: ``validation.validate_all.study_coefficients``, which a test compares with
     #: this table). It is the ``coef_cov='studies'`` of
     #: :func:`~porosity_fe.propagate_uncertainty` and changes no knockdown.
     JUDD_WRIGHT_ALPHA_STUDY_COV: dict[str, float] = {
-        'compression': 0.35, 'tension': 0.53, 'shear': 0.72, 'ilss': 0.47,
+        'compression': 0.47, 'tension': 0.68, 'shear': 0.72, 'ilss': 0.45,
         'transverse_tension': 0.61,
     }
 
