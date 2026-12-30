@@ -178,6 +178,72 @@ class FlexureGeometry:
         return self.load_x(procedure)[0] - self.support_x[0]
 
 
+#: Sample points per edge of the box a void's share of an element is taken over.
+_VOID_SAMPLES = 16
+#: Share of an element's volume a discrete void must fill for the element to be void.
+_VOID_ELEMENT_FRACTION = 0.5
+#: Corners of the unit hexahedron in the hex8 order.
+_HEX_SIGNS = np.array([[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+                       [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], dtype=float)
+
+
+def _hex_map(xi: np.ndarray, corners: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """``(points, |det J|)`` of the trilinear map of ``corners`` ``(n, 8, 3)``
+    at the natural coordinates ``xi`` ``(p, 3)``: ``(n, p, 3)`` and ``(n, p)``."""
+    terms = 1.0 + _HEX_SIGNS[None, :, :] * xi[:, None, :]                # (p, 8, 3)
+    N = np.prod(terms, axis=2) / 8.0
+    dN = np.stack([_HEX_SIGNS[None, :, a] * np.prod(np.delete(terms, a, axis=2), axis=2) / 8.0
+                   for a in range(3)], axis=-1)                           # (p, 8, 3)
+    J = np.einsum('pna,enb->epab', dN, corners)
+    return np.einsum('pn,enb->epb', N, corners), np.abs(np.linalg.det(J))
+
+
+def _void_fractions(nodes: np.ndarray, elements: np.ndarray, voids: Sequence
+                    ) -> tuple[np.ndarray, np.ndarray]:
+    """``(fraction, volume)`` of every element: the share of its volume inside
+    the discrete ``voids`` (their sum, at most 1) and its volume.
+
+    A brick aligned with the axes is sampled over the box it shares with the
+    void's bounding box, so a void far smaller than the element still counts
+    with its own volume. Any other hexahedron is sampled over its whole
+    volume, where a void below the sample spacing can be missed.
+    """
+    corners = nodes[elements]                                    # (n_elem, 8, 3)
+    low, high = corners.min(axis=1), corners.max(axis=1)
+    size = high - low
+    brick = np.all((np.abs(corners - low[:, None, :]) <= 1e-9 * size[:, None, :])
+                   | (np.abs(corners - high[:, None, :]) <= 1e-9 * size[:, None, :]),
+                   axis=(1, 2))
+    volume = np.prod(size, axis=1)
+    general = np.where(~brick)[0]
+    if general.size:
+        g = 1.0 / math.sqrt(3.0)                                 # 2 x 2 x 2 Gauss: exact
+        volume[general] = _hex_map(g * _HEX_SIGNS, corners[general])[1].sum(axis=1)
+    t = (np.arange(_VOID_SAMPLES) + 0.5) / _VOID_SAMPLES
+    grid = np.stack(np.meshgrid(t, t, t, indexing='ij'), axis=-1).reshape(-1, 3)
+    fraction = np.zeros(len(elements))
+    for void in voids:
+        c, sn = abs(math.cos(void.orientation)), abs(math.sin(void.orientation))
+        a, b, h = (float(r) for r in void.radii)
+        half = np.array([math.hypot(a * c, b * sn), math.hypot(a * sn, b * c), h])
+        centre = np.asarray(void.center, dtype=float)
+        v_low, v_high = centre - half, centre + half
+        near = np.all((high > v_low) & (low < v_high), axis=1)
+        idx = np.where(near & brick)[0]
+        if idx.size:
+            o_low = np.maximum(low[idx], v_low)
+            o_size = np.minimum(high[idx], v_high) - o_low
+            p = o_low[:, None, :] + grid[None, :, :] * o_size[:, None, :]
+            inside = void.contains(p[..., 0], p[..., 1], p[..., 2]).mean(axis=1)
+            fraction[idx] += inside * np.prod(o_size, axis=1) / volume[idx]
+        idx = np.where(near & ~brick)[0]
+        if idx.size:
+            p, weight = _hex_map(2.0 * grid - 1.0, corners[idx])
+            inside = void.contains(p[..., 0], p[..., 1], p[..., 2])
+            fraction[idx] += (inside * weight).sum(axis=1) / weight.sum(axis=1)
+    return np.minimum(fraction, 1.0), volume
+
+
 def _ply_at(num: np.ndarray, den: int, n_plies: int) -> np.ndarray:
     """Ply index at the through-thickness positions ``num / den`` (ply units).
 
@@ -396,8 +462,8 @@ class CompositeMesh:
         angle of ply ``elem_ply_ids``. :attr:`element_layup` gives the
         through-thickness sequence.
     void_elements : np.ndarray
-        Int indices of elements whose centroid lies inside any discrete
-        void.
+        Int indices of the elements that discrete voids fill by at least
+        half of their volume.
     void_element_set : set of int
         Same content as ``void_elements`` for O(1) membership tests.
     flexure_geometry : FlexureGeometry or None
@@ -1374,9 +1440,9 @@ class CompositeMesh:
         so with one element layer per ply the nodes sit on their peaks and
         that average is 18 % above the requested ``Vp`` (plan item 0.4).
         The distributed part of that profile is scaled so the average is
-        ``Vp``; the discrete voids are added after. The other profiles are
-        resolved (the ``'clustered'`` average is within 0.2 %) and sampled
-        as they are.
+        ``Vp``. The other profiles are resolved (the ``'clustered'`` average
+        is within 0.2 %) and sampled as they are. Discrete voids are added
+        after the elements exist (:meth:`_add_discrete_voids`).
         """
         pf = self.porosity_field
         x, y, z = self.nodes[:, 0], self.nodes[:, 1], self.nodes[:, 2]
@@ -1394,14 +1460,43 @@ class CompositeMesh:
                     "average is not the field's Vp.",
                     x.min(), x.max(), y.min(), y.max(), x0, x1, y0, y1)
         if pf.distribution != 'interface' or pf.Vp == 0.0:
-            return pf.local_porosity(x, y, z)
+            # Without discrete voids this is the field itself, as it always was.
+            return pf.local_porosity(x, y, z) if not pf.discrete_voids \
+                else np.minimum(pf._distributed(x, y, z), 1.0)
         layers = pf._distributed_porosity(z_layers)
         mean = float(np.sum(0.5 * (layers[1:] + layers[:-1]) * np.diff(z_layers))
                      / (z_layers[-1] - z_layers[0]))
         if mean > 0.0:
             self.porosity_renormalization = pf.Vp / mean
         dist = pf._distributed(x, y, z) * self.porosity_renormalization
-        return pf._with_discrete_voids(dist, x, y, z)
+        return np.minimum(dist, 1.0)
+
+    def _add_discrete_voids(self) -> None:
+        """Put the field's discrete voids into the mesh by their volume.
+
+        An element is a void element (:attr:`void_elements`) when the voids
+        fill at least half of it. Every node takes, on top of the distributed
+        porosity, the volume-weighted mean of the void share of the elements
+        around it, so the mesh holds each void's volume whatever its size and
+        wherever it lies between the nodes: a void smaller than the elements
+        adds its small volume and no more. A node deep inside a void is at 1.
+        """
+        voids = self.porosity_field.discrete_voids
+        if not voids:
+            self.void_elements = np.zeros(0, dtype=np.intp)
+            self.void_element_set = set()
+            return
+        fraction, volume = _void_fractions(self.nodes, self.elements, voids)
+        self.void_elements = np.where(fraction >= _VOID_ELEMENT_FRACTION)[0]
+        self.void_element_set = set(self.void_elements.tolist())
+        held = np.zeros(len(self.nodes))
+        around = np.zeros(len(self.nodes))
+        np.add.at(held, self.elements, (fraction * volume)[:, None])
+        np.add.at(around, self.elements, volume[:, None])
+        porosity = np.minimum(
+            np.asarray(self.porosity, dtype=float) + held / around, 1.0)
+        self.porosity = porosity
+        self.stiffness_reduction = 1.0 - porosity   # type: ignore[assignment]
 
     def field_porosity(self, node_ids) -> np.ndarray:
         """The porosity field's own value at ``node_ids``, without the
@@ -1629,16 +1724,8 @@ class CompositeMesh:
         n7 = n4 + nx1
         self.elements = np.column_stack((n0, n1, n2, n3, n4, n5, n6, n7))
 
-        # Identify void elements: check if element centroid falls inside
-        # any discrete void geometry (explicit inclusion modeling)
-        elem_centers = np.mean(self.nodes[self.elements], axis=1)  # (n_elem, 3)
-        void_mask = np.zeros(len(self.elements), dtype=bool)
-        for void in self.porosity_field.discrete_voids:
-            inside = void.contains(elem_centers[:, 0], elem_centers[:, 1], elem_centers[:, 2])
-            void_mask |= inside
-        self.void_elements = np.where(void_mask)[0]
-        # Also create a set for O(1) lookup
-        self.void_element_set = set(self.void_elements.tolist())
+        # Discrete voids: void elements and their share of the nodal porosity.
+        self._add_discrete_voids()
 
         self._assign_plies((self.ny + 1) * (self.nx + 1), self.ny * self.nx)
 

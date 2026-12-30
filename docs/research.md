@@ -495,6 +495,14 @@ A measured map comes in with `PorosityMap.from_csv` and `PorosityField.from_map`
   strengths of the five laminates span 12 %; the model gives 32 % with the voids spread
   evenly, about 40 % at the interfaces and 50 % or more at the midplane. Each laminate is a
   different mix of plies, so this is a hint, not a test.
+- **A case where the void content does not order the strengths.** Zhang et al.
+  (2026)[^zhang] cured one plain-weave carbon/epoxy prepreg in a vacuum bag on four
+  schedules. The bending strengths are 611, 558, 475 and 538 MPa at 0.85, 1.73, 2.08 and
+  2.80 % voids: the weakest laminate is in the middle. Its voids were the smallest and
+  by far the most numerous; the voids of all four sat between the plies and in the
+  resin pockets where the tows cross. With one panel per schedule and the voids measured
+  on a small piece beside the coupons, this describes; it does not test. It is not in
+  the validation database.
 - **Mind the mesh.** Strengths with the voids at the interfaces need about four element
   layers per ply; the default is one
   ([Through-thickness profiles](theory/porosity.md#through-thickness-profiles)).
@@ -526,8 +534,10 @@ PorosityField(ply, 0.01, discrete_voids=[void])          # 1 % voids and this on
   around it are not in the stress concentration, and its effect fades with distance
   by an assumed exponential. It appears in the map of local knockdown of the
   empirical path only; the failure load does not include it. In the finite-element
-  path the void is the set of elements whose centre lies inside it, so its outline
-  is a staircase, and one smaller than the elements can be missed.
+  path the void enters by the volume it fills, so one smaller than the elements adds
+  its small volume and no stress concentration; a larger one has a staircase outline,
+  and the load at first failure beside it depends on the mesh
+  ([Discrete voids](theory/porosity.md#discrete-voids)).
 - **What would move it.** Strengths of coupons with one void, or a few, of known size
   and position (from CT, or placed on purpose), beside coupons without.
 
@@ -724,3 +734,5 @@ The NCR disposition path is not in the table: it needs an agreed acceptance limi
 measurement. Void contents by acid digestion or micro-CT on the broken coupons
 themselves, and the raw strength of every coupon, make any of these usable here;
 {func}`~porosity_fe.fit_knockdown` turns them into coefficients with their uncertainty.
+
+[^zhang]: Zhang, J., Yang, H., Zuo, H., Li, M., Yang, X. (2026). Synergistic regulation of void suppression and mechanical enhancement in VBM-fabricated CFRP laminates. Polymer Composites, doi:10.1002/pc.71877.

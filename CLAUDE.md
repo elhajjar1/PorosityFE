@@ -217,7 +217,10 @@ plus discrete voids, with an optional in-plane `PorosityMap`
 Sample the distributed part with `_distributed(x, y, z)`, which applies the
 map over its mean and equals the profile without one: `CompositeMesh.
 _sample_porosity` and `EmpiricalSolver._local_vp_peak` do. `Vp` is the
-specimen average, the map's area mean with `from_map`.
+specimen average, the map's area mean with `from_map`. Discrete voids enter the
+mesh by the volume they fill (`CompositeMesh._add_discrete_voids`,
+`mesh._void_fractions`: void elements from half filled, the nodes the
+volume-weighted share of the elements around them): never test a void at points.
 
 ### Random porosity fields and FE uncertainty
 

@@ -292,12 +292,7 @@ class OpenHoleMesh(CompositeMesh):
         offset = (np.arange(self.nz) * n2)[:, None, None]
         bottom = (quads[None, :, :] + offset).reshape(-1, 4)
         self.elements = np.hstack((bottom, bottom + n2))
-        centers = self.nodes[self.elements].mean(axis=1)
-        void_mask = np.zeros(len(self.elements), dtype=bool)
-        for void in self.porosity_field.discrete_voids:
-            void_mask |= void.contains(centers[:, 0], centers[:, 1], centers[:, 2])
-        self.void_elements = np.where(void_mask)[0]
-        self.void_element_set = set(self.void_elements.tolist())
+        self._add_discrete_voids()
         self._assign_plies(n2, nq)
         self._duplicate_interfaces()
         self._stale = False

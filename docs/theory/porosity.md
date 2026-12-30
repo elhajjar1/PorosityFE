@@ -137,9 +137,28 @@ An explicit `(a1, a2, a3)` tuple is also accepted.
 
 A {class}`~porosity_fe.VoidGeometry` is an explicit ellipsoid with a
 centre, radii and an in-plane orientation. Points inside a discrete void
-have $V_p = 1$; elsewhere the smooth profile applies. In the FE mesh
-an element whose centroid lies inside a void becomes a void element with
-near-zero stiffness and is skipped by the failure check.
+have $V_p = 1$; elsewhere the smooth profile applies.
+
+The FE mesh takes a void by the volume it fills. An element that voids fill by
+half or more becomes a void element, with near-zero stiffness, skipped by the
+failure check. Every node takes, on top of the smooth profile, the
+volume-weighted mean of the void share of the elements around it, so the mesh
+holds the void's volume (within 3 %) whatever its size and wherever it lies
+between the nodes, and a node deep inside a void is at 1. A void smaller than
+the elements therefore adds its small volume to the porosity around it and
+nothing else: its stress concentration is not in the mesh (the factor below
+gives it). Until version 1.3 the void was tested at points, the element centres
+and the nodes, and a void far smaller than the elements did nothing, or emptied
+a node or a whole element, by where it happened to fall: a 0.05 mm void on a
+node took 31 % of the first-ply-failure load of a coupon.
+
+Two limits remain. The outline of a resolved void is a staircase. And the
+first-ply-failure load next to one depends on the mesh, because the elements
+around it carry part of its volume as porosity and the stress at its edge rises
+as the mesh is refined: for a 18 by 12 by 0.8 mm void in an 8-ply coupon the
+stiffness kept settles (0.918, then 0.921 on a finer mesh) but the load at
+first failure keeps falling. Read stiffness and stress fields from a model with
+discrete voids, not a strength.
 
 ### Stress concentration factor
 

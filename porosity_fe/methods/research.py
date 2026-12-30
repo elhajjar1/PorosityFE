@@ -313,8 +313,9 @@ RESEARCH: tuple[Method, ...] = (
         limits=(
             "The fibres around the void are not in the stress concentration. It lowers the "
             "local knockdown map of the empirical path but not its failure load. In the "
-            "finite-element path a void is the set of elements whose centre lies inside it, "
-            "so one smaller than the elements can be missed."),
+            "finite-element path a void enters by the volume it fills: one smaller than the "
+            "elements adds its small volume and no stress concentration, and beside a larger "
+            "one the load at first failure depends on the mesh."),
         entry_points=('VoidGeometry', 'VoidGeometry.stress_concentration_factor'),
         docs='theory/porosity#discrete-voids',
     ),
