@@ -1145,7 +1145,9 @@ Overall MAE:
 
 Each dataset's baseline point, normalized to 1 and so predicted exactly by construction, is left out of both and of the point counts.
 
-**Which files were checked against their papers.** The numbers of 18 of the 27 datasets were read from the tables and figures of the papers. The other nine came with one import in May 2026 (`bowles_1992`, `elhajjar_2025`, `ghiorse_1993`, `liu_2018`, `stamopoulos_2016`, `tang_1987`, `wang_2022`, `wen_2023`, `zhang_peek_2025`) and have not been. Seven files of that import have been compared with their papers so far and none of them holds the paper's data: four were replaced or removed in December 2026 (Jeong 1997, Liu 2006, Olivier 1995 and Almeida 1994), and three are still in the database until the measured points are entered (`bowles_1992`, `elhajjar_2025`, whose file the tension and compression coefficients were fitted to, and `zhang_peek_2025`).
+**The datasets have letters.** Each keeps a fixed letter, A to AI so far, listed in [validation/DATASETS.md](validation/DATASETS.md) with what it measures and whether its numbers were checked against the paper.
+
+**Which files were checked against their papers.** The numbers of 18 of the 27 datasets were read from the tables and figures of the papers. The other nine came with one import in May 2026 (B `bowles_1992`, E `elhajjar_2025`, H `ghiorse_1993`, O `liu_2018`, V `stamopoulos_2016`, W `tang_1987`, Y `wang_2022`, Z `wen_2023`, AA `zhang_peek_2025`) and have not been. Seven files of that import have been compared with their papers so far and none of them holds the paper's data: four were replaced or removed in December 2026 (Jeong 1997, Liu 2006, Olivier 1995 and Almeida 1994), and three are still in the database until the measured points are entered (B `bowles_1992`, E `elhajjar_2025`, whose file the tension and compression coefficients were fitted to, and AA `zhang_peek_2025`).
 
 | Files | (dataset, property) pairs | Overall MAE | Up to 5 % voids | Assuming no effect, up to 5 % |
 |---|---|---|---|---|

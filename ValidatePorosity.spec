@@ -45,6 +45,8 @@ _schema_files = [
     (os.path.join(_spec_dir, 'validation', 'schemas',
                   'validation_dataset_schema.json'),
      'validation/schemas'),
+    # The letters of the datasets, for the report.
+    (os.path.join(_spec_dir, 'validation', 'dataset_register.json'), 'validation'),
 ]
 
 # Bundle __init__.py placeholders so imports work in frozen mode
