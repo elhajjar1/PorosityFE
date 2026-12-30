@@ -137,9 +137,10 @@ class TestTheRule:
 
     def test_established_beats_assuming_no_effect(self, errors):
         """The strengths by more than the in-plane moduli; the README has the
-        numbers. In tension and in-plane shear the error is a quarter to a third
-        smaller. The two properties across the fibres are the exceptions
-        (:meth:`test_across_the_fibres_they_do_not`)."""
+        numbers. In in-plane shear the error is a third smaller. The two
+        properties across the fibres are the exceptions
+        (:meth:`test_across_the_fibres_they_do_not`), and the strength in tension
+        (:meth:`test_in_tension_the_law_is_no_closer`)."""
         table = _page('README.md').split('Assuming no effect of voids |\n', 1)[1]
         rows = [[float(x) for x in re.findall(r'([\d.]+)%', line)]
                 for line in table.splitlines()[1:11]]
@@ -148,13 +149,13 @@ class TestTheRule:
                  'flexural_modulus', 'compression_strength', 'shear_strength', 'shear_modulus']
         for name, row in zip(names, rows, strict=True):
             assert errors[name][:2] == pytest.approx(row, abs=0.051), name
-            if not name.startswith('transverse'):
+            if not name.startswith(('transverse', 'tensile_strength')):
                 assert errors[name][0] < errors[name][1], name
             if name != 'flexural_modulus':
                 assert errors[name][2] > 0.5 * errors[name][3], name
         assert {name: errors[name][0] / errors[name][1] for name in names
                 if name.endswith('strength') or name == 'ilss'} == pytest.approx({
-            'ilss': 0.454, 'tensile_strength': 0.730, 'compression_strength': 0.377,
+            'ilss': 0.444, 'tensile_strength': 1.000, 'compression_strength': 0.635,
             'shear_strength': 0.655, 'transverse_tensile_strength': 1.163}, abs=0.005)
 
     def test_across_the_fibres_they_do_not(self, errors):
@@ -167,9 +168,19 @@ class TestTheRule:
         assert 'transverse modulus does not meet' in method('stiffness').limits
         assert 'transverse tension does not meet' in method('empirical_knockdown').limits
         page = ' '.join(_page('docs/established.md').split())
-        assert page.count('does not meet the rule') == 2
+        assert page.count('does not meet the rule') == 3
+
+    def test_in_tension_the_law_is_no_closer(self, errors):
+        """With the coupons of Elhajjar 2025 as measured the law in tension ties with
+        assuming no effect. If this fails the coefficient or the data have changed:
+        rewrite what the method, the page and the README say."""
+        assert errors['tensile_strength'][:2] == pytest.approx([8.9, 8.9], abs=0.051)
+        assert 'tension it is no closer than assuming no effect' in \
+            method('empirical_knockdown').limits
+        assert 'Tension does not meet the rule either' in ' '.join(
+            _page('docs/established.md').split())
 
     def test_the_flexural_modulus_misses_most_of_the_loss(self, errors):
         """Why it is a research method. If this fails the model has improved."""
-        assert errors['flexural_modulus'][2:] == pytest.approx([2.5, 10.8], abs=0.05)
+        assert errors['flexural_modulus'][2:] == pytest.approx([2.6, 12.1], abs=0.05)
         assert method('flexure').section == 'research'

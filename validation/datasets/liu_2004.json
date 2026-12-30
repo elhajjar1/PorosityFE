@@ -1,0 +1,85 @@
+{
+  "reference": "Liu, L., Zhang, B.-M., & Wang, D.-F. (2004). Void content in carbon/epoxy composites and its effects on flexural properties. Conference paper (PDF of April 2004, which does not name the conference).",
+  "data_source": "Fig. 6 (flexural modulus, 0 to 8 % voids), read from the vector graphics of the PDF: every marker is a path, so its centre was converted with the axis ticks. The twelve points up to 4.2 % agree with Fig. 7 within 0.01 % voids and 0.0005. Reading uncertainty 0.01 % voids and 0.0005 in the fraction. The 0.54 % laminate is the paper's 100 %",
+  "material": {
+    "fiber": "T700",
+    "matrix": "TDE85 epoxy",
+    "fiber_volume_fraction": 0.685,
+    "n_plies": 12,
+    "ply_angles": [
+      0,
+      90,
+      0,
+      90,
+      0,
+      90,
+      90,
+      0,
+      90,
+      0,
+      90,
+      0
+    ],
+    "layup_name": "[0/90]3s"
+  },
+  "porosity_measurement": "acid digestion (ASTM 3171), mean of five pieces per plate",
+  "baseline_porosity_pct": 0.54,
+  "void_origin": {
+    "method": "consolidation pressure",
+    "detail": "autoclave pressure, one per laminate, 0.7, 0.4, 0.2 and 0.1 MPa among them"
+  },
+  "properties": {
+    "flexural_modulus": {
+      "test_standard": "ASTM D790 (three-point)",
+      "test_config": {
+        "n_specimens_per_point": 6
+      },
+      "void_content_pct": [
+        0.54,
+        1.05,
+        1.4,
+        1.5,
+        2.1,
+        2.36,
+        2.5,
+        2.8,
+        3.0,
+        3.14,
+        3.2,
+        3.69,
+        3.8,
+        4.19,
+        4.8,
+        5.5,
+        5.53,
+        6.5,
+        7.64,
+        8.0
+      ],
+      "normalized_values": [
+        1.0,
+        0.96,
+        0.98,
+        0.93,
+        0.91,
+        0.84,
+        0.79,
+        0.81,
+        0.85,
+        0.88,
+        0.9,
+        0.8,
+        0.79,
+        0.77,
+        0.73,
+        0.74,
+        0.7,
+        0.65,
+        0.64,
+        0.59
+      ],
+      "digitization_method": "webplotdigitizer"
+    }
+  },
+  "notes": "One point per area of even attenuation in the C-scan, cut from laminates cured at different pressures; six specimens per laminate, no scatter and no moduli in GPa. The same laminate as dataset N (liu_2006), whose flexural moduli at like void contents are others (0.91 at 1.31 % and 0.75 at 2.15 % there, 0.98 at 1.40 % and 0.91 at 2.10 % here), so the specimens are taken as others. The text gives 5.5 % of the modulus per 1 % voids up to 4 %. How the thickness of the specimens was taken is not said, and a modulus from bending goes with its cube. The fibre content is not given: 0.685 is that of dataset N, the middle of its 65 to 72 %. The flexural strength, which has no key here, keeps 0.79 at 3.0 % voids and 0.57 at 8.0 %."
+}

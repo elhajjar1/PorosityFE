@@ -3,7 +3,7 @@
   {"letter": "B", "dataset": "bowles_1992", "source": "checked"},
   {"letter": "C", "dataset": "cinquin_2007_qi", "source": "checked"},
   {"letter": "D", "dataset": "cinquin_2007_shear", "source": "checked"},
-  {"letter": "E", "dataset": "elhajjar_2025", "source": "does not match"},
+  {"letter": "E", "dataset": "elhajjar_2025", "source": "checked"},
   {"letter": "F", "dataset": "gagauz_2017_8552", "source": "checked"},
   {"letter": "G", "dataset": "gagauz_2017_m21", "source": "checked"},
   {"letter": "H", "dataset": "ghiorse_1993", "source": "not checked"},
@@ -42,5 +42,8 @@
   {"letter": "AO", "dataset": "koushyar_2011_rtd", "source": "checked"},
   {"letter": "AP", "dataset": "koushyar_2011_hw", "source": "checked"},
   {"letter": "AQ", "dataset": "zhu_2026", "source": "held back"},
-  {"letter": "AR", "dataset": "zhang_2026", "source": "held back"}
+  {"letter": "AR", "dataset": "zhang_2026", "source": "held back"},
+  {"letter": "AS", "dataset": "liu_2006_ilss", "source": "checked"},
+  {"letter": "AT", "dataset": "liu_2004", "source": "checked"},
+  {"letter": "AU", "dataset": "patlolla_2012", "source": "held back"}
 ]

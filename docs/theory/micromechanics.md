@@ -198,13 +198,13 @@ Halpin-Tsai estimates with the ply's void content come closer.
 |---|---|---|---|---|
 | Tensile | 5 | 3.06 % | 2.31 % | 3.47 % |
 | Compressive | 1 | 7.65 % | 1.77 % | 9.10 % |
-| Flexural | 6 | 12.63 % | 10.12 % | 12.76 % |
+| Flexural | 7 | 14.61 % | 11.79 % | 14.78 % |
 | Transverse tensile | 4 | 2.11 % | 7.31 % | 4.20 % |
 | Shear | 3 | 9.13 % | 9.69 % | 11.34 % |
-| All | 19 | 7.08 % | 6.97 % | 8.10 % |
+| All | 20 | 8.05 % | 7.71 % | 9.04 % |
 
-Eleven of the nineteen sets come closer than with `'isotropic'`, ten of the twelve of the
-moduli that the fibres carry (8.2 to 6.2 %) among them. The moduli that the matrix carries lose: over
+Twelve of the twenty sets come closer than with `'isotropic'`, eleven of the thirteen of the
+moduli that the fibres carry (9.6 to 7.4 %) among them. The moduli that the matrix carries lose: over
 those seven sets the error is 8.3 % against 5.1 %, and across the fibres `'diluted'` is further off than
 assuming no effect in all but one of the four sets, where `'isotropic'` is 2.1 % off on average. The eight sets
 that get worse are the tensile moduli of the unidirectional laminate of Liu et al. 2018 (0.8 to 3.7 %) and
@@ -225,6 +225,7 @@ each study, and what each explanation could give at most:
 | Olivier 1995, first prepreg, UD, 6.8 % | 0.957 | 0.985 | 0.969 | 0.935 | 0.860 |
 | Olivier 1995, second prepreg, UD, 8.4 % | 0.838 | 0.983 | 0.966 | 0.929 | 0.851 |
 | Liu 2006, 0/90, 3.1 % | 0.825 | 0.996 | 0.992 | 0.975 | 0.941 |
+| Liu 2004, 0/90, 8.0 % | 0.590 | 0.988 | 0.976 | 0.925 | 0.843 |
 | Ghiorse 1993, 0/90, 5.0 % | 0.735 | 0.997 | 0.996 | 0.955 | 0.899 |
 
 Softer resin, transverse shear at the test's span (16 thicknesses where
@@ -232,10 +233,10 @@ the paper gives none) and flat voids (radii 1 : 1 : 0.17) cannot do it: a 0° pl
 thickness has the right size. With the 2.5 % per 1 % voids of Di Landro et al. it
 would account for the loss of Olivier's second prepreg, two thirds of that of Tang's laminate and half of
 that of Stamopoulos's, but
-Olivier's first prepreg, with smaller voids, lost less than the added volume alone gives. The two
-cross-ply studies lose more than anything here explains, and Liu's panels lose only
-2 % in tension; their flexural modulus also depends on more than the voids (0.81 at 1.2 % voids and 0.91 at
-1.3 %), and their fibre content ran from 65 to 72 %. None of the six datasets here records the thickness or the fibre
+Olivier's first prepreg, with smaller voids, lost less than the added volume alone gives. The three
+cross-ply sets lose more than anything here explains. Two of them are of one laminate, whose panels lose only
+2 % in tension (Liu 2006); their flexural modulus also depends on more than the voids (0.81 at 1.2 % voids and 0.91 at
+1.3 % in one set), and their fibre content ran from 65 to 72 %. None of the seven datasets here records the thickness or the fibre
 content of each porous coupon, so this is where the evidence ends.
 
 **A reported flexural modulus carries the cube of the thickness that was entered.**
@@ -249,6 +250,7 @@ paper gives no coupon thicknesses). So the paper neither supports nor contradict
 mapping here, and it is not in the database; it does show why a flexural modulus without
 each coupon's thickness cannot settle the question.
 
+[^patlolla]: Patlolla, V. R., Kashani, M., Jabbarnia, A., Brauning, K., Boshers, C., Asmatulu, R. (2012). Effects of porosity on interlaminar tensile strength of curved specimen. SAMPE Fall Technical Conference. Table 1, one laminate against its least porous panel (0.49 % voids, 60.6 MPa); a second, unidirectional one has no void-poor panel (4.09 to 4.75 % voids, 38.9 to 33.4 MPa), and its middle value is 5.64 ksi in the table and 5.10 in Fig. 8 and the text. Vacuum bag in an oven; ASTM D6415; voids by acid digestion of one coupon per panel. The material is not named.
 [^zhang]: Zhang, J., Yang, H., Zuo, H., Li, M., Yang, X. (2026). Synergistic regulation of void suppression and mechanical enhancement in VBM-fabricated CFRP laminates. Polymer Composites, doi:10.1002/pc.71877. Moduli of three of the laminates read from Fig. 9c.
 
 [^dilandro]: Di Landro, L., Montalto, A., Bettini, P., Guerra, S., Montagnoli, F., Rigamonti, M. (2017). Detection of voids in carbon/epoxy laminates and their influence on mechanical properties. Polymers and Polymer Composites 25(5), 371-380, doi:10.1177/096739111702500506; accepted manuscript at hdl.handle.net/11311/1026620.
@@ -372,6 +374,7 @@ marked, with the preset closest to the material:
 | Ishii et al. 2016[^ishii] (UTS50/135 UD) | $C_{33}$ (2.25 MHz) | 0 to 7.1 % | 0.648 at 7.1 % | 0.752 | 0.852 | 0.751 |
 | Jeong 1990[^jeong] (carbon/epoxy UD, QI) | $C_{33}$ (2 and 5 MHz) | 0.2 to 6.5 % | 0.56 to 0.63 at 6.5 % (UD) | 0.76 | 0.855 | 0.712 |
 | Aratama et al. 2017[^aratama] (UTS50/135 UD) | $Z_t$, curved beam | 0 to 6.0 % | 0.50 at 6.0 % | 0.933 | 0.933 | 0.872 |
+| Patlolla et al. 2012[^patlolla] (carbon/epoxy tape, 30 plies, four angles) | $Z_t$, curved beam | 0.5 to 5.8 % | 0.52 at 5.8 % | 0.929 | 0.929 | 0.929 |
 | Aratama et al. 2017 | $Y_t$, D3039 | 0 to 7.1 % | 0.76 at 7.1 % | 0.922 | 0.922 | 0.922 |
 | Ancelotti et al. 2010[^ancelotti] (F584 8HS fabric) | $S_{13}$, V-notch | 0.3 to 8.8 % | 0.838 at 8.8 % | 0.901 | 0.901 | 0.876 |
 
@@ -380,6 +383,7 @@ Shapes, as radii (along the fibres, across them, through the thickness):
 - **Ishii and Aratama:** the CT shape, (10, 1.9, 1). The two papers very probably test the same panels.
 - **Jeong UD:** an assumed (10, 3, 1).
 - **Ancelotti:** an assumed (1, 1, 0.5).
+- **Patlolla:** spheres; the shape is not given.
 
 The predictions are the library's own ratios, `T700_epoxy` standing in for
 UTS50.
@@ -402,7 +406,11 @@ UTS50.
   interply resin layers that thicken with porosity. It is not adopted.
 - **Strength.** No mapping comes near with the square-root rule, which gives
   about 1 to 2 % of $Y_t$ per 1 % voids against 3.8 % measured. Curved-beam
-  $Z_t$ falls 8.3 % per 1 % voids, against about 1 % predicted. The
+  $Z_t$ falls 8.3 % per 1 % voids (Aratama) and 9 to 11 % (Patlolla), against about 1 % predicted. The
+  calibrated rule, which gives $Z_t$ the transverse-tension coefficient of 10.0, takes a little too
+  little: the two series support 11.6 and 12 to 14. That is the opposite of transverse tension
+  in the plane, where the studies average 4.2 ({doc}`empirical`), so the two should not share a
+  coefficient if that one is ever lowered. The
   directional option's extra $Z_t$ penalty goes the right way: with the
   `penny` preset it matches the measured $Z_t / Y_t$ at 3 % voids, 0.855
   against 0.848, but not at 6 %.

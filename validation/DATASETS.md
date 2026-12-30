@@ -18,7 +18,7 @@ database, and a paper that is **held back** was studied and not entered; for bot
 | B | `bowles_1992` | AS4 / PMR-15 polyimide | interlaminar shear | checked |
 | C | `cinquin_2007_qi` | Intermediate-modulus carbon / 180 C-cure epoxy | compression strength, compression modulus | checked |
 | D | `cinquin_2007_shear` | Intermediate-modulus carbon / 180 C-cure epoxy | in-plane shear strength, shear modulus | checked |
-| E | `elhajjar_2025` | T700GC-12K-31E / #2510 epoxy | compression strength, tensile strength | does not match |
+| E | `elhajjar_2025` | T700GC-12K-31E / #2510 epoxy | compression strength, tensile strength | checked |
 | F | `gagauz_2017_8552` | IM7 / 8552 epoxy | interlaminar shear | checked |
 | G | `gagauz_2017_m21` | IMA / M21 epoxy | interlaminar shear | checked |
 | H | `ghiorse_1993` | AS4 / 3501-6 epoxy | interlaminar shear, flexural modulus | not checked |
@@ -58,9 +58,12 @@ database, and a paper that is **held back** was studied and not entered; for bot
 | AP | `koushyar_2011_hw` | IM7 / 977-2 epoxy | interlaminar shear | checked |
 | AQ | `zhu_2026` | Zhu et al. 2026, doi:10.1088/2053-1591/aec4a7 | interlaminar shear of five vacuum-bag laminates; each is a different mix of plies, and none is free of voids | held back |
 | AR | `zhang_2026` | Zhang et al. 2026, doi:10.1002/pc.71877 | bending of four vacuum-bag laminates; one panel each, voids measured beside the coupons, ply count and fibre content not given | held back |
+| AS | `liu_2006_ilss` | T700 / TDE85 epoxy | interlaminar shear | checked |
+| AT | `liu_2004` | T700 / TDE85 epoxy | flexural modulus | checked |
+| AU | `patlolla_2012` | Patlolla et al. 2012, SAMPE Fall Technical Conference | interlaminar tension of curved beams, a property the database has no key for; one void-poor and two porous panels of one layup, three porous ones of another, material not named | held back |
 
 The strength and modulus datasets behind the validation error in the
-[README](../README.md#validation) are A to AA and AK to AP; AB to AI measure interlaminar toughness and are
+[README](../README.md#validation) are A to AA, AK to AP, AS and AT; AB to AI measure interlaminar toughness and are
 reported apart. Four files of the same import as B, E, H, O, V, W, Y, Z and AA were replaced or removed
 before the letters were given: Jeong 1997 (now K, L and M), Liu 2006 (N), Olivier 1995 (Q and R) and
 Almeida 1994 (removed: flexural strength and fatigue only).

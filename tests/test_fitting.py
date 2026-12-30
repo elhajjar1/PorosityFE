@@ -150,28 +150,30 @@ class TestBundledData:
         return (np.array(block['void_content_pct']) / 100.0,
                 np.array(block['normalized_values']))
 
-    @pytest.mark.parametrize("prop, mode, alpha, interval", [
-        ('compression_strength', 'compression', 7.213, (6.988, 7.439)),
-        ('tensile_strength', 'tension', 4.287, (4.169, 4.406)),
+    @pytest.mark.parametrize("prop, mode, n, alpha, interval, low, error", [
+        ('compression_strength', 'compression', 22, 2.64, (1.83, 3.46), 2.5, 0.8),
+        ('tensile_strength', 'tension', 29, 1.12, (0.38, 1.86), -0.5, 0.7),
     ])
-    def test_the_calibration_dataset(self, prop, mode, alpha, interval):
-        """Elhajjar 2025, the QI coupons the shipped coefficients come from:
-        the fit lands near the shipped alpha (6.9 and 3.9)."""
+    def test_the_coupons_the_coefficients_were_meant_for(self, prop, mode, n, alpha,
+                                                         interval, low, error):
+        """Elhajjar 2025, digitized from Fig. 5a, with the numbers the theory page
+        and the established page quote. The shipped 6.9 and 3.9, fitted to an old
+        file whose points are not in the paper, are above both intervals."""
         Vp, kd = self._block('elhajjar_2025', prop)
         fit = fit_knockdown(Vp, kd, mode=mode)
-        assert fit.coefficient == pytest.approx(alpha, abs=5e-4)
-        assert fit.interval == pytest.approx(interval, abs=5e-4)
-        assert fit.n_points == 27 and fit.r_squared > 0.99
-        shipped = Calibration.JUDD_WRIGHT_ALPHA_QI[mode]
-        assert abs(fit.coefficient - shipped) / shipped < 0.12
+        assert (fit.n_points, round(fit.standard_error, 1)) == (n, 0.4)
+        assert (fit.coefficient, *fit.interval) == pytest.approx((alpha, *interval), abs=0.006)
+        assert Calibration.JUDD_WRIGHT_ALPHA_QI[mode] > fit.interval[1]
+        within = fit_knockdown(Vp[Vp <= 0.05], kd[Vp <= 0.05], mode=mode)
+        assert (within.coefficient, within.standard_error) == pytest.approx((low, error), abs=0.051)
 
     def test_the_power_law_exponent_of_the_same_data_is_near_alpha(self):
-        """For small Vp the power law is exp(-n Vp), so n is close to alpha.
-        The shipped exponent (2.8) is not: see the changelog."""
+        """For small Vp the power law is exp(-n Vp), so n is close to alpha. The
+        shipped exponent (2.8) is inside the interval, where alpha is not."""
         Vp, kd = self._block('elhajjar_2025', 'compression_strength')
         fit = fit_knockdown(Vp, kd, 'power_law', mode='compression')
-        assert fit.coefficient == pytest.approx(6.849, abs=5e-4)
-        assert fit.interval[0] > 2.0 * Calibration.POWER_LAW_N_QI['compression']
+        assert fit.coefficient == pytest.approx(2.51, abs=0.006)
+        assert fit.interval[0] < Calibration.POWER_LAW_N_QI['compression'] < fit.interval[1]
 
 
 class TestUse:

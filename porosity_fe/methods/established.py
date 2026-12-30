@@ -14,19 +14,21 @@ ESTABLISHED: tuple[Method, ...] = (
             "void content, in tension, compression, in-plane shear, interlaminar shear and "
             "transverse tension."),
         evidence=(
-            "Against 38 sets of published strength tests on porous carbon-fibre laminates the "
-            "default law (Judd-Wright) is 13.8 % off on average, where assuming no effect of "
-            "voids is 25.5 %: 8.0 % in tension, 10.1 % in compression, 10.6 % in in-plane "
-            "shear, 16.2 % in interlaminar shear and 18.4 % in transverse tension. Over the "
-            "points up to 5 % voids it is 8.7 % off. The tension and compression coefficients "
-            "were fitted to one of these sets. On the 33 sets whose numbers were read from the "
-            "papers it is 15.1 % off, and 9.4 % up to 5 % voids."),
+            "Against 39 sets of published strength tests on porous carbon-fibre laminates the "
+            "default law (Judd-Wright) is 14.3 % off on average, where assuming no effect of "
+            "voids is 25.2 %: 8.9 % in tension, 14.1 % in compression, 10.6 % in in-plane "
+            "shear, 16.0 % in interlaminar shear and 18.4 % in transverse tension. Over the "
+            "points up to 5 % voids it is 9.0 % off. On the 36 sets whose numbers were read from "
+            "the papers it is 14.9 % off, and 9.1 % up to 5 % voids."),
         limits=(
             "Use it up to 5 % voids; beyond that it extrapolates, warns and is far less "
             "accurate. The law in transverse tension does not meet the rule of this section: it "
             "is further off than assuming no effect (15.8 %), because it takes too much off. In "
+            "tension it is no closer than assuming no effect (8.9 % both). The tension and "
+            "compression coefficients were fitted to an old data file whose points are not in "
+            "its paper, and are above what the paper's coupons support. In "
             "in-plane shear too the coefficient is above that of every study. The power law, "
-            "10.8 % off, loses less with its built-in exponents. No test here has glass fibres "
+            "10.5 % off, loses less with its built-in exponents. No test here has glass fibres "
             "or measures transverse compression, and all compare the share of strength kept, "
             "not MPa."),
         entry_points=('EmpiricalSolver.get_failure_load', 'EmpiricalSolver.get_all_failure_loads',
@@ -70,8 +72,8 @@ ESTABLISHED: tuple[Method, ...] = (
             "fails."),
         evidence=(
             "Run on the published tests behind the empirical knockdowns and the ply stiffness, "
-            "with the voids spread evenly and the Tsai-Wu criterion, it is 6.9 % off on the "
-            "moduli (19 sets of tests) and 14.7 % on the strengths (38 sets). Its ply strengths "
+            "with the voids spread evenly and the Tsai-Wu criterion, it is 7.6 % off on the "
+            "moduli (20 sets of tests) and 15.1 % on the strengths (39 sets). Its ply strengths "
             "use the coefficients of the empirical knockdowns, so this shows that it reproduces "
             "that fit; it is not an independent check."),
         limits=(
@@ -91,8 +93,8 @@ ESTABLISHED: tuple[Method, ...] = (
             "Builds the short beam of ASTM D2344 and solves it loaded as in the test, for the "
             "apparent interlaminar shear strength."),
         evidence=(
-            "15.6 % off on 18 sets of interlaminar shear tests on porous laminates, with the "
-            "coefficient of the empirical knockdown: 8.0 % on nine of them and 15 to 33 % on "
+            "15.4 % off on 19 sets of interlaminar shear tests on porous laminates, with the "
+            "coefficient of the empirical knockdown: 8.4 % on ten of them and 15 to 33 % on "
             "nine that go beyond 5 % voids."),
         limits=(
             "The first-ply load is good to about 5 %, because it moves with the mesh. The "
@@ -131,9 +133,9 @@ ESTABLISHED: tuple[Method, ...] = (
             "Fits the coefficient of a strength law to your own coupon tests, with its confidence "
             "interval."),
         evidence=(
-            "The regression matches SciPy and the closed forms to nine digits. On the 27 "
-            "compression and 27 tension results the built-in coefficients come from, it gives "
-            "7.21 and 4.29; the built-in values are 6.9 and 3.9."),
+            "The regression matches SciPy and the closed forms to nine digits. On the 22 "
+            "compression and 29 tension coupons of Elhajjar (2025) it gives 2.6 (1.8 to 3.5) and "
+            "1.1 (0.4 to 1.9); the built-in values, 6.9 and 3.9, are above both intervals."),
         limits=(
             "The interval is the scatter of your coupons about the law; it does not say that the "
             "law has the right form. Use the fit up to the largest void content you tested, for "
