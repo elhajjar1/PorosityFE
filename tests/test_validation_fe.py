@@ -624,10 +624,10 @@ class TestBundledDatasets:
         strength and modulus (16 FE solves)."""
         path = os.path.join(DATASETS, 'liu_2018.json')
         _, fe = _run_one_dataset_fe(path)
-        assert {k: round(v['mae'], 2) for k, v in fe.items()} == {
-            'tensile_strength': 7.37, 'tensile_modulus': 3.72,
-            'transverse_tensile_strength': 16.86,
-            'transverse_tensile_modulus': 6.21}
+        assert {k: v['mae'] for k, v in fe.items()} == pytest.approx({
+            'tensile_strength': 7.368, 'tensile_modulus': 3.722,
+            'transverse_tensile_strength': 16.862,
+            'transverse_tensile_modulus': 6.215}, abs=0.005)
         data = load_dataset(path)
         clt = predict_modulus(data, 'tensile_modulus',
                               data['properties']['tensile_modulus']['void_content_pct'])
