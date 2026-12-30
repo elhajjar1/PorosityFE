@@ -100,12 +100,21 @@ class TestInterfaceRenormalization:
                             radii=(4.0, 4.0, 0.6))
         pf = PorosityField(MAT, VP, distribution='interface', discrete_voids=[void])
         mesh = _mesh(pf, MAT.n_plies)
-        x, y, z = mesh.nodes.T
-        inside = void.contains(x, y, z)
-        assert inside.any() and (~inside).any()
-        np.testing.assert_array_equal(mesh.porosity[inside], 1.0)
-        scaled = pf._distributed_porosity(z) * mesh.porosity_renormalization
-        np.testing.assert_array_equal(mesh.porosity[~inside], scaled[~inside])
+        from porosity_fe.mesh import _void_fractions
+        scaled = pf._distributed_porosity(mesh.nodes[:, 2]) * mesh.porosity_renormalization
+        # The void's share of the elements around each node, by volume.
+        fraction, volume = _void_fractions(mesh.nodes, mesh.elements, [void])
+        held, around = np.zeros(mesh.n_nodes), np.zeros(mesh.n_nodes)
+        np.add.at(held, mesh.elements, (fraction * volume)[:, None])
+        np.add.at(around, mesh.elements, volume[:, None])
+        share = held / around
+        assert (share == 0.0).any() and (share > 0.05).any()
+        np.testing.assert_array_equal(mesh.porosity[share == 0.0], scaled[share == 0.0])
+        np.testing.assert_allclose(mesh.porosity, np.minimum(scaled + share, 1.0), rtol=1e-12)
+        # The void's volume is in the mesh on top of the scaled profile.
+        extra = (mesh.porosity - scaled)[mesh.elements].mean(axis=1)
+        assert float((extra * volume).sum()) == pytest.approx(
+            4.0 / 3.0 * np.pi * np.prod(void.radii), rel=0.05)
 
     def test_field_porosity_is_the_unscaled_field(self):
         """Point values on a plane read the field itself, about 1.25 Vp on an

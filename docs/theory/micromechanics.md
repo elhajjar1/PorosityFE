@@ -231,6 +231,19 @@ cross-ply studies lose more than anything here explains, and Liu's panels lose o
 4 % in tension. None of the five datasets here records the thickness or the fibre
 content of the porous coupons, so this is where the evidence ends.
 
+**A reported flexural modulus carries the cube of the thickness that was entered.**
+Zhang et al. (2026)[^zhang] give both for four vacuum-bag fabric laminates with 0.85 to
+2.8 % voids. The panels differ by 2 % in mean thickness (1.12 to 1.14 mm), which does not
+follow their void content, since the schedules bled different amounts of resin. The
+moduli in their figure differ by up to 23 %, where this model gives 2.4 %. A thickness
+entered 8 % too high lowers a modulus by 21 %, and the curves of that laminate suggest its coupons
+were about that much thicker than its thickness map (our reading of the figures; the
+paper gives no coupon thicknesses). So the paper neither supports nor contradicts the
+mapping here, and it is not in the database; it does show why a flexural modulus without
+each coupon's thickness cannot settle the question.
+
+[^zhang]: Zhang, J., Yang, H., Zuo, H., Li, M., Yang, X. (2026). Synergistic regulation of void suppression and mechanical enhancement in VBM-fabricated CFRP laminates. Polymer Composites, doi:10.1002/pc.71877. Moduli of three of the laminates read from Fig. 9c.
+
 [^dilandro]: Di Landro, L., Montalto, A., Bettini, P., Guerra, S., Montagnoli, F., Rigamonti, M. (2017). Detection of voids in carbon/epoxy laminates and their influence on mechanical properties. Polymers and Polymer Composites 25(5), 371-380, doi:10.1177/096739111702500506; accepted manuscript at hdl.handle.net/11311/1026620.
 
 ## Directional degradation (opt-in)

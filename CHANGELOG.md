@@ -12,6 +12,11 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Zhang et al. (2026) examined and described, not entered as data.** Four vacuum-bag
+  fabric laminates whose bending strength does not follow their void content, and whose
+  flexural moduli show how much the entered thickness matters (research page and
+  micromechanics theory page). One panel per schedule, voids measured beside the
+  coupons, ply count and fibre content not given.
 - **From the study of Zhu et al. (2026)**, vacuum-bag laminates of thick and thin plies.
   - **Worked example** from process route to void content, knockdown, suggested path and
     measured strength (docs page, `examples/process_route.py`). The law is too severe on
@@ -1967,6 +1972,17 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **A discrete void smaller than the elements gave an answer that depended on where it
+  fell in the mesh.** The void was tested at points: on a node it emptied the node (a
+  0.05 mm void took 31 % of a coupon's first-ply-failure load), at an element centre it
+  emptied the element, elsewhere it did nothing. A void now enters by the volume it
+  fills: elements at least half filled are void, and the nodes take the volume-weighted
+  void share of the elements around them, so the mesh holds the void's volume within 3 %.
+  - **What changes.** Only models with `discrete_voids`. A resolved void keeps its
+    stiffness effect within about 1 % (0.924 to 0.918 on one example) and may gain or
+    lose void elements at its outline. First-ply-failure loads beside a void change, and
+    were and are mesh-dependent: the docs now say not to read a strength from them.
+  - Models without discrete voids are bit-identical.
 - **`ply_porosities` misplaced the voids of plies of different thickness.** In a
   `PlyStack` it took every ply at the mean thickness. Plies of one thickness are unchanged.
 - **The cloud-session start hook left Python unable to import the package.**
