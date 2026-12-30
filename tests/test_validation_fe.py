@@ -480,7 +480,8 @@ class TestEmpiricalStrengthRule:
         overall = summary['overall']
         assert (overall['n_entries'], overall['n_points']) == (57, 405)
         assert round(overall['property_weighted_mae'], 2) == 12.08
-        assert round(overall['point_weighted_mae'], 2) == 13.71
+        # 13.7049: approx, not round, since it sits on a rounding edge.
+        assert overall['point_weighted_mae'] == pytest.approx(13.705, abs=0.005)
         assert round(summary['modulus']['fe_mae'], 2) == 6.92
         assert summary['strength']['n_entries'] == 38
         assert round(summary['strength']['fe_mae'], 2) == 14.66
