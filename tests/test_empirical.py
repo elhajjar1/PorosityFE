@@ -1173,15 +1173,16 @@ class TestExtrapolationWarning:
         assert f"(local peak Vp = {peak:.4g})" in msg
 
     def test_discrete_void_interior_does_not_trigger_warning(self):
-        """Nodes inside a discrete void carry Vp = 1.0 but are modeled by the
-        SCF post-step, so they must not trip the local-peak warning."""
+        """A discrete void raises the nodal Vp far past the bound (to its share
+        of the elements around the node), but it is modeled by the SCF
+        post-step, so it must not trip the local-peak warning."""
         material = MATERIALS['T800_epoxy']
         void = VoidGeometry(center=(25, 10, material.total_thickness / 2),
                             radii=(2, 2, 0.5))
         pf = PorosityField(material, 0.02, distribution='uniform',
                            discrete_voids=[void])
         mesh = CompositeMesh(pf, material, nx=20, ny=10, nz=12)
-        assert mesh.porosity.max() == pytest.approx(1.0)
+        assert mesh.porosity.max() > 0.5
         solver = EmpiricalSolver(mesh, material)
         assert self._extrapolation_warnings(solver) == []
 

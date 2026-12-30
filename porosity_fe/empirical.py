@@ -690,10 +690,10 @@ class EmpiricalSolver:
     def _local_vp_peak(self) -> float:
         """Peak of the distributed porosity field over the mesh nodes.
 
-        Nodes inside a discrete void carry ``Vp = 1.0`` in
-        ``mesh.porosity``; those are represented by the SCF post-step rather
-        than the empirical law, so they are excluded by sampling only the
-        distributed (through-thickness) component of the field.
+        Nodes in and next to a discrete void carry its share of the
+        elements around them in ``mesh.porosity`` (up to 1); the void is
+        represented by the SCF post-step rather than the empirical law, so it
+        is excluded by sampling only the distributed component of the field.
         """
         if self._local_vp_peak_cache is None:
             x, y, z = self.mesh.nodes.T

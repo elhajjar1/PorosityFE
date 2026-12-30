@@ -200,7 +200,7 @@ class TestAgreementWithTheLaw:
         void = VoidGeometry(center=(12.5, 20.0 / 3.0, 2.0), radii=(3.0, 3.0, 1.5))
         emp = _solver(0.02, porosity_config={'discrete_voids': [void]})
         porosity = np.clip(emp.mesh.porosity, 0.0, 1.0)
-        assert porosity.max() == 1.0                       # a node inside the void
+        assert porosity.max() > 0.07                       # the void's share, on 2 % voids
         emp.apply_loading('mode_I_toughness')
         np.testing.assert_array_equal(
             emp.nodal_knockdown, toughness_knockdown_factor(porosity, 'I'))
