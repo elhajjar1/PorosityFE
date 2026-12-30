@@ -7,11 +7,32 @@
     "matrix": "epoxy",
     "fiber_volume_fraction": 0.6,
     "n_plies": 16,
-    "ply_angles": [45, -45, 0, 90, 45, -45, 0, 90, 90, 0, -45, 45, 90, 0, -45, 45],
+    "ply_angles": [
+      45,
+      -45,
+      0,
+      90,
+      45,
+      -45,
+      0,
+      90,
+      90,
+      0,
+      -45,
+      45,
+      90,
+      0,
+      -45,
+      45
+    ],
     "layup_name": "[45/-45/0/90]_2s quasi-isotropic"
   },
   "porosity_measurement": "acid digestion, spatially averaged over several areas of each panel",
   "baseline_porosity_pct": 0.34,
+  "void_origin": {
+    "method": "not stated",
+    "detail": "panels made with porosity"
+  },
   "properties": {
     "compression_strength": {
       "test_standard": "end-restrained compression jig (non-standard; the paper reports agreement with ASTM D3410 for void-free QI laminates)",
@@ -19,9 +40,24 @@
         "loading_direction_deg": 0,
         "n_specimens_per_point": 3
       },
-      "void_content_pct": [0.34, 1.25, 2.81, 4.05],
-      "normalized_values": [1.0, 0.975, 0.9257, 0.8938],
-      "absolute_values_MPa": [577.4, 563.0, 534.5, 516.1],
+      "void_content_pct": [
+        0.34,
+        1.25,
+        2.81,
+        4.05
+      ],
+      "normalized_values": [
+        1.0,
+        0.975,
+        0.9257,
+        0.8938
+      ],
+      "absolute_values_MPa": [
+        577.4,
+        563.0,
+        534.5,
+        516.1
+      ],
       "digitization_method": "webplotdigitizer"
     }
   },

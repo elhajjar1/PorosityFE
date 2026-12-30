@@ -7,20 +7,50 @@
     "matrix": "6376C epoxy",
     "fiber_volume_fraction": 0.58,
     "n_plies": 16,
-    "ply_angles": [0, 90, 90, 0, 0, 90, 90, 0, 0, 90, 90, 0, 0, 90, 90, 0],
+    "ply_angles": [
+      0,
+      90,
+      90,
+      0,
+      0,
+      90,
+      90,
+      0,
+      0,
+      90,
+      90,
+      0,
+      0,
+      90,
+      90,
+      0
+    ],
     "layup_name": "[0/90_2/0]_2S cross-ply"
   },
   "porosity_measurement": "optical microscopy ('in the order of 5%, although it varied significantly between specimens')",
   "baseline_porosity_pct": 0.0,
+  "void_origin": {
+    "method": "atmospheric cure",
+    "detail": "cured under vacuum without overpressure"
+  },
   "properties": {
     "tensile_strength": {
       "test_standard": "tension at 1 mm/min, 250 x 10 mm coupons with glass/epoxy tabs (no standard named)",
       "test_config": {
         "loading_direction_deg": 0
       },
-      "void_content_pct": [0.0, 5.0],
-      "normalized_values": [1.0, 0.931],
-      "absolute_values_MPa": [1044, 972],
+      "void_content_pct": [
+        0.0,
+        5.0
+      ],
+      "normalized_values": [
+        1.0,
+        0.931
+      ],
+      "absolute_values_MPa": [
+        1044,
+        972
+      ],
       "digitization_method": "tabulated"
     },
     "tensile_modulus": {
@@ -28,9 +58,18 @@
       "test_config": {
         "loading_direction_deg": 0
       },
-      "void_content_pct": [0.0, 5.0],
-      "normalized_values": [1.0, 0.9409],
-      "absolute_values_MPa": [70318, 66163],
+      "void_content_pct": [
+        0.0,
+        5.0
+      ],
+      "normalized_values": [
+        1.0,
+        0.9409
+      ],
+      "absolute_values_MPa": [
+        70318,
+        66163
+      ],
       "digitization_method": "tabulated"
     }
   },

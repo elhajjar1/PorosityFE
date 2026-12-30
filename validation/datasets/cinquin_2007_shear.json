@@ -7,24 +7,85 @@
     "matrix": "180 C-cure epoxy",
     "fiber_volume_fraction": 0.58,
     "n_plies": 8,
-    "ply_angles": [0, 0, 0, 0, 0, 0, 0, 0],
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
     "layup_name": "8-ply +/-45 coupons (AITM 1.0002); ply_angles in the lamina axes, since the test gives the lamina tau_12 and G_12"
   },
   "porosity_measurement": "hydrostatic weighing and acid digestion (Section 2.5; they agree within about 0.6 %, and the mechanical figures do not say which one they plot); porosity made on purpose with foaming agents (DY5054, AIBN) placed between plies 2/3 and 6/7",
   "baseline_porosity_pct": 0.0,
+  "void_origin": {
+    "method": "added agent",
+    "detail": "blowing agents placed at two ply interfaces"
+  },
   "properties": {
     "shear_strength": {
       "test_standard": "AITM 1.0002 (tensile +/-45)",
-      "void_content_pct": [0.0, 0.8, 0.85, 1.29, 4.99, 5.35, 5.87],
-      "normalized_values": [1.0, 0.7506, 0.7867, 0.7506, 0.7159, 0.6799, 0.7279],
-      "absolute_values_MPa": [83.9, 63.0, 66.0, 63.0, 60.1, 57.1, 61.1],
+      "void_content_pct": [
+        0.0,
+        0.8,
+        0.85,
+        1.29,
+        4.99,
+        5.35,
+        5.87
+      ],
+      "normalized_values": [
+        1.0,
+        0.7506,
+        0.7867,
+        0.7506,
+        0.7159,
+        0.6799,
+        0.7279
+      ],
+      "absolute_values_MPa": [
+        83.9,
+        63.0,
+        66.0,
+        63.0,
+        60.1,
+        57.1,
+        61.1
+      ],
       "digitization_method": "direct"
     },
     "shear_modulus": {
       "test_standard": "AITM 1.0002 (tensile +/-45)",
-      "void_content_pct": [0.0, 0.8, 0.84, 1.3, 4.98, 5.34, 5.87],
-      "normalized_values": [1.0, 0.9476, 0.926, 0.889, 0.9129, 0.9003, 0.9256],
-      "absolute_values_MPa": [4984.0, 4723.0, 4615.0, 4431.0, 4550.0, 4487.0, 4613.0],
+      "void_content_pct": [
+        0.0,
+        0.8,
+        0.84,
+        1.3,
+        4.98,
+        5.34,
+        5.87
+      ],
+      "normalized_values": [
+        1.0,
+        0.9476,
+        0.926,
+        0.889,
+        0.9129,
+        0.9003,
+        0.9256
+      ],
+      "absolute_values_MPa": [
+        4984.0,
+        4723.0,
+        4615.0,
+        4431.0,
+        4550.0,
+        4487.0,
+        4613.0
+      ],
       "digitization_method": "direct"
     }
   },

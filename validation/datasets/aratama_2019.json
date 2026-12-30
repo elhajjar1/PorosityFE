@@ -7,19 +7,64 @@
     "matrix": "#135 epoxy",
     "fiber_volume_fraction": 0.58,
     "n_plies": 24,
-    "ply_angles": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
     "layup_name": "[0]_24, tested across the fibres"
   },
   "porosity_measurement": "void volume fraction of each laminate; X-ray CT with image analysis for the size, shape and place of the voids (how the volume fraction itself was measured is not stated here)",
   "baseline_porosity_pct": 0.0,
+  "void_origin": {
+    "method": "not stated",
+    "detail": "changed cure conditions, not specified"
+  },
   "properties": {
     "transverse_tensile_strength": {
       "test_standard": "transverse tension of a [0]_24 laminate (standard not named in this paper)",
       "test_config": {
         "loading_direction_deg": 90
       },
-      "void_content_pct": [0.0, 0.98, 2.12, 2.69, 3.06, 4.59, 7.07],
-      "normalized_values": [1.0, 0.9094, 0.9239, 0.9044, 0.9033, 0.8328, 0.7272],
+      "void_content_pct": [
+        0.0,
+        0.98,
+        2.12,
+        2.69,
+        3.06,
+        4.59,
+        7.07
+      ],
+      "normalized_values": [
+        1.0,
+        0.9094,
+        0.9239,
+        0.9044,
+        0.9033,
+        0.8328,
+        0.7272
+      ],
       "digitization_method": "webplotdigitizer"
     },
     "transverse_tensile_modulus": {
@@ -27,8 +72,24 @@
       "test_config": {
         "loading_direction_deg": 90
       },
-      "void_content_pct": [0.0, 0.98, 2.12, 2.69, 3.06, 4.59, 7.07],
-      "normalized_values": [1.0, 0.9892, 0.9733, 0.9625, 0.9637, 0.922, 0.892],
+      "void_content_pct": [
+        0.0,
+        0.98,
+        2.12,
+        2.69,
+        3.06,
+        4.59,
+        7.07
+      ],
+      "normalized_values": [
+        1.0,
+        0.9892,
+        0.9733,
+        0.9625,
+        0.9637,
+        0.922,
+        0.892
+      ],
       "digitization_method": "webplotdigitizer"
     }
   },

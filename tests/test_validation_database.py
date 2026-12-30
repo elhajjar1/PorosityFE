@@ -83,6 +83,11 @@ def test_ghiorse_1993_dataset_loads():
     ('jeong_1997_fabric', {'ilss'}, 4),
     ('jeong_1997_pmr15', {'ilss'}, 5),
     ('bowles_1992', {'ilss'}, 24),
+    ('bender_2020', {'ilss'}, 5),
+    ('costa_2001_fabric', {'ilss'}, 8),
+    ('costa_2001_tape', {'ilss'}, 7),
+    ('koushyar_2011_rtd', {'ilss'}, 20),
+    ('koushyar_2011_hw', {'ilss'}, 18),
     ('liu_2018', {'tensile_strength', 'tensile_modulus', 'transverse_tensile_strength',
                   'transverse_tensile_modulus'}, 16),
     ('liu_2018_md', {'tensile_strength', 'tensile_modulus'}, 6),
@@ -446,11 +451,14 @@ def test_predict_strength_runs_for_transverse_tensile():
 _MAE_BASELINES = {
     ('aratama_2019', 'transverse_tensile_modulus'): 6.919,
     ('aratama_2019', 'transverse_tensile_strength'): 17.173,
+    ('bender_2020', 'ilss'): 31.735,
     ('bowles_1992', 'ilss'): 24.341,
     ('cinquin_2007_qi', 'compression_modulus'): 1.77,
     ('cinquin_2007_qi', 'compression_strength'): 21.261,
     ('cinquin_2007_shear', 'shear_modulus'): 6.927,
     ('cinquin_2007_shear', 'shear_strength'): 14.735,
+    ('costa_2001_fabric', 'ilss'): 6.418,
+    ('costa_2001_tape', 'ilss'): 17.549,
     ('elhajjar_2025', 'compression_strength'): 1.53,
     ('elhajjar_2025', 'tensile_strength'): 1.364,
     ('gagauz_2017_8552', 'ilss'): 22.2,
@@ -462,6 +470,8 @@ _MAE_BASELINES = {
     ('jeong_1997_fabric', 'ilss'): 9.148,
     ('jeong_1997_pmr15', 'ilss'): 26.842,
     ('jeong_1997_tape', 'ilss'): 2.441,
+    ('koushyar_2011_hw', 'ilss'): 13.816,
+    ('koushyar_2011_rtd', 'ilss'): 9.679,
     ('liu_2006', 'flexural_modulus'): 16.757,
     ('liu_2006', 'tensile_modulus'): 2.131,
     ('liu_2018', 'tensile_modulus'): 3.722,
@@ -589,8 +599,8 @@ def test_run_one_dataset_is_picklable():
 def test_headline_mae_pinned(_all_results):
     from validation.validate_all import summarize_mae
     s = summarize_mae(_all_results)
-    assert s['n_entries'] == 52
-    assert s['n_points'] == 352
+    assert s['n_entries'] == 57
+    assert s['n_points'] == 405
     assert {(d, p) for d, r in _all_results.items() for p in r
             if p not in ('G_Ic', 'G_IIc')} == set(_MAE_BASELINES)
     # Baseline points (normalized to 1, predicted exactly) are left out of
@@ -607,9 +617,11 @@ def test_headline_mae_pinned(_all_results):
     # entries and 356 points before the data of Jeong 1997, Liu 2006 and
     # Olivier 1995 were read again from the papers and almeida_1994 removed;
     # 9.524 / 11.271 over 58 and 370 before the same was done for Bowles 1992,
-    # Liu 2018 and Stamopoulos 2016 and three more files were removed.
-    assert s['property_weighted_mae'] == pytest.approx(11.072, abs=0.05)
-    assert s['point_weighted_mae'] == pytest.approx(13.238, abs=0.05)
+    # Liu 2018 and Stamopoulos 2016 and three more files were removed;
+    # 11.072 / 13.238 over 52 and 352 before Bender 2020, Costa 2001 and
+    # Koushyar 2011.
+    assert s['property_weighted_mae'] == pytest.approx(11.491, abs=0.05)
+    assert s['point_weighted_mae'] == pytest.approx(13.224, abs=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -816,7 +828,7 @@ def test_run_all_includes_toughness_apart_from_the_headline(_all_results):
     assert tough['point_weighted_mae'] == pytest.approx(25.397, abs=0.01)
     # The strength / modulus headline does not see them.
     s = summarize_mae(_all_results)
-    assert (s['n_entries'], s['n_points']) == (52, 352)
+    assert (s['n_entries'], s['n_points']) == (57, 405)
 
 
 def test_summaries_split_by_property_key():
@@ -924,5 +936,5 @@ def test_report_has_a_separate_toughness_section(_all_results, tmp_path):
     assert '| russell_street_1982 | G_Ic | mixed | insert | 2 | 14.20 |' in tail
     assert '| russell_street_1982 | G_IIc | initiation | insert | 1 | 33.16 |' in tail
     assert '| vorobyev_2020 | G_Ic | initiation | insert | 2 | 76.29 |' in tail
-    assert 'Property-weighted: **11.07%**' in head
+    assert 'Property-weighted: **11.49%**' in head
     assert 'not an independent validation' in tail

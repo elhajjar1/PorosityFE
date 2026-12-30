@@ -296,15 +296,15 @@ error, overall and for the moduli and the strengths beside the empirical
 pipeline's, and adds an "FE path" section to
 ``validation_detail_report.md``. The headline MAE and the PNG do not
 change. Over the bundled datasets the FE moduli are off by 6.9 %, as
-laminate theory is, and the FE first-ply-failure strengths by 14.5 %, against
-13.4 % for the empirical pipeline. Both use the same strength coefficients, so
+laminate theory is, and the FE first-ply-failure strengths by 14.7 %, against
+13.8 % for the empirical pipeline. Both use the same strength coefficients, so
 this shows that the FE path reproduces them and is not an independent check;
 the report says so.
 
 ``--fe-strength stiffness`` (with ``--fe``) runs the FE solver with the
 uncalibrated strength heuristic that was the default before 1.3.0
 (``FESolver(strength_degradation='stiffness')``; :doc:`theory/failure`,
-"Stiffness heuristic"). Its strengths are off by 21.5 %; the moduli do not
+"Stiffness heuristic"). Its strengths are off by 21.8 %; the moduli do not
 change.
 
 ``--fe-criterion`` (with ``--fe``) sets the failure criterion of those

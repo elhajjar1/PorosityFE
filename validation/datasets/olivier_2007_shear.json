@@ -7,18 +7,67 @@
     "matrix": "epoxy",
     "fiber_volume_fraction": 0.56,
     "n_plies": 16,
-    "ply_angles": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
     "layup_name": "T700GC/M21 [+/-45]_4s coupons (EN ISO 14129); ply_angles in the lamina axes, since the test gives the lamina tau_12"
   },
   "porosity_measurement": "resin acid digestion (EN 2564, stated absolute error +/-1 %) and SEM image analysis with ImageJ (+/-0.3 %), Section 3.2. The text says Section 4 uses the image-analysis values, but the Fig. 5 and 6 legend values are the acid-digestion values of the [0]_8 plates of Fig. 4 (1.7, 2.57, 5.82 and 19.28 % at 7, 5, 2 and 0 bar); the legend values are used here. Voids made by the autoclave pressure path only",
   "baseline_porosity_pct": 0.0,
+  "void_origin": {
+    "method": "consolidation pressure",
+    "detail": "pressure path of the autoclave cure"
+  },
   "properties": {
     "shear_strength": {
       "test_standard": "EN ISO 14129 (tensile +/-45)",
-      "void_content_pct": [0.0, 1.7, 2.57, 2.66, 5.82, 6.72],
-      "void_content_uncertainty": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-      "normalized_values": [1.0, 1.0239, 0.9618, 0.9529, 0.7251, 0.7109],
-      "absolute_values_MPa": [96.75, 99.06, 93.06, 92.19, 70.15, 68.78],
+      "void_content_pct": [
+        0.0,
+        1.7,
+        2.57,
+        2.66,
+        5.82,
+        6.72
+      ],
+      "void_content_uncertainty": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "normalized_values": [
+        1.0,
+        1.0239,
+        0.9618,
+        0.9529,
+        0.7251,
+        0.7109
+      ],
+      "absolute_values_MPa": [
+        96.75,
+        99.06,
+        93.06,
+        92.19,
+        70.15,
+        68.78
+      ],
       "digitization_method": "direct"
     }
   },

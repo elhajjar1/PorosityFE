@@ -12,6 +12,17 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Five more datasets of interlaminar shear, read from their papers**: **AL** Bender et al. 2020
+  (a fabric cured under a vacuum bag), **AM** and **AN** Costa et al. 2001 (fabric and tape), **AO** and
+  **AP** Koushyar 2011 (one laminate, dry and hot-wet). Zhu et al. 2026 (**AQ**) and Zhang et al. 2026 (**AR**)
+  are on the list as studied and held back.
+  - Headline 11.07 to 11.49 % over 57 entries and 405 points (7.87 % up to 5 % voids, 19.36 % beyond). The mean
+    coefficient of the interlaminar shear studies goes from 7.4 to 7.1 (10.0 is in use);
+    `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV['ilss']` from 0.43 to 0.47. Nothing is refitted.
+- **How the voids were made is on record for every strength and modulus dataset** (`void_origin` in the
+  schema), and `validation.validate_all.coefficients_by_void_origin` puts the coefficients of the studies
+  together by it, in the detail report and on the empirical theory page. The classes do not separate
+  the studies: voids from the consolidation pressure alone span nearly the whole range.
 - **Two limits in the documentation.** The service-temperature factor is unsafe in interlaminar
   shear and compression against the hot tests of Wen et al. (2023), and the short-beam model has no
   size effect, which tests have (Hao et al. 2025).

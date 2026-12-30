@@ -3,6 +3,7 @@ the calibrated void content, the coefficient of every study, and the uncertainty
 band that takes their scatter (``coef_cov='studies'``).
 """
 
+import json
 import re
 from pathlib import Path
 
@@ -60,10 +61,10 @@ class TestSplit:
         """The README's two rows. Every scored point is on one side."""
         split = va.summarize_mae_by_range(results)
         sides = split['within'], split['beyond']
-        assert [s['n_entries'] for s in sides] == [50, 33]
-        assert [s['n_points'] for s in sides] == [209, 143]
+        assert [s['n_entries'] for s in sides] == [55, 38]
+        assert [s['n_points'] for s in sides] == [250, 155]
         assert sum(s['n_points'] for s in sides) == va.summarize_mae(results)['n_points']
-        assert [round(s['property_weighted_mae'], 1) for s in sides] == [7.4, 18.3]
+        assert [round(s['property_weighted_mae'], 1) for s in sides] == [7.9, 19.4]
         rows = re.findall(r'^\| (?:Up to 5 % voids|Beyond) \((\d+)\) \| \*\*([\d.]+)%\*\* \| (\d+)'
                           r' \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|',
                           (ROOT / 'README.md').read_text(encoding='utf-8'), re.M)
@@ -110,7 +111,7 @@ class TestSplit:
                 np.nanmean(np.array(found[False][prop])[:, 1:], axis=0), abs=0.051), prop
 
     def test_points_above_the_law(self, results):
-        """'100 of the 127 measured strengths are above the law', and how far the
+        """'112 of the 139 measured strengths are above the law', and how far the
         others are below it."""
         above, below = 0, []
         for name, entries in results.items():
@@ -121,15 +122,15 @@ class TestSplit:
                         above += m > p
                         if m <= p:
                             below.append((round(p - m, 2), name))
-        assert (above, len(below)) == (100, 27)
+        assert (above, len(below)) == (112, 27)
         assert max(below) == (0.15, 'goodwin_1997_5h')
         others = [b for b in below if b[1] != 'goodwin_1997_5h']
         assert max(others)[0] == 0.03
 
     def test_report(self, results):
         lines = '\n'.join(va._range_report_lines(results))
-        assert '- Up to 5 % voids: **7.40%** (n=50 entries, 209 points)' in lines
-        assert '| ilss | 7.96% (11) | 24.84% (10) |' in lines
+        assert '- Up to 5 % voids: **7.87%** (n=55 entries, 250 points)' in lines
+        assert '| ilss | 9.39% (16) | 25.40% (15) |' in lines
 
 
 # ----------------------------------------------------------------------
@@ -194,8 +195,42 @@ class TestCoefficients:
                 [m['calibrated'], len(fitted), min(fitted), max(fitted), m['mean'], m['std'],
                  m['cov']], abs=0.051), mode
 
+    def test_by_how_the_voids_were_made(self, results, studies, tmp_path):
+        """The second table of the empirical theory page: every entry once, over
+        the coefficient in use."""
+        groups = va.coefficients_by_void_origin(results)
+        entries = {k: v for g in groups.values() for k, v in g['studies'].items()}
+        assert entries == {(name, mode): pytest.approx(s['coefficient'] / m['calibrated'])
+                           for mode, m in studies.items() for name, s in m['studies'].items()}
+        assert list(groups)[-1] == 'not stated'
+        page = (ROOT / 'docs' / 'theory' / 'empirical.md').read_text(encoding='utf-8')
+        page = page.split('### By how the voids were made', 1)[1]
+        rows = re.findall(r'^\| ([a-z ]+) \| (\d+) \| (-?[\d.]+) to ([\d.]+) \| ([\d.]+) ± ([\d.]+) \|',
+                          page, re.M | re.I)
+        assert [r[0].lower() for r in rows] == list(groups)
+        for name, *numbers in rows:
+            g = groups[name.lower()]
+            v = list(g['studies'].values())
+            assert [float(x) for x in numbers] == pytest.approx(
+                [len(v), min(v), max(v), g['mean'], g['std']], abs=0.0051), name
+        # A folder of the user's own, and a file without the block.
+        assert va.coefficients_by_void_origin({'mine': results['liu_2018']}) == {}
+        doc = va.load_dataset(str(ROOT / 'validation' / 'datasets' / 'liu_2018.json'))
+        del doc['void_origin']
+        (tmp_path / 'mine.json').write_text(json.dumps(doc), encoding='utf-8')
+        assert list(va.coefficients_by_void_origin(
+            {'mine': results['liu_2018']}, datasets_dir=str(tmp_path))) == ['not stated']
+
+    def test_every_strength_dataset_says_how_its_voids_were_made(self, results):
+        for name, entries in results.items():
+            if set(entries) - va._TOUGHNESS_PROPS:
+                origin = va.load_dataset(
+                    str(ROOT / 'validation' / 'datasets' / f'{name}.json'))['void_origin']
+                assert origin['method'] and origin['detail'], name
+
     def test_report(self, results):
         lines = '\n'.join(va._coefficient_report_lines(results))
+        assert '| consolidation pressure | 21 | -0.07 to 1.52 | 0.57 | 0.38 |' in lines
         assert '| compression | 6.9 | 7.0 | 2.8 | uhl_1988 3.1 ± 0.1, ' in lines
         assert 'nettles_2013 8.8 (two points)' in lines
 
@@ -223,8 +258,6 @@ class TestBand:
             propagate_uncertainty(0.03, MATERIALS['T800_epoxy'], n_samples=5, **kw)
 
     def test_command_line(self, tmp_path):
-        import json
-
         from porosity_fe.cli import main
         assert main(['--vp', '0.03', '--uq', '--uq-samples', '30', '--uq-coef-cov', 'studies',
                      '--configs', 'uniform_spherical', '--output-dir', str(tmp_path)]) == 0
@@ -271,8 +304,8 @@ class TestBand:
     def test_holds_the_studies_it_has_not_seen(self, coverage):
         total = np.sum(list(coverage.values()), axis=0)
         share = total[1:] / total[0]
-        assert total[0] == 144
-        assert share == pytest.approx([0.40, 0.66, 0.63, 0.80], abs=0.015)
+        assert total[0] == 185
+        assert share == pytest.approx([0.35, 0.67, 0.61, 0.80], abs=0.015)
 
     def test_documented_table(self, coverage):
         """The table of docs/research.md, to a point or so of sampling."""

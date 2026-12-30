@@ -329,15 +329,15 @@ RESEARCH: tuple[Method, ...] = (
             "through the empirical knockdown, and ranks which of them matters most."),
         evidence=(
             "The band is too narrow with the default scatters: the range meant to hold 90 % of "
-            "the results holds 40 % of the 144 strengths measured on laminates with up to 5 % "
+            "the results holds 35 % of the 185 strengths measured on laminates with up to 5 % "
             "voids, and 66 % with the scatter of the strength added. With the scatter of the "
-            "coefficient between published studies ('studies') it holds 63 and 80 %, each study "
+            "coefficient between published studies ('studies') it holds 61 and 80 %, each study "
             "left out of the scatter it is compared with, but 42 and 50 % in in-plane shear. The "
             "sampling itself is standard and matches a case with a known answer."),
         limits=(
             "The default scatter of the inputs (10 % on the coefficient, 10 % on the void "
             "content, 5 % on the strength) is assumed: use your own, or 'studies' for a laminate "
-            "you have no tests of. The scatter between studies rests on 4 to 11 of them per "
+            "you have no tests of. The scatter between studies rests on 4 to 16 of them per "
             "strength and holds up to 5 % voids. It is not a design allowable."),
         entry_points=('propagate_uncertainty', 'sensitivity_ranking'),
         options=('--uq', '--uq-samples', '--uq-coef-cov', '--uq-vp-cov', '--uq-strength-cov'),
@@ -378,7 +378,7 @@ RESEARCH: tuple[Method, ...] = (
             "Raises the loss of tensile and compressive strength for layups that load the "
             "matrix more than a quasi-isotropic one does, such as [±45] or [90]."),
         evidence=(
-            "None of the 25 strength and modulus datasets is modelled with such a layup, so "
+            "None of the 30 strength and modulus datasets is modelled with such a layup, so "
             "the scale rests on lamination theory and the coefficients of the other modes. It "
             "reaches 2.56 in tension and 1.16 in compression. Unidirectional, cross-ply and "
             "quasi-isotropic layups have a scale of 1 and are not affected."),
@@ -398,8 +398,8 @@ RESEARCH: tuple[Method, ...] = (
             "path: strengths that follow the loss of stiffness, and flat voids that weaken "
             "the ply more through its thickness than in its plane."),
         evidence=(
-            "The stiffness-based strengths are 21.5 % off over 33 sets of strength tests on "
-            "porous laminates, against 14.5 % for the default and 25.2 % for assuming that voids "
+            "The stiffness-based strengths are 21.8 % off over 38 sets of strength tests on "
+            "porous laminates, against 14.7 % for the default and 25.5 % for assuming that voids "
             "do nothing: they fall too little. The directional option is about as close as the "
             "default to the through-thickness stiffness measured in two studies, and both "
             "lose too little. Together the two keep 0.87 of the through-thickness strength "

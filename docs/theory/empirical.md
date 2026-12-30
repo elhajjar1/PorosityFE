@@ -101,7 +101,7 @@ validation database on its own, up to 5 % voids and with a free void-free streng
 | `compression` | 6.9 | 4 | 3.1 to 9.1 | 7.0 ± 2.8 | 0.35 |
 | `tension` | 3.9 | 7 | 1.0 to 5.9 | 2.7 ± 1.8 | 0.53 |
 | `shear` | 8.0 | 4 | -0.5 to 6.0 | 2.8 ± 2.9 | 0.72 |
-| `ilss` | 10.0 | 11 | 3.9 to 14.2 | 7.4 ± 3.6 | 0.43 |
+| `ilss` | 10.0 | 16 | 2.3 to 14.2 | 7.1 ± 3.7 | 0.47 |
 | `transverse_tension` | 10.0 | 5 | 1.7 to 6.6 | 4.2 ± 1.9 | 0.61 |
 
 None of the coefficients in use has been refitted to these studies. Those of compression, tension
@@ -116,6 +116,32 @@ Olivier et al. (1995) cured two prepregs on the same kind of schedule and found 
 with the larger voids lost 37 % of its interlaminar strength at 8.4 % voids and the other 14 %
 at 6.8 %; they conclude that the void content alone is not a suitable input. In Jeong (1997) a tape with
 flat voids between the plies supports 9.4 over all its points and two fabrics with round ones 6.5 and 3.4.
+
+### By how the voids were made
+
+Every dataset records how its voids were made (`void_origin`). The table puts the
+coefficients of all modes together, each over the one in use for its mode, so 1 is a
+study that follows the law and below 1 one that lost less
+(`validation.validate_all.coefficients_by_void_origin`):
+
+| Voids from | Entries | Lowest to highest | Mean ± standard deviation |
+|---|---|---|---|
+| Added agent | 4 | 0.53 to 1.32 | 1.01 ± 0.36 |
+| Atmospheric cure | 3 | 0.23 to 1.28 | 0.62 ± 0.57 |
+| Consolidation pressure | 21 | -0.07 to 1.52 | 0.57 ± 0.38 |
+| Resin infusion | 2 | 0.40 to 0.74 | 0.57 ± 0.24 |
+| Not stated | 6 | 0.33 to 1.42 | 0.79 ± 0.42 |
+
+*Consolidation pressure* is a lower or later pressure in the autoclave, press or die;
+*atmospheric cure* no more than a vacuum bag; *added agent* a blowing agent or water between
+the plies. These classes do not separate the studies: the laminates whose voids come from the
+pressure alone span nearly the whole range, and the means of the classes differ by less than the
+scatter within them. The laminates with water or a blowing agent lost the most, but they are four
+entries from two studies. What the papers that compare laminates point to is finer than the class:
+the size and shape of the voids (Olivier et al. 1995, Jeong 1997), which few of them report in
+numbers. So the law takes no input for it.
+
+### Which coefficient to use
 
 So for a laminate with tests of its own, fit the coefficient to them. For one without,
 the last column, the root mean square of the studies' relative difference from the
@@ -181,10 +207,10 @@ The per-mode values are on the solver's `layup_scale` attribute
 ({class}`~porosity_fe.EmpiricalSolver`).
 
 ```{note}
-**Scales above 1 are unvalidated.** None of the 25 bundled strength and
+**Scales above 1 are unvalidated.** None of the 30 bundled strength and
 modulus datasets is modelled with an angle-ply, off-axis or 90°-rich layup.
-Fifteen are entered as UD (including the three ±45 in-plane shear datasets, given in
-lamina axes, and the fabrics), five are cross-ply, four are QI and one is a $[0/\pm45/0/90]_s$ laminate, and all of them get
+Eighteen are entered as UD (including the three ±45 in-plane shear datasets, given in
+lamina axes, and the fabrics), seven are cross-ply, four are QI and one is a $[0/\pm45/0/90]_s$ laminate, and all of them get
 $s = 1$. The amplification
 therefore rests only on CLT and the calibrated mode alphas.
 {meth}`~porosity_fe.EmpiricalSolver.get_failure_load` records any scale

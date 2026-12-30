@@ -51,9 +51,16 @@ database, and a paper that is **held back** was studied and not entered; for bot
 | AI | `vorobyev_2020` | Carbon Wrap Tape-230/500 (UD carbon tape) / EPOLAM 2040 epoxy, EPOLAM 2042 hardener | mode I toughness | checked |
 | AJ | `hao_2025` | Hao et al. 2025, doi:10.1016/j.compstruct.2024.118710 | S-glass/epoxy, interlaminar shear against thickness; one bound for the voids of all laminates (below 2 %) | held back |
 | AK | `liu_2018_md` | T300 / 924 epoxy | tensile strength, tensile modulus | checked |
+| AL | `bender_2020` | Carbon fabric / vinyl hybrid | interlaminar shear | checked |
+| AM | `costa_2001_fabric` | Carbon fabric / F584 epoxy | interlaminar shear | checked |
+| AN | `costa_2001_tape` | Carbon / epoxy | interlaminar shear | checked |
+| AO | `koushyar_2011_rtd` | IM7 / 977-2 epoxy | interlaminar shear | checked |
+| AP | `koushyar_2011_hw` | IM7 / 977-2 epoxy | interlaminar shear | checked |
+| AQ | `zhu_2026` | Zhu et al. 2026, doi:10.1088/2053-1591/aec4a7 | interlaminar shear of five vacuum-bag laminates; each is a different mix of plies, and none is free of voids | held back |
+| AR | `zhang_2026` | Zhang et al. 2026, doi:10.1002/pc.71877 | bending of four vacuum-bag laminates; one panel each, voids measured beside the coupons, ply count and fibre content not given | held back |
 
 The strength and modulus datasets behind the validation error in the
-[README](../README.md#validation) are A to AA and AK; AB to AI measure interlaminar toughness and are
+[README](../README.md#validation) are A to AA and AK to AP; AB to AI measure interlaminar toughness and are
 reported apart. Four files of the same import as B, E, H, O, V, W, Y, Z and AA were replaced or removed
 before the letters were given: Jeong 1997 (now K, L and M), Liu 2006 (N), Olivier 1995 (Q and R) and
 Almeida 1994 (removed: flexural strength and fatigue only).

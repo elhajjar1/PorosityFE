@@ -29,6 +29,10 @@
   },
   "porosity_measurement": "acid digestion",
   "baseline_porosity_pct": 0.3,
+  "void_origin": {
+    "method": "consolidation pressure",
+    "detail": "cure pressure; the paper has not been read"
+  },
   "properties": {
     "tensile_strength": {
       "test_standard": "ASTM D3039",

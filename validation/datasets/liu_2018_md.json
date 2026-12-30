@@ -23,6 +23,10 @@
   },
   "porosity_measurement": "digital microscopy: area fraction of the voids in binarized optical micrographs (200x, 136 pixels per 100 um) of polished 10 mm x 10 mm sections cut at random positions of the plaque, three images per section",
   "baseline_porosity_pct": 0.6,
+  "void_origin": {
+    "method": "consolidation pressure",
+    "detail": "compression-moulding pressure from 0.5 to 0.01 MPa"
+  },
   "properties": {
     "tensile_strength": {
       "test_standard": "ASTM D3039/D3039M",

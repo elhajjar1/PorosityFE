@@ -565,15 +565,15 @@ a case with a known answer the void content and the coefficient cause 80 and
 20 % of the scatter, and it gives 82 and 18 %.
 
 The band itself is too narrow with the default scatters. The range meant to hold
-90 % of the results holds 40 % of the 144 strengths measured on laminates with up to
+90 % of the results holds 35 % of the 185 strengths measured on laminates with up to
 5 % voids, and 66 % with the 5 % scatter of the strength added. With
 `coef_cov='studies'`, the scatter of the coefficient between published studies, it holds
-63 and 80 %, each study left out of the scatter it is compared with:
+61 and 80 %, each study left out of the scatter it is compared with:
 
 | Strength | Points | Default band | With the strength scatter | `'studies'` band | With the strength scatter |
 |---|---|---|---|---|---|
 | Tension | 30 | 57 % | 93 % | 73 % | 100 % |
-| Interlaminar shear | 63 | 32 % | 56 % | 63 % | 71 % |
+| Interlaminar shear | 104 | 26 % | 61 % | 60 % | 75 % |
 | Compression | 25 | 64 % | 84 % | 68 % | 92 % |
 | In-plane shear | 12 | 17 % | 42 % | 42 % | 50 % |
 | Transverse tension | 14 | 14 % | 43 % | 50 % | 79 % |
@@ -639,7 +639,7 @@ solver.layup_scale['tension']                            # 1.94
 solver.get_failure_load('tension').details['layup_extrapolated']      # True
 ```
 
-- **Compared with nothing.** None of the 25 strength and modulus datasets is modelled
+- **Compared with nothing.** None of the 30 strength and modulus datasets is modelled
   with a layup whose scale exceeds 1. The scale rests on lamination theory and on the
   coefficients of the other modes, and adds no fitted constant. It goes up to 2.56
   in tension and 1.16 in compression.
@@ -668,8 +668,8 @@ FESolver(mesh, ply, field, ply_angles=angles, porosity_degradation='directional'
 
 or `--strength-degradation stiffness` and `--porosity-degradation directional`.
 
-- **Compared with porous laminates: the stiffness-based rule.** 21.5 % off over the 33
-  strength entries of the database, against 14.5 % for the default and 25.2 % for
+- **Compared with porous laminates: the stiffness-based rule.** 21.8 % off over the 38
+  strength entries of the database, against 14.7 % for the default and 25.5 % for
   assuming that voids do nothing. It loses too little:
   at 10 % voids it leaves a short beam 91 % of its interlaminar strength,
   where the coupons of Olivier et al. (1995) kept 74 %. In transverse tension alone it is the

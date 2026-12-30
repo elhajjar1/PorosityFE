@@ -26,6 +26,16 @@
     },
     "porosity_measurement": {"type": "string"},
     "baseline_porosity_pct": {"type": "number", "minimum": 0, "maximum": 15},
+    "void_origin": {
+      "type": "object",
+      "description": "How the voids were made. consolidation pressure: the pressure on the laminate during cure (autoclave, hot press, die) lowered or applied at another time. atmospheric cure: cured with no more than a vacuum bag, or free-standing. resin infusion: trapped while the resin filled the dry fabric. added agent: a blowing agent or water put between the plies. not stated: the source does not say.",
+      "required": ["method"],
+      "additionalProperties": false,
+      "properties": {
+        "method": {"type": "string", "enum": ["consolidation pressure", "atmospheric cure", "resin infusion", "added agent", "not stated"]},
+        "detail": {"type": "string"}
+      }
+    },
     "properties": {
       "type": "object",
       "minProperties": 1,

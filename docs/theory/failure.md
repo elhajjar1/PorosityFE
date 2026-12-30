@@ -97,9 +97,9 @@ averaged by dataset:
 | Compression | 4 | 25.1 % | 10.2 % | 10.1 % |
 | Tension | 7 | 12.7 % | 14.4 % | 8.0 % |
 | In-plane shear | 4 | 13.1 % | 10.6 % | 10.6 % |
-| Interlaminar shear | 13 | 32.3 % | 15.7 % | 16.4 % |
+| Interlaminar shear | 18 | 29.8 % | 15.6 % | 16.2 % |
 | Transverse tension | 5 | 9.9 % | 18.4 % | 18.4 % |
-| All strengths | 33 | 21.5 % | 14.5 % | 13.4 % |
+| All strengths | 38 | 21.8 % | 14.7 % | 13.8 % |
 
 Read these numbers with three limits in mind:
 
@@ -172,8 +172,8 @@ The square-root rule is not derived from a published model or fitted to
 degraded-strength data; it is loosely motivated by Puck-style
 strength–stiffness coupling. Checked against the validation datasets
 (`validate_porosity --fe --fe-strength stiffness`), it loses too little
-strength: the FE first-ply-failure load is off by 21.5 % on average over the
-33 strength entries. For the first unidirectional laminate of Olivier et al.
+strength: the FE first-ply-failure load is off by 21.8 % on average over the
+38 strength entries. For the first unidirectional laminate of Olivier et al.
 1995 at 10 % voids, $r_f$ is 0.9987 where the coupons have lost 6 % of
 their tensile strength, and $r_m$ is 0.87, which leaves the short beam
 0.91 of its failure load where the coupons have lost a quarter. In

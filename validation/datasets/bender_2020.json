@@ -1,0 +1,70 @@
+{
+  "reference": "Bender, D.B., Centea, T., & Nutt, S. (2020). Fast cure of stable semi-pregs via VBO cure. Advanced Manufacturing: Polymer & Composites Science, 6(4), 245-255.",
+  "doi": "10.1080/20550340.2020.1869891",
+  "data_source": "Fig. 8a (void content of each panel, printed at the bars and partly in the text) and Fig. 9 (short-beam strength of each panel, bars read by pixel calibration on the axis ticks, about 0.05 MPa; error bars about 0.05 MPa, their meaning not stated), open-access copy (NSF public access repository 10225563)",
+  "material": {
+    "fiber": "Carbon fabric",
+    "matrix": "vinyl hybrid",
+    "fiber_volume_fraction": 0.55,
+    "n_plies": 8,
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "layup_name": "[0/45]_2s of 2x2 twill, 8 plies"
+  },
+  "porosity_measurement": "image analysis of polished sections (200x)",
+  "baseline_porosity_pct": 0.1,
+  "void_origin": {
+    "method": "atmospheric cure",
+    "detail": "vacuum bag only, with a short or no debulk and hold"
+  },
+  "notes": "Dow Aksa A-38 6K 2x2 twill with a fast-cure vinyl-ester-based resin, one panel per point. The control (below 0.1 % voids, entered as 0.1) had a 5 h cure cycle with a debulk and long holds; panels 5, 4, 3 and 1 (3.3, 4.9, 5.8 and 6.5 %) were cured in under an hour with a shorter or no debulk and mid-stage hold. All of these reached full cure, so the resin is taken as the same. Panel 2 (3.0 %) was not fully cured and the paper gives no strength for it. The voids sit mostly between the plies. The strengths are low for a carbon laminate (28 MPa without voids), which the paper does not explain. Not given: the fibre content (0.55 is an assumption the shear law does not depend on), the thickness, the number of coupons. The laminate is quasi-isotropic; woven plies are entered as [0], as in jeong_1997_fabric.",
+  "properties": {
+    "ilss": {
+      "test_standard": "ASTM D2344",
+      "void_content_pct": [
+        0.1,
+        3.3,
+        4.9,
+        5.8,
+        6.5
+      ],
+      "normalized_values": [
+        1.0,
+        0.9621,
+        0.8869,
+        0.8651,
+        0.8444
+      ],
+      "normalized_uncertainty": [
+        0.0215,
+        0.015,
+        0.0089,
+        0.0107,
+        0.0143
+      ],
+      "absolute_values_MPa": [
+        27.95,
+        26.89,
+        24.79,
+        24.18,
+        23.6
+      ],
+      "absolute_uncertainty_MPa": [
+        0.6,
+        0.42,
+        0.25,
+        0.3,
+        0.4
+      ],
+      "digitization_method": "webplotdigitizer"
+    }
+  }
+}

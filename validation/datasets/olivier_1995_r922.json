@@ -29,6 +29,10 @@
   },
   "porosity_measurement": "point counting on SEM pictures of sections (400-point grid), French standard, similar to Purslow (1984)",
   "baseline_porosity_pct": 1.4,
+  "void_origin": {
+    "method": "consolidation pressure",
+    "detail": "moment at which the autoclave pressure is raised"
+  },
   "properties": {
     "tensile_strength": {
       "test_standard": "European standard (not named in the paper)",

@@ -21,6 +21,10 @@
   },
   "porosity_measurement": "acid digestion (ASTM D3171) with density by water displacement, mean of three pieces per panel",
   "baseline_porosity_pct": 0.01,
+  "void_origin": {
+    "method": "not stated",
+    "detail": "'typical and some deliberate processing'"
+  },
   "properties": {
     "ilss": {
       "test_standard": "ASTM D2344",
