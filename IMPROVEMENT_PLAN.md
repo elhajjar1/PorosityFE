@@ -91,15 +91,22 @@ Still open:
   coupon's dependence on the element size; in-situ strengths in the app.
 - **Thermal expansion of a porous ply** (work): with diluted fibres it should rise about 1 % per
   1 % voids across the fibres; it is held at the void-free value.
+- **Validation data of the May 2026 import** (data, owner): nine files are not checked against
+  their papers, and three of them are known not to hold the papers' data (`bowles_1992`,
+  `elhajjar_2025`, `zhang_peek_2025`). Tang 1987, Stamopoulos 2016, Wen 2023, Liu 2018, Wang 2022
+  and Ghiorse 1993 need the PDFs; Elhajjar 2025 needs the measured points of its Fig. 5a, on
+  which the tension and compression coefficients rest.
+- **Transverse modulus with diluted fibres** (decision): 5.7 % off over five sets, further than
+  assuming no effect (4.7 %) and than `'isotropic'` (3.6 %).
 - **Flexural modulus** (data): the thickness and the fibre content of the porous
-  coupons of Tang 1987, Olivier 1995, Liu 2006, Stamopoulos 2016 and Ghiorse 1993, if
-  the papers give them; the two cross-ply studies lose more than anything explains.
+  coupons of Tang 1987, Stamopoulos 2016 and Ghiorse 1993, if the papers give them
+  (Olivier 1995 and Liu 2006 do not, coupon by coupon); the two cross-ply studies lose more than anything explains.
 - **The default `--uq` band** (decision): it leaves out the error of the law, and holds
-  53 % of the measured strengths where it says 90. `coef_cov='studies'` (opt-in) holds 84 %;
+  50 % of the measured strengths where it says 90. `coef_cov='studies'` (opt-in) holds 80 %;
   whether it becomes the default is open.
 - **The coefficients themselves** (owner, #221): the studies average 7.4 in compression (6.9
-  used), 4.6 in tension (3.9), 4.4 in in-plane shear (8.0), 8.8 in interlaminar shear (10.0)
-  and 11.3 in transverse tension (10.0), each within one standard deviation; beyond 5 % voids
+  used), 3.7 in tension (3.9), 4.4 in in-plane shear (8.0), 8.2 in interlaminar shear (10.0)
+  and 8.5 in transverse tension (10.0), each within one standard deviation; beyond 5 % voids
   the exponential law loses too much in most laminates. Nothing was refitted.
 - **Power-law exponents and the source of the shear and ILSS coefficients**
   (owner): the exponents are about half of what the data support, and the

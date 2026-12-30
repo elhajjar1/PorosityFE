@@ -472,27 +472,27 @@ class TestEmpiricalStrengthRule:
                "bundled dataset (about a minute)")
     def test_headline_pinned(self):
         """The numbers the failure theory page and the README quote for the
-        default rule: the FE strengths at 9.24 % against 24.55 % under the
-        stiffness heuristic and 8.67 % for the empirical solver."""
+        default rule: the FE strengths at 11.85 % against 21.72 % under the
+        stiffness heuristic and 11.36 % for the empirical solver."""
         results = run_all_datasets(DATASETS)
         fe_results = run_all_datasets_fe(DATASETS)
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
-        assert (overall['n_entries'], overall['n_points']) == (52, 356)
-        assert round(overall['property_weighted_mae'], 2) == 7.91
-        assert round(overall['point_weighted_mae'], 2) == 10.42
-        assert round(summary['modulus']['fe_mae'], 2) == 5.18
-        assert summary['strength']['n_entries'] == 35
-        assert round(summary['strength']['fe_mae'], 2) == 9.24
-        assert round(summary['strength']['reference_mae'], 2) == 8.67
+        assert (overall['n_entries'], overall['n_points']) == (58, 370)
+        assert round(overall['property_weighted_mae'], 2) == 9.83
+        assert round(overall['point_weighted_mae'], 2) == 11.83
+        assert round(summary['modulus']['fe_mae'], 2) == 5.99
+        assert summary['strength']['n_entries'] == 38
+        assert round(summary['strength']['fe_mae'], 2) == 11.85
+        assert round(summary['strength']['reference_mae'], 2) == 11.36
         per_property: dict = {}
         for entries in fe_results.values():
             for prop, entry in entries.items():
                 per_property.setdefault(prop, []).append(entry['mae'])
         assert {prop: round(sum(v) / len(v), 1) for prop, v in per_property.items()
                 if prop not in _MODULUS_PROPS} == {
-            'compression_strength': 9.1, 'ilss': 10.1, 'shear_strength': 10.1,
-            'tensile_strength': 6.8, 'transverse_tensile_strength': 10.5}
+            'compression_strength': 9.1, 'ilss': 13.1, 'shear_strength': 10.1,
+            'tensile_strength': 9.4, 'transverse_tensile_strength': 15.8}
         assert not any('error' in entry for ds in fe_results.values()
                        for entry in ds.values())
 
@@ -605,18 +605,18 @@ class TestUltimateLoad:
         reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over the "
                "bundled tension datasets")
     def test_tension_datasets_pinned(self):
-        """The numbers the docs quote: 6.8 % at first-ply failure, 3.5 % at
-        the ultimate load, from the three laminates that crack early."""
+        """The numbers the docs quote: 9.4 % at first-ply failure, 6.2 % at
+        the ultimate load, from the two laminates that crack early."""
         errors = {}
-        for name in ('elhajjar_2025', 'liu_2006', 'liu_2018', 'olivier_1995', 'rojek_2019',
-                     'tang_1987', 'wang_2022', 'wen_2023'):
+        for name in ('elhajjar_2025', 'liu_2018', 'olivier_1995_r922', 'olivier_1995_t2h',
+                     'rojek_2019', 'tang_1987', 'wang_2022', 'wen_2023'):
             _, entries = _run_one_dataset_fe(
                 os.path.join(DATASETS, f'{name}.json'), 'empirical', 'tsai_wu', True)
             errors[name] = round(entries['tensile_strength']['mae'], 1)
-        assert errors == {'elhajjar_2025': 1.4, 'liu_2006': 1.8, 'liu_2018': 1.8,
-                          'olivier_1995': 1.4, 'rojek_2019': 11.6, 'tang_1987': 4.1,
+        assert errors == {'elhajjar_2025': 1.4, 'liu_2018': 1.8, 'olivier_1995_r922': 8.7,
+                          'olivier_1995_t2h': 16.1, 'rojek_2019': 11.6, 'tang_1987': 4.1,
                           'wang_2022': 5.0, 'wen_2023': 0.8}
-        assert round(sum(errors.values()) / 8, 1) == 3.5
+        assert round(sum(errors.values()) / 8, 1) == 6.2
 
 
 class TestBundledDatasets:
@@ -645,15 +645,15 @@ class TestBundledDatasets:
         fe_results = run_all_datasets_fe(DATASETS, strength_degradation='stiffness')
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
-        assert (overall['n_entries'], overall['n_points']) == (52, 356)
-        assert round(overall['property_weighted_mae'], 2) == 18.22
-        assert round(overall['point_weighted_mae'], 2) == 27.32
-        assert summary['modulus']['n_entries'] == 17
-        assert round(summary['modulus']['fe_mae'], 2) == 5.18
-        assert round(summary['modulus']['reference_mae'], 2) == 5.25
-        assert summary['strength']['n_entries'] == 35
-        assert round(summary['strength']['fe_mae'], 2) == 24.55
-        assert round(summary['strength']['reference_mae'], 2) == 8.67
+        assert (overall['n_entries'], overall['n_points']) == (58, 370)
+        assert round(overall['property_weighted_mae'], 2) == 16.30
+        assert round(overall['point_weighted_mae'], 2) == 25.42
+        assert summary['modulus']['n_entries'] == 20
+        assert round(summary['modulus']['fe_mae'], 2) == 5.99
+        assert round(summary['modulus']['reference_mae'], 2) == 6.04
+        assert summary['strength']['n_entries'] == 38
+        assert round(summary['strength']['fe_mae'], 2) == 21.72
+        assert round(summary['strength']['reference_mae'], 2) == 11.36
         # Toughness-only datasets have no FE entry and no error.
         assert fe_results['hakim_2017'] == {}
         assert not any('error' in entry for ds in fe_results.values()

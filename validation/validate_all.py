@@ -111,7 +111,7 @@ def load_dataset(path: str) -> Dict[str, Any]:
 # ``T700_epoxy`` (issue #34).  When adding a new dataset, add the matching
 # preset to ``MATERIALS`` first, then map it here.
 #
-# Generic "Carbon / epoxy" labels (Almeida 1994, Wang 2022) are mapped to
+# Generic "Carbon / epoxy" labels (Jeong 1997, Wang 2022) are mapped to
 # ``T700_epoxy`` only because the source papers do not name the fibre or
 # matrix system explicitly; this is the closest defensible generic carbon
 # preset.  Mapping AS4/3501-6 to the dedicated ``AS4_3501_6_epoxy`` preset
@@ -147,6 +147,9 @@ _FIBER_MATRIX_TO_PRESET = {
     ('UTS50', '#135 epoxy'): 'T700_epoxy',
     ('HTS 12k', '6376C epoxy'): 'HTA_EHkF420_epoxy',
     ('AS4 fabric', 'Araldite F epoxy'): 'AS4_3501_6_epoxy',
+    # An unnamed carbon fabric in a polyimide (Jeong 1997). No preset has such
+    # a matrix; the interlaminar shear law does not read the material.
+    ('Carbon fabric', 'PMR-15 polyimide'): 'T700_epoxy',
 }
 
 

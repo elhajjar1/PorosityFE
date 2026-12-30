@@ -34,8 +34,8 @@ RESEARCH: tuple[Method, ...] = (
             "stiffness each failure costs, up to the highest load it carries."),
         evidence=(
             "The load path agrees with an independent lamination-theory calculation. Against "
-            "eight sets of tension tests on porous laminates the ultimate load is 3.5 % off, "
-            "where first-ply failure is 6.8 % off, but only three of those laminates crack "
+            "eight sets of tension tests on porous laminates the ultimate load is 6.2 % off, "
+            "where first-ply failure is 9.4 % off, but only two of those laminates crack "
             "before they break and the strength coefficients were fitted to tests among them. "
             "It does not improve compression or shear, and ultimate loads under combined "
             "loading or with unevenly spread voids have not been compared with tests."),
@@ -62,7 +62,7 @@ RESEARCH: tuple[Method, ...] = (
             "off, given the cracking strength of each laminate, and the modulus of a cracked "
             "glass/epoxy laminate is 8 % too high. No crack density of a porous laminate is "
             "in the database, and the tension tests on porous laminates do not tell this "
-            "method from the assumed fraction (3.4 and 3.5 % off)."),
+            "method from the assumed fraction (6.0 and 6.2 % off)."),
         limits=(
             "At a free edge or a hole the load still depends on the element size. A thin ply "
             "cracks too early unless in-situ strengths are given, and no delamination grows "
@@ -172,14 +172,15 @@ RESEARCH: tuple[Method, ...] = (
             "Gives the flexural modulus of a porous laminate, from laminate theory or from the "
             "three- and four-point flexure specimens of ASTM D7264."),
         evidence=(
-            "Against five sets of flexure tests on porous laminates it is 7.9 % off, where "
-            "assuming that voids do nothing is 10.9 %, and it is the closer in each set. But the "
-            "tests lost 9.2 % on average and the model loses 2.6 %, less than a third of it. None "
+            "Against six sets of flexure tests on porous laminates it is 9.1 % off, where "
+            "assuming that voids do nothing is 11.7 %, and it is the closer in each set. But the "
+            "tests lost 9.9 % on average and the model loses 2.5 %, a quarter of it. None "
             "of the studies here records how much thicker the porous coupons were, which would "
             "tell part of the rest."),
         limits=(
             "Do not use it for the flexural stiffness that voids cost: at their highest void content "
-            "the tests lost 1.6 to 6 times what it gives, the two cross-ply studies the most. "
+            "five of the six sets lost 1.6 to 6 times what it gives, the two cross-ply studies the "
+            "most, and the sixth two thirds of it. "
             "Do not use it for flexural strength: the strength laws were 8 to 40 % off there, and "
             "the property was taken out of the database."),
         entry_points=('CompositeMesh.for_flexure', 'compute_degraded_clt_flexural_modulus'),
@@ -328,15 +329,15 @@ RESEARCH: tuple[Method, ...] = (
             "through the empirical knockdown, and ranks which of them matters most."),
         evidence=(
             "The band is too narrow with the default scatters: the range meant to hold 90 % of "
-            "the results holds 53 % of the 171 strengths measured on laminates with up to 5 % "
-            "voids, and 81 % with the scatter of the strength added. With the scatter of the "
-            "coefficient between published studies ('studies') it holds 84 and 92 %, each study "
+            "the results holds 50 % of the 161 strengths measured on laminates with up to 5 % "
+            "voids, and 76 % with the scatter of the strength added. With the scatter of the "
+            "coefficient between published studies ('studies') it holds 80 and 91 %, each study "
             "left out of the scatter it is compared with, but 56 and 62 % in in-plane shear. The "
             "sampling itself is standard and matches a case with a known answer."),
         limits=(
             "The default scatter of the inputs (10 % on the coefficient, 10 % on the void "
             "content, 5 % on the strength) is assumed: use your own, or 'studies' for a laminate "
-            "you have no tests of. The scatter between studies rests on 4 to 11 of them per "
+            "you have no tests of. The scatter between studies rests on 5 to 12 of them per "
             "strength and holds up to 5 % voids. It is not a design allowable."),
         entry_points=('propagate_uncertainty', 'sensitivity_ranking'),
         options=('--uq', '--uq-samples', '--uq-coef-cov', '--uq-vp-cov', '--uq-strength-cov'),
@@ -375,7 +376,7 @@ RESEARCH: tuple[Method, ...] = (
             "Raises the loss of tensile and compressive strength for layups that load the "
             "matrix more than a quasi-isotropic one does, such as [±45] or [90]."),
         evidence=(
-            "None of the 25 strength and modulus datasets is modelled with such a layup, so "
+            "None of the 27 strength and modulus datasets is modelled with such a layup, so "
             "the scale rests on lamination theory and the coefficients of the other modes. It "
             "reaches 2.56 in tension and 1.16 in compression. Unidirectional, cross-ply and "
             "quasi-isotropic layups have a scale of 1 and are not affected."),
@@ -395,8 +396,8 @@ RESEARCH: tuple[Method, ...] = (
             "path: strengths that follow the loss of stiffness, and flat voids that weaken "
             "the ply more through its thickness than in its plane."),
         evidence=(
-            "The stiffness-based strengths are 24.6 % off over 35 sets of strength tests on "
-            "porous laminates, against 9.2 % for the default and 27.6 % for assuming that voids "
+            "The stiffness-based strengths are 21.7 % off over 38 sets of strength tests on "
+            "porous laminates, against 11.8 % for the default and 25.1 % for assuming that voids "
             "do nothing: they fall too little. The directional option is about as close as the "
             "default to the through-thickness stiffness measured in two studies, and both "
             "lose too little. Together the two keep 0.87 of the through-thickness strength "

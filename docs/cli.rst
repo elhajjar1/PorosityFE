@@ -295,16 +295,16 @@ datasets, one solve per data point of the test each property comes from
 error, overall and for the moduli and the strengths beside the empirical
 pipeline's, and adds an "FE path" section to
 ``validation_detail_report.md``. The headline MAE and the PNG do not
-change. Over the bundled datasets the FE moduli are off by 5.2 %, as
-laminate theory is, and the FE first-ply-failure strengths by 9.2 %, against
-8.7 % for the empirical pipeline. Both use the same strength coefficients, so
+change. Over the bundled datasets the FE moduli are off by 6.0 %, as
+laminate theory is, and the FE first-ply-failure strengths by 11.8 %, against
+11.4 % for the empirical pipeline. Both use the same strength coefficients, so
 this shows that the FE path reproduces them and is not an independent check;
 the report says so.
 
 ``--fe-strength stiffness`` (with ``--fe``) runs the FE solver with the
 uncalibrated strength heuristic that was the default before 1.3.0
 (``FESolver(strength_degradation='stiffness')``; :doc:`theory/failure`,
-"Stiffness heuristic"). Its strengths are off by 24.6 %; the moduli do not
+"Stiffness heuristic"). Its strengths are off by 21.7 %; the moduli do not
 change.
 
 ``--fe-criterion`` (with ``--fe``) sets the failure criterion of those
@@ -314,7 +314,7 @@ fitted to compression data (:doc:`theory/failure`, "LaRC04").
 
 ``--fe-ultimate`` (with ``--fe``) compares the tension, compression and shear
 strengths with the ultimate load of the laminate instead of its
-first-ply-failure load, which takes the tension error from 6.8 % to 3.5 %.
+first-ply-failure load, which takes the tension error from 9.4 % to 6.2 %.
 
 Exit codes: ``0`` when the report was written (datasets that failed to
 load are listed as ``[ERROR]`` in the summary), ``2`` when the datasets

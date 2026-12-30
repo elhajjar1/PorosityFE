@@ -668,7 +668,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--uq-coef-cov", type=_parse_coef_cov, default=0.10, metavar="COV",
         help=("CoV of the knockdown law's calibration coefficient, as a "
               "fraction (0.10 = 10%%), or 'studies' for the scatter between "
-              "the published studies of the validation database (0.31 to 0.74 "
+              "the published studies of the validation database (0.34 to 0.74 "
               "by mode), for a laminate without tests of its own. The default "
               "is an assumed value; this is usually the dominant term."))
     uq.add_argument(
