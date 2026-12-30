@@ -67,7 +67,8 @@ For the empirical (closed-form) knockdown models, use
 ``Vp`` is always a fraction in ``[0, 1]`` in the Python API (``0.02`` is
 2 %); only the CLI's ``--vp-pct``, the web app's Vp field and the NCR
 disposition (``recommend_disposition(Vp_percent, ...)``,
-``DispositionPolicy.vp_percent_bounds``) take percent.
+``DispositionPolicy.vp_percent_bounds``, the readings of
+``build_ncr_record``) take percent.
 
 Contents
 --------

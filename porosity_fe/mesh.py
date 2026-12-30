@@ -1431,7 +1431,7 @@ class CompositeMesh:
             nx=nx, ny=ny, nz=nz, plane_strain=plane_strain, ply_angles=ply_angles)
 
     def _sample_porosity(self, z_layers: np.ndarray) -> np.ndarray:
-        """The porosity field at every node, ``'interface'`` profile scaled.
+        """The porosity field at every node, narrow profiles scaled.
 
         The FE interpolates the nodal values trilinearly to the Gauss
         points, so its volume average of a through-thickness profile is the
@@ -1440,7 +1440,8 @@ class CompositeMesh:
         so with one element layer per ply the nodes sit on their peaks and
         that average is 18 % above the requested ``Vp`` (plan item 0.4).
         The distributed part of that profile is scaled so the average is
-        ``Vp``. The other profiles are resolved (the ``'clustered'`` average
+        ``Vp``, and so is a measured one, whose points can lie between the
+        node layers. The other profiles are resolved (the ``'clustered'`` average
         is within 0.2 %) and sampled as they are. Discrete voids are added
         after the elements exist (:meth:`_add_discrete_voids`).
         """
@@ -1459,7 +1460,7 @@ class CompositeMesh:
                     "outside the map its edge values are used, and the mesh "
                     "average is not the field's Vp.",
                     x.min(), x.max(), y.min(), y.max(), x0, x1, y0, y1)
-        if pf.distribution != 'interface' or pf.Vp == 0.0:
+        if pf.distribution not in ('interface', 'profile') or pf.Vp == 0.0:
             # Without discrete voids this is the field itself, as it always was.
             return pf.local_porosity(x, y, z) if not pf.discrete_voids \
                 else np.minimum(pf._distributed(x, y, z), 1.0)

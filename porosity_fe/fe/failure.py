@@ -15,6 +15,7 @@ import numpy as np
 from .._types import (
     _DEFAULT_STRENGTH_DEGRADATION,
     STRENGTH_DEGRADATIONS,
+    STRENGTH_POROSITIES,
     PorosityDegradation,
     StrengthDegradation,
 )
@@ -146,6 +147,62 @@ def _element_porosity_and_skip(porosity: np.ndarray, elements: np.ndarray,
         if void_idx.size:
             skip[void_idx] = True
     return elem_Vp, skip
+
+
+def _check_strength_porosity(strength_porosity: str) -> str:
+    """Return ``strength_porosity`` if it is supported, else raise ``ValueError``."""
+    if strength_porosity not in STRENGTH_POROSITIES:
+        raise ValueError(
+            f"Unknown strength_porosity {strength_porosity!r}. "
+            f"Use one of {list(STRENGTH_POROSITIES)}.")
+    return strength_porosity
+
+
+def ply_porosity(mesh) -> np.ndarray:
+    """Void content of every element's ply at the element's place in the plane.
+
+    ``(n_elem,)``: the mean over the element layers of the ply, weighted with
+    their thickness. Void elements are left out of the mean and keep their own
+    value. With one element layer per ply it is each element's own void
+    content, and so it is where the void content does not vary through a ply.
+    """
+    own, skip = _element_porosity_and_skip(mesh.porosity, mesh.elements, mesh.void_elements)
+    layers = int(mesh.nz)
+    vp = own.reshape(layers, -1)
+    solid = ~skip.reshape(layers, -1)
+    height = np.ptp(np.asarray(mesh.nodes)[mesh.elements][:, :, 2], axis=1).reshape(layers, -1)
+    ply = np.asarray(mesh.elem_ply_ids).reshape(layers, -1)[:, 0]
+    out = vp.copy()
+    for p in np.unique(ply):
+        rows = np.flatnonzero(ply == p)
+        if rows.size == 1:
+            continue
+        weight = height[rows] * solid[rows]
+        total = weight.sum(axis=0)
+        mean = np.divide((weight * vp[rows]).sum(axis=0), total,
+                         out=np.zeros_like(total), where=total > 0.0)
+        # A ply of one void content keeps it to the last bit.
+        same = np.ptp(np.where(solid[rows], vp[rows], mean), axis=0) == 0.0
+        out[rows] = np.where(solid[rows] & ~same, mean, vp[rows])
+    return out.reshape(-1)
+
+
+def strength_porosity_of(mesh, strength_porosity: str) -> np.ndarray | None:
+    """The ``strength_Vp`` of :func:`evaluate_failure` for a rule of
+    :data:`porosity_fe.StrengthPorosity`: ``None`` for ``'element'``."""
+    return ply_porosity(mesh) if strength_porosity == 'ply' else None
+
+
+def _strength_Vp(elem_Vp: np.ndarray, strength_Vp: np.ndarray | None) -> np.ndarray:
+    """The void contents the strengths read: ``strength_Vp`` if given."""
+    if strength_Vp is None:
+        return elem_Vp
+    given = np.asarray(strength_Vp, dtype=float)
+    if given.shape != elem_Vp.shape or not np.all(np.isfinite(given)):
+        raise ValueError(
+            f"strength_Vp must be {elem_Vp.shape[0]} finite void contents, one per "
+            f"element; got shape {given.shape}.")
+    return np.clip(given, 0.0, 1.0)
 
 
 def _material_groups(material: MaterialProperties | PlyStack, n_elem: int,
@@ -547,6 +604,7 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
                      element_material_ids: np.ndarray | None = None,
                      strength_degradation: StrengthDegradation =
                      _DEFAULT_STRENGTH_DEGRADATION,
+                     strength_Vp: np.ndarray | None = None,
                      ) -> tuple[float, np.ndarray, dict[str, float]]:
     """Evaluate the chosen failure criterion at every Gauss point.
 
@@ -596,6 +654,10 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         Keyword-only rule of the degraded strengths
         (:func:`degraded_strengths`); default ``'empirical'``. Pass the
         value the solve used.
+    strength_Vp : np.ndarray, optional
+        Keyword-only ``(n_elem,)`` void contents the strengths read instead
+        of each element's own (:func:`strength_porosity_of`). Which elements
+        are skipped still follows ``porosity``.
 
     Returns
     -------
@@ -627,7 +689,7 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         else:
             return _evaluate_failure_by_material(
                 stress_local, porosity, elements, groups, void_shape_radii,
-                criterion, mode_fields, porosity_degradation, strength_degradation)
+                criterion, mode_fields, porosity_degradation, strength_degradation, strength_Vp)
     assert isinstance(material, MaterialProperties)
     per_elem_fi = np.zeros(n_elem, dtype=float)
     # Defense in depth: non-finite porosity silently corrupts elem_Vp.
@@ -642,6 +704,7 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
     # O(n_elem) Python loop where O(1) vectorized NumPy works; this gives
     # ~143x on the inner step and ~1-2 s on a typical 5x5 sweep.
     elem_Vp_all, skip = _element_porosity_and_skip(porosity, elements, void_elements)
+    elem_Vp_all = _strength_Vp(elem_Vp_all, strength_Vp)
 
     max_fi = 0.0
     best_mode_indices: dict[str, float] = dict(EMPTY_MODE_FI)
@@ -820,6 +883,7 @@ def _evaluate_failure_by_material(
         criterion: str, mode_fields: dict[str, np.ndarray] | None,
         porosity_degradation: PorosityDegradation,
         strength_degradation: StrengthDegradation = _DEFAULT_STRENGTH_DEGRADATION,
+        strength_Vp: np.ndarray | None = None,
 ) -> tuple[float, np.ndarray, dict[str, float]]:
     """:func:`evaluate_failure` of a hybrid stack: each material's elements
     with its own strengths, merged. The mode breakdown is the one of the
@@ -831,7 +895,7 @@ def _evaluate_failure_by_material(
         max_fi, fi, modes = evaluate_failure(
             stress_local, porosity, elements, mat, void_shape_radii, criterion,
             voids, fields, porosity_degradation=porosity_degradation,
-            strength_degradation=strength_degradation)
+            strength_degradation=strength_degradation, strength_Vp=strength_Vp)
         per_elem_fi += fi
         if best is None or max_fi > best[0]:
             best = (max_fi, modes)
@@ -1364,6 +1428,7 @@ def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
                           strength_degradation: StrengthDegradation =
                           _DEFAULT_STRENGTH_DEGRADATION,
                           minimum_only: bool = False,
+                          strength_Vp: np.ndarray | None = None,
                           ) -> np.ndarray:
     """Per-element first-failure load factor ``(n_elem,)``, ``inf`` where skipped.
 
@@ -1390,11 +1455,12 @@ def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
                     criterion, voids, prestress_local=prestress_local,
                     porosity_degradation=porosity_degradation,
                     strength_degradation=strength_degradation,
-                    minimum_only=minimum_only)
+                    minimum_only=minimum_only, strength_Vp=strength_Vp)
                 for mat, voids in groups])
         material = groups[0][0]
     assert isinstance(material, MaterialProperties)
     elem_Vp_all, skip = _element_porosity_and_skip(porosity, elements, void_elements)
+    elem_Vp_all = _strength_Vp(elem_Vp_all, strength_Vp)
     lam_e = np.full(stress_local.shape[0], np.inf)
     active = np.flatnonzero(~skip)
     if criterion == 'larc04':
@@ -1496,6 +1562,7 @@ def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray
                                   element_material_ids: np.ndarray | None = None,
                                   strength_degradation: StrengthDegradation =
                                   _DEFAULT_STRENGTH_DEGRADATION,
+                                  strength_Vp: np.ndarray | None = None,
                                   ) -> float:
     """Load multiplier at which ``criterion`` first reaches 1 anywhere.
 
@@ -1532,11 +1599,14 @@ def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray
     strength_degradation : {'empirical', 'stiffness'}
         Keyword-only, as for :func:`evaluate_failure`; pass the value the
         solve used.
+    strength_Vp : np.ndarray, optional
+        Keyword-only, as for :func:`evaluate_failure`.
     """
     lam_e = _element_load_factors(
         stress_local, porosity, elements, material, void_shape_radii,
         criterion, void_elements, prestress_local=prestress_local,
         porosity_degradation=porosity_degradation,
         element_material_ids=element_material_ids,
-        strength_degradation=strength_degradation, minimum_only=True)
+        strength_degradation=strength_degradation, minimum_only=True,
+        strength_Vp=strength_Vp)
     return float(lam_e.min()) if lam_e.size else float('inf')

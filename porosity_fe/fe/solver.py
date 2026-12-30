@@ -39,7 +39,14 @@ import scipy.sparse
 import scipy.sparse.linalg
 
 from .._ply_angles import _resolve_ply_angles
-from .._types import FEFormulation, FELoadingMode, PorosityDegradation, StrengthDegradation
+from .._types import (
+    _DEFAULT_STRENGTH_POROSITY,
+    FEFormulation,
+    FELoadingMode,
+    PorosityDegradation,
+    StrengthDegradation,
+    StrengthPorosity,
+)
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION
 from ..materials import MaterialProperties
 from ..mesh import CompositeMesh, check_mesh_quality
@@ -265,6 +272,20 @@ class FESolver:
         :attr:`FieldResults.strength_degradation`, in ``summary().details``
         and in the JSON export (``solver`` block). Unknown values raise
         :class:`ValueError`.
+    strength_porosity : {'element', 'ply'}, optional
+        Keyword-only. Which void content the ply strengths read (see
+        :data:`StrengthPorosity`). ``'element'`` (default) is the element's
+        own, so voids gathered within a ply multiply the loss there, and more
+        so the more element layers a ply has. ``'ply'`` is the mean through
+        the thickness of the ply at the element's place in the plane: the
+        scale of the coupons the laws were fitted to, and the same on every
+        mesh that resolves the profile. They differ only where the void
+        content varies through a ply on a mesh with more than one element layer
+        per ply. Read by every failure analysis of the solver (:meth:`solve`,
+        :meth:`in_plane`, :meth:`progressive_failure`,
+        :meth:`ultimate_envelope`), with the shear modulus of LaRC04's kinking
+        among the strengths; the stiffness of the model, and the onset of
+        delamination at an interface, always read the local value.
 
     Notes
     -----
@@ -314,6 +335,7 @@ class FESolver:
                  max_memory_gb: float | None = None,
                  strength_degradation: StrengthDegradation =
                  failure._DEFAULT_STRENGTH_DEGRADATION,
+                 strength_porosity: StrengthPorosity = _DEFAULT_STRENGTH_POROSITY,
                  ) -> None:
         mesh._require_current()
         self.max_memory_gb = _memory.check_max_memory_gb(max_memory_gb)
@@ -351,6 +373,9 @@ class FESolver:
         self.strength_degradation: StrengthDegradation = cast(
             StrengthDegradation,
             failure._check_strength_degradation(strength_degradation))
+        #: Which void content the strengths read, ``'element'`` or ``'ply'``.
+        self.strength_porosity: StrengthPorosity = cast(
+            StrengthPorosity, failure._check_strength_porosity(strength_porosity))
         # Free-DOF stiffness blocks and their sparse LU factorizations
         # (built lazily by direct solves) of the last _LU_CACHE_SIZE
         # constrained-DOF sets, least recently used first, all for the
@@ -789,7 +814,7 @@ class FESolver:
             prestress_local=prestress_local, residual_local=residual_local,
             interior=interior, thermal_only=thermal_only, delta_T=dT,
             porosity_degradation=self.porosity_degradation,
-            strength_degradation=strength_rule)
+            strength_degradation=strength_rule, strength_porosity=self.strength_porosity)
 
         # Delamination: interface forces, virtual crack closure along the
         # front and the critical load factor, from the unfolded residuals.
@@ -860,6 +885,7 @@ class FESolver:
                                               else fracture.interior_governing_node),
             porosity_degradation=self.porosity_degradation,
             strength_degradation=strength_rule,
+            strength_porosity=self.strength_porosity,
         )
 
     def in_plane(self, *, delta_T: float | None = None,
@@ -1303,7 +1329,8 @@ class FESolver:
             void_elements=self.mesh.void_elements,
             porosity_degradation=self.porosity_degradation,
             element_material_ids=self.mesh.elem_material_ids,
-            strength_degradation=self.strength_degradation)
+            strength_degradation=self.strength_degradation,
+            strength_Vp=failure.strength_porosity_of(self.mesh, self.strength_porosity))
 
     def _evaluate_tsai_wu(self, s_all: np.ndarray,
                           strengths: tuple[float, float, float, float, float, float],

@@ -56,7 +56,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import numpy as np
 import scipy.sparse
 
-from .._types import StrengthDegradation
+from .._types import _DEFAULT_STRENGTH_POROSITY, StrengthDegradation, recorded_strength_porosity
 from ..io import (
     _UNITS_FAILURE_ENVELOPE,
     FORMAT_FAILURE_ENVELOPE,
@@ -277,6 +277,8 @@ class FailureEnvelope:
         ``{'load': N/mm, 'pristine_load': N/mm, 'retention': ratio}``.
     criterion, strength_degradation, porosity_degradation : str
         The failure criterion and the rules behind the strengths.
+    strength_porosity : str
+        Which void content the strengths read (:data:`porosity_fe.StrengthPorosity`).
     region : str
         ``'interior'`` or ``'all'``: the elements the first failure is
         taken over.
@@ -312,6 +314,7 @@ class FailureEnvelope:
     delta_T: float | None = None
     residual_failure_index: float | None = None
     pristine_residual_failure_index: float | None = None
+    strength_porosity: str = _DEFAULT_STRENGTH_POROSITY
 
     @property
     def fixed_resultant(self) -> str:
@@ -365,6 +368,7 @@ class FailureEnvelope:
             'criterion': self.criterion,
             'strength_degradation': self.strength_degradation,
             'porosity_degradation': self.porosity_degradation,
+            **recorded_strength_porosity(self.strength_porosity),
             'region': self.region,
             'thickness_mm': float(self.thickness),
             'delta_T_K': self.delta_T,
@@ -410,6 +414,8 @@ class InPlaneResponse:
         (the solver's).
     strength_degradation, porosity_degradation : str
         The solver's rules for the degraded strengths and stiffness.
+    strength_porosity : str
+        Which void content the strengths read, the solver's.
     formulation : str
         Element formulation of the solves.
     delta_T : float or None
@@ -428,6 +434,7 @@ class InPlaneResponse:
     formulation: str
     _model: _Model = field(repr=False)
     delta_T: float | None = None
+    strength_porosity: str = _DEFAULT_STRENGTH_POROSITY
 
     # ------------------------------------------------------------------
     # Stiffness
@@ -605,7 +612,7 @@ class InPlaneResponse:
             interior=_interior_element_mask(model.mesh, interior_margin),
             thermal_only=False, delta_T=dT,
             porosity_degradation=self.porosity_degradation,  # type: ignore[arg-type]
-            strength_degradation=rule)
+            strength_degradation=rule, strength_porosity=self.strength_porosity)
         return FieldResults(
             displacement=fields['displacement'].reshape(-1, 3),
             stress_global=fields['stress_global'],
@@ -632,6 +639,7 @@ class InPlaneResponse:
             per_element_mode_failure_index=metrics.per_element_mode_fi,
             porosity_degradation=self.porosity_degradation,  # type: ignore[arg-type]
             strength_degradation=rule,
+            strength_porosity=self.strength_porosity,  # type: ignore[arg-type]
         )
 
     # ------------------------------------------------------------------
@@ -657,6 +665,7 @@ class InPlaneResponse:
         # outside the region.
         outside = np.union1d(np.asarray(mesh.void_elements, dtype=np.intp),
                              np.flatnonzero(~mask))
+        strength_Vp = failure.strength_porosity_of(mesh, self.strength_porosity)
         lam = np.empty(len(directions))
         element = np.empty(len(directions), dtype=np.intp)
         states: list[np.ndarray] = []
@@ -667,7 +676,8 @@ class InPlaneResponse:
                 model.void_shape_radii, criterion, outside,
                 prestress_local=prestress, minimum_only=True,
                 porosity_degradation=self.porosity_degradation,  # type: ignore[arg-type]
-                element_material_ids=ids, strength_degradation=rule)
+                element_material_ids=ids, strength_degradation=rule,
+                strength_Vp=strength_Vp)
             lam_e = np.where(mask, lam_e, np.inf)
             element[k] = int(np.argmin(lam_e))
             lam[k] = float(lam_e[element[k]])
@@ -689,7 +699,8 @@ class InPlaneResponse:
             model.laminate, model.void_shape_radii, criterion, mesh.void_elements,
             porosity_degradation=self.porosity_degradation,  # type: ignore[arg-type]
             element_material_ids=getattr(mesh, 'elem_material_ids', None),
-            strength_degradation=rule)[1]
+            strength_degradation=rule,
+            strength_Vp=failure.strength_porosity_of(mesh, self.strength_porosity))[1]
         return float(np.max(index[mask])) if mask.any() else 0.0
 
     def _mode(self, element: int, stress_local: np.ndarray, criterion: str,
@@ -701,12 +712,14 @@ class InPlaneResponse:
             return None
         mesh = self._model.mesh
         ids = getattr(mesh, 'elem_material_ids', None)
+        strength_Vp = failure.strength_porosity_of(mesh, self.strength_porosity)
         _, _, modes = failure.evaluate_failure(
             stress_local[None], mesh.porosity, mesh.elements[element:element + 1],
             self._model.laminate, self._model.void_shape_radii, criterion,
             porosity_degradation=self.porosity_degradation,  # type: ignore[arg-type]
             element_material_ids=None if ids is None else ids[element:element + 1],
-            strength_degradation=rule)
+            strength_degradation=rule,
+            strength_Vp=None if strength_Vp is None else strength_Vp[element:element + 1])
         named = {k: v for k, v in modes.items()
                  if k != 'max_fi' and v is not None and math.isfinite(v)}
         return max(named, key=named.__getitem__) if named else None
@@ -876,6 +889,7 @@ class InPlaneResponse:
             governing_mode=tuple(self._mode(int(element[k]), states[k], criterion, rule)
                                  for k in range(angles.size)),
             axes=axes, criterion=criterion, strength_degradation=rule,
+            strength_porosity=self.strength_porosity,
             porosity_degradation=self.porosity_degradation, region=used,
             thickness=self.thickness, delta_T=self.delta_T,
             residual_failure_index=residual_index[0],
@@ -991,7 +1005,7 @@ def in_plane_response(fe_solver: FESolver, /, *, delta_T: float | None = None,
             mesh=mesh, pristine_mesh=pristine_mesh, laminate=laminate,
             void_shape_radii=fe_solver.porosity_field.void_shape_radii,
             units=units, pristine_units=pristine_units, is_pristine=is_pristine),
-        delta_T=dT)
+        delta_T=dT, strength_porosity=fe_solver.strength_porosity)
 
 
 def save_failure_envelope_to_json(envelope: FailureEnvelope,

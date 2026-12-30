@@ -20,7 +20,7 @@ from dataclasses import dataclass
 import numpy as np
 import scipy.sparse
 
-from .._types import PorosityDegradation, StrengthDegradation
+from .._types import _DEFAULT_STRENGTH_POROSITY, PorosityDegradation, StrengthDegradation
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION
 from ..materials import MaterialProperties
 from ..mesh import CompositeMesh
@@ -185,7 +185,7 @@ def log_strength_extrapolation(seen: list[tuple[int, int, float]], n_solves: int
             max(vp_max for _, _, vp_max in seen))
 
 
-def _warn_if_extrapolated(mesh: CompositeMesh) -> None:
+def _warn_if_extrapolated(mesh: CompositeMesh, strength_Vp: np.ndarray | None = None) -> None:
     """Log a warning when ``strength_degradation='empirical'`` reads the
     empirical law beyond its calibration: an element (voids excluded)
     whose void content is above
@@ -193,6 +193,7 @@ def _warn_if_extrapolated(mesh: CompositeMesh) -> None:
     :func:`collect_strength_extrapolation` the note is collected instead."""
     elem_Vp, skip = failure._element_porosity_and_skip(
         mesh.porosity, mesh.elements, mesh.void_elements)
+    elem_Vp = failure._strength_Vp(elem_Vp, strength_Vp)
     vp = elem_Vp[~skip]
     bound = failure.EMPIRICAL_STRENGTH_VP_MAX
     beyond = vp > bound * (1.0 + 1e-12)
@@ -217,6 +218,7 @@ def failure_metrics(
     interior: np.ndarray, thermal_only: bool, delta_T: float | None,
     porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
     strength_degradation: StrengthDegradation = failure._DEFAULT_STRENGTH_DEGRADATION,
+    strength_porosity: str = _DEFAULT_STRENGTH_POROSITY,
 ) -> FailureMetrics:
     """Failure indices and first-ply-failure load factors of a solve.
 
@@ -229,7 +231,8 @@ def failure_metrics(
     ``thermal_only`` it is the total one). ``interior`` masks the elements
     of the interior metrics. ``porosity_degradation`` is the mapping the
     solve degraded its stiffness with; the strengths follow it, by the rule
-    ``strength_degradation`` (:func:`porosity_fe.fe.failure.degraded_strengths`).
+    ``strength_degradation`` (:func:`porosity_fe.fe.failure.degraded_strengths`)
+    at the void content ``strength_porosity`` says (:data:`porosity_fe.StrengthPorosity`).
     With ``'empirical'`` a warning is logged when an element's void content
     is beyond the calibration of the empirical law.
 
@@ -241,6 +244,8 @@ def failure_metrics(
     per-element maximum and ``mode_maxima`` its maximum over the model
     (``None`` for Tsai-Wu).
     """
+    strength_Vp = failure.strength_porosity_of(mesh, strength_porosity)
+
     def evaluate(stress: np.ndarray, mode_fields: dict | None = None
                  ) -> tuple[float, np.ndarray, dict[str, float]]:
         return failure.evaluate_failure(
@@ -248,10 +253,10 @@ def failure_metrics(
             criterion, void_elements=mesh.void_elements, mode_fields=mode_fields,
             porosity_degradation=porosity_degradation,
             element_material_ids=getattr(mesh, 'elem_material_ids', None),
-            strength_degradation=strength_degradation)
+            strength_degradation=strength_degradation, strength_Vp=strength_Vp)
 
     if strength_degradation == 'empirical':
-        _warn_if_extrapolated(mesh)
+        _warn_if_extrapolated(mesh, strength_Vp)
     mode_fields: dict[str, np.ndarray] = {}
     max_fi, per_elem_fi, mode_indices = evaluate(stress_local, mode_fields)
     mode_maxima = ({k: float(v.max()) if v.size else 0.0
@@ -262,7 +267,7 @@ def failure_metrics(
         prestress_local=prestress_local,
         porosity_degradation=porosity_degradation,
         element_material_ids=getattr(mesh, 'elem_material_ids', None),
-        strength_degradation=strength_degradation)
+        strength_degradation=strength_degradation, strength_Vp=strength_Vp)
     load_factor = float(lam_elem.min()) if lam_elem.size else float('inf')
 
     residual_max_fi: float | None = None

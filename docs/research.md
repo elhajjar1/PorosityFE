@@ -478,7 +478,8 @@ study.summary()['statistics']
 ```
 
 or `porosity-analyze --fe-uq compression --porosity-cov 0.5 --correlation-length 5`.
-A measured map comes in with `PorosityMap.from_csv` and `PorosityField.from_map`.
+A measured map comes in with `PorosityMap.from_csv` and `PorosityField.from_map`, a void
+content measured ply by ply or slice by slice with `PorosityField.from_profile`.
 
 - **Checked against theory.** Over 300 draws the maps have the requested mean and
   scatter within 3 and 5 %, and the requested correlation within 0.03.
@@ -656,14 +657,16 @@ Theory: [Layup scaling](theory/empirical.md#layup-scaling).
 
 ## Directional and stiffness-based degradation options
 
-Two alternatives to the default way voids weaken a ply in the finite-element path. The
+Three alternatives to the default way voids weaken a ply in the finite-element path. The
 stiffness-based rule scales each strength by the square root of the stiffness kept. The
 directional option lets flat voids weaken the ply more through its thickness than in its
-plane.
+plane. Whole-ply strengths read the mean void content of the ply instead of each
+element's own.
 
 ```python
 FESolver(mesh, ply, field, ply_angles=angles, strength_degradation='stiffness')
 FESolver(mesh, ply, field, ply_angles=angles, porosity_degradation='directional')
+FESolver(mesh, ply, field, ply_angles=angles, strength_porosity='ply')       # Python only
 ```
 
 or `--strength-degradation stiffness` and `--porosity-degradation directional`.
@@ -681,6 +684,9 @@ or `--strength-degradation stiffness` and `--porosity-degradation directional`.
   voids, where both give 0.75, and 0.56 to 0.63 at 6.5 %, where it gives 0.71 and the
   default 0.76. Together with the stiffness-based rule it keeps 0.87
   of the through-thickness strength at 6 % voids, where curved-beam tests kept 0.50.
+- **Compared with nothing: whole-ply strengths.** Every dataset is modelled with a
+  uniform void content, where they equal the default. They do not depend on how many
+  element layers a ply has, which the default does.
 - **Not checked.** The through-thickness shear and tension moduli against void content:
   the literature search found no static measurement. Its strength ratios are not
   calibrated.
@@ -694,15 +700,22 @@ Theory: [Degraded strengths](theory/failure.md#degraded-strengths) and
 ## NCR disposition path
 
 Suggests use as is, engineering evaluation, repair or scrap for a nonconformance report
-(NCR), from the void content in percent and the lowest predicted strength.
+(NCR), from the void content in percent and the lowest predicted strength. It takes
+several readings across a panel, and names the loads that set the path.
 
 ```python
-from porosity_fe.reporting import recommend_disposition
+from porosity_fe.reporting import disposition_loads, recommend_disposition
 
 recommend_disposition(3.0, 0.74, 'secondary')['path']    # 'Repair or Scrap'
+kept = {'compression': 0.81, 'tension': 0.89, 'ilss': 0.74}
+disposition_loads(kept, 3.0)['statement']
+# 'Interlaminar shear (74.0% retained) sets the path. Without it the path would be:
+#  Engineering Evaluation / Repair.'
 ```
 
-or the NCR form of the web app.
+or the NCR form of the web app. From Python the whole summary is
+`build_ncr_record(result, {'readings': {'corner': 3.6, 'web': 1.2}, 'loads': ['compression']})`,
+with the readings in percent.
 
 - **Compared with nothing.** There is no test to compare it with: it is a rule, not a
   prediction. The bands (at most 1, 2 or 5 % voids with at least 95, 90 or 80 % of the
@@ -710,6 +723,13 @@ or the NCR form of the web app.
 - **How it behaves.** Both limits of a band must hold. With the shipped coefficients the
   strength limit is the one that decides, because the short-beam strength falls to 90 %
   at 1.05 % voids, well before the 2 % of the second band.
+- **Several readings.** Each reading gets its own case and path, and the highest sets the
+  recommended one. The knockdown laws were fitted to the void content of coupons, so they
+  speak for the place a reading stands for; the mean of a panel hides its worst corner.
+- **Which loads.** With the shipped coefficients interlaminar shear and transverse tension
+  nearly always decide. If the part does not carry them, leave them out: the path then follows
+  the loads that are left, the record names what was left out and the strength lost there, and
+  the review is asked to confirm it.
 - **Not covered.** A delamination gets a margin against the load factor you require and
   no suggested path, since no published acceptance numbers exist.
 - **What would move it.** Not a measurement. It needs the acceptance limits of your own

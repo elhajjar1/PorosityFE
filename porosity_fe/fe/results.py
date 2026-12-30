@@ -15,7 +15,13 @@ from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
-from .._types import _DEFAULT_STRENGTH_DEGRADATION, PorosityDegradation, StrengthDegradation
+from .._types import (
+    _DEFAULT_STRENGTH_DEGRADATION,
+    _DEFAULT_STRENGTH_POROSITY,
+    PorosityDegradation,
+    StrengthDegradation,
+    StrengthPorosity,
+)
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION
 from ..materials import MaterialProperties
 from ..mesh import CompositeMesh
@@ -141,6 +147,10 @@ class FieldResults:
         :meth:`delamination_onset` unless given another rule; the
         stiffness, the stresses and the fracture quantities do not depend
         on it.
+    strength_porosity : {'element', 'ply'}
+        Which void content those strengths read
+        (``FESolver(..., strength_porosity=...)``; see
+        :data:`porosity_fe.StrengthPorosity`).
     delta_T : float or None
         Temperature change from the stress-free state (K) of a thermal
         (``loading='thermal'``) or combined (mechanical with ``delta_T=``)
@@ -334,6 +344,7 @@ class FieldResults:
     interior_fracture_governing_node: int | None = None
     porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION
     strength_degradation: StrengthDegradation = _DEFAULT_STRENGTH_DEGRADATION
+    strength_porosity: StrengthPorosity = _DEFAULT_STRENGTH_POROSITY
 
     def __repr__(self) -> str:
         n_nodes = self.displacement.shape[0] if self.displacement is not None else 0
@@ -409,6 +420,7 @@ class FieldResults:
                 'formulation': self.formulation,
                 'porosity_degradation': self.porosity_degradation,
                 'strength_degradation': self.strength_degradation,
+                'strength_porosity': self.strength_porosity,
                 'load_factor_basis': self.load_factor_basis,
                 'interior_max_failure_index': self.interior_max_failure_index,
                 'interior_first_ply_failure_load_factor':

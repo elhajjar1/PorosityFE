@@ -80,6 +80,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
+from .._types import _DEFAULT_STRENGTH_POROSITY, recorded_strength_porosity
 from ..homogenization import _degraded_composite_stiffness
 from ..io import (
     _UNITS_PROGRESSIVE_FAILURE,
@@ -255,7 +256,7 @@ class ProgressiveFailure:
         load at each step (and after the last), its failed plies having let
         go of their share of the residual stress. ``stress = modulus *
         (strain - released_strain)``; zeros without a ``delta_T``.
-    failure_criterion, strength_degradation, porosity_degradation : str
+    failure_criterion, strength_degradation, porosity_degradation, strength_porosity : str
         As in :class:`~porosity_fe.FESolver`.
     thickness : float
         Laminate thickness (mm).
@@ -292,6 +293,7 @@ class ProgressiveFailure:
     fiber_fracture_energy: float | None = None
     delta_T: float | None = None
     released_strain: np.ndarray | None = field(default=None, repr=False)
+    strength_porosity: str = _DEFAULT_STRENGTH_POROSITY
 
     @property
     def n_steps(self) -> int:
@@ -373,6 +375,7 @@ class ProgressiveFailure:
             'failure_criterion': self.failure_criterion,
             'strength_degradation': self.strength_degradation,
             'porosity_degradation': self.porosity_degradation,
+            **recorded_strength_porosity(self.strength_porosity),
             'discount': self.discount.to_dict(),
             'matrix_cracking': self.matrix_cracking,
             'max_crack_density': None if self.crack_density is None
@@ -453,6 +456,7 @@ class _DamagedModel:
         self.radii = fe_solver.porosity_field.void_shape_radii
         self.porosity_degradation = fe_solver.porosity_degradation
         self.strength_degradation = fe_solver.strength_degradation
+        self.strength_Vp = failure.strength_porosity_of(mesh, fe_solver.strength_porosity)
         #: The temperature change and the lamina CTEs of its residual stress.
         self.delta_T = delta_T
         self._alpha = None if delta_T is None else lamina_cte(fe_solver)
@@ -526,7 +530,7 @@ class _DamagedModel:
             stress, mesh.porosity, mesh.elements, self.laminate, self.radii, criterion,
             mesh.void_elements, out, porosity_degradation=self.porosity_degradation,
             element_material_ids=getattr(mesh, 'elem_material_ids', None),
-            strength_degradation=self.strength_degradation)
+            strength_degradation=self.strength_degradation, strength_Vp=self.strength_Vp)
         return out
 
     def ratios(self, stress: np.ndarray, places: list[int]) -> dict[str, np.ndarray]:
@@ -729,7 +733,8 @@ def _follow(model: _DamagedModel, state: _State, *, criterion: str, collapse: fl
             criterion, mesh.void_elements, prestress_local=prestress,
             porosity_degradation=model.porosity_degradation,
             element_material_ids=getattr(mesh, 'elem_material_ids', None),
-            strength_degradation=model.strength_degradation, minimum_only=True)
+            strength_degradation=model.strength_degradation, minimum_only=True,
+            strength_Vp=model.strength_Vp)
         strain = float(factors.min())
         if not math.isfinite(strain):
             stop = 'no_more_failures'
@@ -1019,6 +1024,7 @@ def progressive_failure(
             failure_criterion=failure_criterion,
             strength_degradation=fe_solver.strength_degradation,
             porosity_degradation=fe_solver.porosity_degradation,
+            strength_porosity=fe_solver.strength_porosity,
             thickness=thickness, pristine=pristine, **found)
 
     plain = not np.any(np.asarray(mesh.porosity, dtype=float) > 0.0) \
@@ -1067,7 +1073,7 @@ class UltimateEnvelope:
         Temperature change (K) whose residual stress is under every load.
     collapse, load_tolerance : float
         As given to :func:`ultimate_envelope`.
-    failure_criterion, strength_degradation, porosity_degradation : str
+    failure_criterion, strength_degradation, porosity_degradation, strength_porosity : str
         As in :class:`~porosity_fe.FESolver`.
     thickness : float
         Laminate thickness (mm), to turn a resultant into an average stress.
@@ -1090,6 +1096,7 @@ class UltimateEnvelope:
     thickness: float
     matrix_cracking: str = 'discount'
     delta_T: float | None = None
+    strength_porosity: str = _DEFAULT_STRENGTH_POROSITY
 
     def _points(self, factors: np.ndarray) -> np.ndarray:
         return factors[:, None] * _unit(self.angles)
@@ -1157,6 +1164,7 @@ class UltimateEnvelope:
             'failure_criterion': self.failure_criterion,
             'strength_degradation': self.strength_degradation,
             'porosity_degradation': self.porosity_degradation,
+            **recorded_strength_porosity(self.strength_porosity),
             'discount': self.discount.to_dict(),
             'matrix_cracking': self.matrix_cracking,
             'delta_T_K': self.delta_T,
@@ -1277,4 +1285,5 @@ def ultimate_envelope(
         load_tolerance=float(load_tolerance), failure_criterion=failure_criterion,
         strength_degradation=fe_solver.strength_degradation,
         porosity_degradation=fe_solver.porosity_degradation, thickness=thickness,
-        matrix_cracking=matrix_cracking, delta_T=found[0].delta_T)
+        matrix_cracking=matrix_cracking, delta_T=found[0].delta_T,
+        strength_porosity=fe_solver.strength_porosity)

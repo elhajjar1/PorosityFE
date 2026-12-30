@@ -144,6 +144,31 @@ class TestAppRender:
         assert any(w.value == "No material cards for this laminate: no ply to describe"
                    for w in at.warning)
 
+    def test_ncr_readings_and_loads_set_the_path(self):
+        """Every load is chosen at first and the ones that set the path are
+        named; readings move the path to the highest; bad input is an error."""
+        at = _run_small_analysis(_fresh_app())
+        loads = at.multiselect(key="ncr_loads")
+        assert loads.value == ["compression", "tension", "shear", "ilss", "transverse_tension"]
+        _button(at, "Generate summary").click().run()
+        shown = next(w.value for w in at.warning if "disposition path" in w.value)
+        assert "interlaminar shear" in shown.lower() and "highest of" not in shown
+        at.multiselect(key="ncr_loads").set_value(["tension"])
+        at.text_area(key="ncr_readings").set_value("0.4, corner: 0.8%")
+        _button(at, "Generate summary").click().run()
+        assert not at.exception
+        shown = next(w.value for w in at.warning if "disposition path" in w.value)
+        assert "Void content (0.80%)" in shown or "Measured void content (0.80%)" in shown
+        assert "highest of 2 readings (corner; mean 0.60%)" in shown
+        assert "stated not to carry them" in shown
+        at.text_area(key="ncr_readings").set_value("0.4, high")
+        _button(at, "Generate summary").click().run()
+        assert any("Cannot read 'high'" in e.value for e in at.error)
+        at.text_area(key="ncr_readings").set_value("")
+        at.multiselect(key="ncr_loads").set_value([])
+        _button(at, "Generate summary").click().run()
+        assert any("at least one load" in e.value for e in at.error)
+
     def test_ncr_required_retained_strength_adds_the_allowable(self):
         """The optional required retained strength (percent in the form, a
         fraction in the record) adds the allowable void content."""

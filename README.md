@@ -60,8 +60,8 @@ The effect of voids rests on an assumption that no test here checks, or the test
 - **Uncertainty of the empirical knockdown**: Latin hypercube sampling of the inputs' scatter through the empirical knockdown, and a ranking of which input drives it; the default scatters are assumed and give too narrow a band (`propagate_uncertainty`, `--uq`)
 - **Fatigue and environment**: screening factors for load cycles, temperature and moisture on top of the porosity knockdown (`FatigueModel`, `--cycles`, `--service-temperature`)
 - **Layup scaling above the quasi-isotropic calibration**: how the fibre-dominated knockdowns change away from the quasi-isotropic laminates they were fitted to
-- **Directional and stiffness-based degradation options**: void-shape-dependent stiffness by direction, and strengths that follow the stiffness (`porosity_degradation='directional'`, `strength_degradation='stiffness'`)
-- **NCR disposition path**: a suggested use-as-is, repair or reject path from void-content bands that are illustrative, not a standard (`reporting.recommend_disposition`)
+- **Directional and stiffness-based degradation options**: void-shape-dependent stiffness by direction, strengths that follow the stiffness, and strengths that read the void content of the whole ply (`porosity_degradation='directional'`, `strength_degradation='stiffness'`, `strength_porosity='ply'`)
+- **NCR disposition path**: a suggested use-as-is, repair or reject path from void-content bands that are illustrative, not a standard, for one or several readings across a panel, naming the loads that set it (`reporting.recommend_disposition`, `reporting.disposition_loads`)
 
 ### Inputs
 
@@ -203,6 +203,12 @@ organisation's own bands go in as a `porosity_fe.reporting.DispositionPolicy`
 (`build_ncr_record(result, {"policy": ...})`,
 `recommend_disposition(..., policy=...)`); the record, its Markdown / PDF
 and the app show the bands used.
+The form also takes **several void content readings** across the panel
+(`2.1, 2.4, corner: 3.6`, in percent): each gets its own path, and the highest
+sets the recommended one. And it takes the **loads the part carries**: the
+summary names those that set the path, and asks the MRB to confirm any that
+were left out (`meta["readings"]`, `meta["loads"]`,
+`porosity_fe.reporting.disposition_loads`).
 The Results tab has an optional **Mesh convergence check**: it solves the
 analysis again on two or three in-plane refinements of its mesh (the
 coupon, or the D2344 or D7264 specimen; `refinement_study`), lists the
@@ -800,7 +806,7 @@ Three places take a **percent** instead, and say so in their names or labels:
 |---|---|---|
 | Streamlit sidebar | "Void content Vp (%)" | `3.0` |
 | CLI | `--vp-pct` (`--vp` takes a fraction) | `--vp-pct 3` or `--vp 0.03` |
-| `porosity_fe.reporting.recommend_disposition` | `Vp_percent`, as on an NCR | `recommend_disposition(3.0, ...)` |
+| `porosity_fe.reporting.recommend_disposition`, `disposition_loads` and the `readings` of `build_ncr_record` | `Vp_percent`, as on an NCR | `recommend_disposition(3.0, ...)` |
 
 Coefficients of variation (`--uq-vp-cov`, the app's "Porosity CoV") are
 fractions of the value: `0.10` means 10 % of `Vp`, not 10 percentage points.
@@ -833,6 +839,8 @@ mesh that resolves every ply (`nz` a multiple of `n_plies`); see
 porosity at the crack plane in percent for display only.
 
 ### In-plane porosity maps
+
+A void content measured through the thickness replaces the distribution: `PorosityField.from_profile(material, [0.01, 0.05, 0.01, 0.01])` takes one value per ply, or one per slice with `heights=` (fractions of the thickness, from the bottom). Give each ply at least two element layers for it to count.
 
 The distributions above vary through the thickness only. A `PorosityMap` adds the in-plane variation: the through-thickness average void content on a grid (`x`, `y` in mm, `Vp` as fractions), interpolated bilinearly.
 

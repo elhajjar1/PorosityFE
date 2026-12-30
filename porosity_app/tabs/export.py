@@ -11,6 +11,7 @@ import streamlit as st
 
 from porosity_fe.material_cards import material_cards
 from porosity_fe.reporting import (
+    _LOAD_NAMES,
     INDICATION_TYPES,
     STRUCTURAL_CLASSES,
     DispositionPolicy,
@@ -20,6 +21,7 @@ from porosity_fe.reporting import (
     build_export_payload,
     build_ncr_record,
     download_filename_stem,
+    parse_readings,
     serialise_ncr_json,
     serialise_ncr_markdown,
     serialise_ncr_pdf,
@@ -209,6 +211,26 @@ def _build_export_tab(result: dict | None, layup_for_title: str):
                           f"structural substantiation; there is no default. "
                           f"The predicted λ_c multiplies the same load."),
                 )
+        loads = st.multiselect(
+            "Loads the part carries", options=list(result["empirical"]),
+            default=list(result["empirical"]), key="ncr_loads",
+            format_func=lambda m: _LOAD_NAMES.get(m, m).capitalize(),
+            help=(
+                "The recommended path follows the lowest strength among these "
+                "and names the loads that set it. Leaving one out is a claim "
+                "about the part, and the summary asks the MRB to confirm it."
+            ),
+        )
+        readings_text = st.text_area(
+            "Void content readings across the panel (%, optional)", value="",
+            key="ncr_readings", placeholder="2.1, 2.4, corner: 3.6",
+            help=(
+                "Several void contents in percent, separated by commas or new "
+                "lines, each with an optional place (corner: 3.6). Every "
+                "reading gets its own path, and the highest sets the "
+                "recommended one instead of the analysis's void content."
+            ),
+        )
         note = st.text_area(
             "Engineer note (optional)", value="",
             help="Any observation context to record on the summary.",
@@ -233,6 +255,18 @@ def _build_export_tab(result: dict | None, layup_for_title: str):
         "date": datetime.date.today().isoformat(),
         "layup": layup_for_title,
     }
+    if indication != "delamination":
+        if not loads:
+            st.error("Choose at least one load the part carries.")
+            return
+        meta["loads"] = loads
+        try:
+            readings = parse_readings(readings_text)
+        except ValueError as exc:
+            st.error(str(exc))
+            return
+        if readings:
+            meta["readings"] = readings
     if indication != "porosity":
         meta["indication"] = indication
         meta["required_load_factor"] = float(required)

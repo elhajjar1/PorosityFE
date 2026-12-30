@@ -551,7 +551,7 @@ class TestNcrTextLinesAndPdf:
         """Per-mode rows are column-aligned with knockdowns to 3 dp."""
         lines = _ncr_text_lines(_ncr({}))
         row = next(line for line in lines if line.strip().startswith("compression") and "linear" in line)
-        assert row == f"  {'compression':<14}{'linear':<14}{'950.0':>14}{'0.850':>12}"
+        assert row == f"  {'compression':<20}{'linear':<14}{'950.0':>14}{'0.850':>12}"
 
     @staticmethod
     def _page_count(blob: bytes) -> int:

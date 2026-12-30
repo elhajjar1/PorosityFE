@@ -797,6 +797,7 @@
      "sum": 0.0357679712979595
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 1126804.8187289499,
@@ -896,6 +897,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": "exponential: G_c = G_c0 exp(-b Vp), b_I = 6.2, b_II = 14, b_III = 14 (placeholder, uncalibrated)",
      "toughness_uncalibrated": false
     },
@@ -1439,6 +1441,7 @@
      "sum": -0.3641933115847711
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 42048.605183213505,
@@ -1545,6 +1548,7 @@
      "porosity_degradation": "directional",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -1902,6 +1906,7 @@
      "sum": -251.90741510935374
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48429294.10278248,
@@ -2001,6 +2006,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -4178,6 +4184,7 @@
      "sum": -235.60113722469694
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 19904611.59614485,
@@ -4277,6 +4284,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.2037199344561715,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": "exponential: G_c = G_c0 exp(-b Vp), b_I = 6.2, b_II = 14, b_III = 14 (placeholder, uncalibrated)",
      "toughness_uncalibrated": true
     },
@@ -4886,6 +4894,7 @@
      "sum": -589.2131345320174
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 49649360.29980393,
@@ -4992,6 +5001,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.2397375346591273,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -5601,6 +5611,7 @@
      "sum": -589.2131345320174
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 49649360.29980393,
@@ -5707,6 +5718,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.1134254522404214,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -6127,6 +6139,7 @@
      "sum": -589.2131345320174
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 49649360.29980393,
@@ -6226,6 +6239,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.2041343556679862,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -6769,6 +6783,7 @@
      "sum": -249.57982050492865
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48614925.091316044,
@@ -6875,6 +6890,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -7418,6 +7434,7 @@
      "sum": -249.57982050492865
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48614925.091316044,
@@ -7524,6 +7541,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -7878,6 +7896,7 @@
      "sum": -249.57982050492865
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48614925.091316044,
@@ -7977,6 +7996,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -8520,6 +8540,7 @@
      "sum": -2.224751007645631e-05
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 30734769.596030906,
@@ -8626,6 +8647,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -8980,6 +9002,7 @@
      "sum": -2.224751007645631e-05
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 30734769.596030906,
@@ -9079,6 +9102,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -9688,6 +9712,7 @@
      "sum": -90.05349352216015
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48593792.53470402,
@@ -9794,6 +9819,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.2397375346591273,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -10403,6 +10429,7 @@
      "sum": -90.05349352216015
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48593792.53470402,
@@ -10509,6 +10536,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.1134254522404214,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -10929,6 +10957,7 @@
      "sum": -90.05349352216015
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48593792.53470402,
@@ -11028,6 +11057,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.2041343556679862,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -11571,6 +11601,7 @@
      "sum": 249.57982050492865
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48614925.091316044,
@@ -11677,6 +11708,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -12220,6 +12252,7 @@
      "sum": 249.57982050492865
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48614925.091316044,
@@ -12326,6 +12359,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -12680,6 +12714,7 @@
      "sum": 249.57982050492865
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 48614925.091316044,
@@ -12779,6 +12814,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -13388,6 +13424,7 @@
      "sum": -339.63331402708883
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 3238562.090835793,
@@ -13494,6 +13531,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.2397375346591273,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -14103,6 +14141,7 @@
      "sum": -339.63331402708883
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 3238562.090835793,
@@ -14209,6 +14248,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.1134254522404214,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -14629,6 +14669,7 @@
      "sum": -339.63331402708883
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 3238562.090835793,
@@ -14728,6 +14769,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": 1.2041343556679862,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -15271,6 +15313,7 @@
      "sum": -0.03102539176987479
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 213490.7417048287,
@@ -15377,6 +15420,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -15920,6 +15964,7 @@
      "sum": -0.03102539176987479
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 213490.7417048287,
@@ -16026,6 +16071,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -16380,6 +16426,7 @@
      "sum": -0.03102539176987479
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 213490.7417048287,
@@ -16479,6 +16526,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -17022,6 +17070,7 @@
      "sum": -0.031026163556960085
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 159107.22968855203,
@@ -17128,6 +17177,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -17671,6 +17721,7 @@
      "sum": -0.031026163556960085
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 159107.22968855203,
@@ -17777,6 +17828,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -18131,6 +18183,7 @@
      "sum": -0.031026163556960085
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 159107.22968855203,
@@ -18230,6 +18283,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -18773,6 +18827,7 @@
      "sum": -0.2860829061594111
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 41908.87597451092,
@@ -18879,6 +18934,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -19422,6 +19478,7 @@
      "sum": -0.2860829061594111
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 41908.87597451092,
@@ -19528,6 +19585,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },
@@ -19882,6 +19940,7 @@
      "sum": -0.2860829061594111
     },
     "strength_degradation": "empirical",
+    "strength_porosity": "element",
     "stress_global": {
      "__array__": "<f8",
      "abs_sum": 41908.87597451092,
@@ -19981,6 +20040,7 @@
      "porosity_degradation": "diluted",
      "residual_max_failure_index": null,
      "strength_degradation": "empirical",
+     "strength_porosity": "element",
      "toughness_knockdown": null,
      "toughness_uncalibrated": null
     },

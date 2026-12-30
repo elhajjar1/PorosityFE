@@ -130,6 +130,31 @@ Read these numbers with three limits in mind:
   prediction of the model that the validation does not test, and with a
   strongly non-uniform field it is an extrapolation.
 
+**The void content of the whole ply instead.** With
+`FESolver(..., strength_porosity='ply')` each strength reads the mean void content
+through the thickness of its ply, at the element's place in the plane
+({data}`~porosity_fe.StrengthPorosity`). The coupons behind the coefficients had
+their voids between and inside the plies too, and only an average was measured, so
+the peak inside one ply is not what the laws were fitted to. It also depends on the
+mesh. With 3 % voids gathered at the ply interfaces of a 16-ply quasi-isotropic
+T800/epoxy laminate:
+
+| Element layers per ply | Highest void content, element | Interlaminar shear strength kept there | Highest void content, ply | Strength kept |
+|---|---|---|---|---|
+| 1 | 3.23 % | 0.724 | 3.23 % | 0.724 |
+| 4 | 3.33 % | 0.717 | 3.16 % | 0.729 |
+| 8 | 3.59 % | 0.699 | 3.18 % | 0.727 |
+| 16 | 3.66 % | 0.693 | 3.15 % | 0.730 |
+
+With one element layer per ply, the default mesh, or with a void content that does
+not vary through a ply, the two rules are the same number to the last bit. With
+four layers they move the first-ply-failure load of a quasi-isotropic, a
+unidirectional and a blocked cross-ply laminate by less than 1 % in tension and
+compression. The option therefore matters on meshes refined through the ply, for
+stresses near an edge or a delamination. No dataset can tell the two rules
+apart, since every one is modelled with a uniform field. The stiffness and the
+interface onset criteria always read the local value.
+
 The coefficients are fitted up to 5 % voids. A solve logs a warning when an
 element is beyond that, which a clustered field reaches at a lower
 average; a study of many solves (`fe_porosity_uncertainty`,

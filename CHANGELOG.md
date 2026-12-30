@@ -12,6 +12,18 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **Ply strengths that read the void content of the whole ply** (`FESolver(strength_porosity='ply')`,
+  opt-in, research). The default reads each element's own, whose peak grows as the mesh is refined through
+  a ply. The two are the same number with one element layer per ply or a uniform void content. Recorded on
+  the results, and in the exports when it is used; the FE regression baseline gained that entry and no number
+  in it changed.
+- **A void content measured ply by ply or slice by slice** (`PorosityField.from_profile`, research): linear
+  between the points, with the profile's own average; every mesh keeps that average.
+- **Several void readings across a panel, and the loads that set the path, in the NCR summary.**
+  `build_ncr_record` takes `meta["readings"]` (each reading gets its own case and path, and the highest sets the
+  recommended one) and `meta["loads"]` (`reporting.disposition_loads`: which loads set the path, what it would be
+  without them, and which were left out). The app's NCR form has both and names the loads by default. A
+  record without them is unchanged.
 - **Five more datasets of interlaminar shear, read from their papers**: **AL** Bender et al. 2020
   (a fabric cured under a vacuum bag), **AM** and **AN** Costa et al. 2001 (fabric and tape), **AO** and
   **AP** Koushyar 2011 (one laminate, dry and hot-wet). Zhu et al. 2026 (**AQ**) and Zhang et al. 2026 (**AR**)

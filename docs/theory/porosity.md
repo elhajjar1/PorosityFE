@@ -72,9 +72,37 @@ knockdowns are 0.960 for uniform spherical voids, 0.962 for interface
 spherical voids, 0.953 for uniform penny voids and 0.954 for interface
 penny voids.
 
+## A measured profile
+
+{meth}`PorosityField.from_profile <porosity_fe.PorosityField.from_profile>` takes the
+void content through the thickness as it was measured, one value per ply or one per
+slice of a CT scan or a polished section, from the bottom up:
+
+```python
+from dataclasses import replace
+from porosity_fe import MATERIALS, PorosityField
+
+ply = replace(MATERIALS['T800_epoxy'], n_plies=4)
+by_ply = PorosityField.from_profile(ply, [0.01, 0.05, 0.01, 0.01])      # at the ply middles
+by_slice = PorosityField.from_profile(ply, [0.00, 0.06, 0.02], heights=[0.1, 0.35, 0.8])
+by_ply.Vp, ply.n_plies       # (0.02, 4): the average is the profile's own
+```
+
+It is linear between the points and constant beyond them, so a value given for a ply is
+its peak and not its mean: the ply at 5 % above averages 4 %, and the plies beside
+it 1.5 %. The mesh keeps the average whatever its layers, by the same factor as for the
+`interface` profile. With one element layer per ply its nodes see only the ply
+interfaces, where such a profile is flattest; give each ply two layers or more. The
+strengths read the void content of each element unless told to read the whole ply
+([Degraded strengths](failure.md#degraded-strengths)). The empirical path uses the
+average alone.
+
+No test here checks a profile that was measured: the one paper that showed where its
+voids were gives no void content per ply ({doc}`../research`).
+
 ## In-plane maps
 
-The three profiles vary through the thickness only. A
+The profiles above vary through the thickness only. A
 {class}`~porosity_fe.PorosityMap` adds the variation in the plane: the
 through-thickness average void content on a rectilinear grid, as a C-scan
 correlation or a CT slice stack gives it, interpolated bilinearly and held
