@@ -137,7 +137,9 @@ class TestTheRule:
 
     def test_established_beats_assuming_no_effect(self, errors):
         """The strengths by more than the in-plane moduli; the README has the
-        numbers. In shear and transverse tension the error is little more than halved."""
+        numbers. In shear the error is little more than halved, and in transverse
+        tension it is hardly smaller. The transverse modulus is the exception
+        (:meth:`test_the_transverse_modulus_does_not`)."""
         table = _page('README.md').split('Assuming no effect of voids |\n', 1)[1]
         rows = [[float(x) for x in re.findall(r'([\d.]+)%', line)]
                 for line in table.splitlines()[1:11]]
@@ -146,15 +148,24 @@ class TestTheRule:
                  'flexural_modulus', 'compression_strength', 'shear_strength', 'shear_modulus']
         for name, row in zip(names, rows, strict=True):
             assert errors[name][:2] == pytest.approx(row, abs=0.051), name
-            assert errors[name][0] < errors[name][1]
+            if name != 'transverse_tensile_modulus':
+                assert errors[name][0] < errors[name][1], name
             if name != 'flexural_modulus':
                 assert errors[name][2] > 0.5 * errors[name][3], name
         assert {name: errors[name][0] / errors[name][1] for name in names
                 if name.endswith('strength') or name == 'ilss'} == pytest.approx({
-            'ilss': 0.246, 'tensile_strength': 0.266, 'compression_strength': 0.341,
-            'shear_strength': 0.532, 'transverse_tensile_strength': 0.576}, abs=0.005)
+            'ilss': 0.353, 'tensile_strength': 0.590, 'compression_strength': 0.341,
+            'shear_strength': 0.532, 'transverse_tensile_strength': 0.973}, abs=0.005)
+
+    def test_the_transverse_modulus_does_not(self, errors):
+        """It is further off than assuming no effect, so the rule does not hold for
+        it, and the method that gives it says so. If this fails the model or the
+        data have improved: put it back under the rule above."""
+        assert errors['transverse_tensile_modulus'][:2] == pytest.approx([5.7, 4.7], abs=0.051)
+        assert 'transverse modulus does not meet' in method('stiffness').limits
+        assert 'does not meet the rule' in _page('docs/established.md')
 
     def test_the_flexural_modulus_misses_most_of_the_loss(self, errors):
         """Why it is a research method. If this fails the model has improved."""
-        assert errors['flexural_modulus'][2:] == pytest.approx([2.6, 9.2], abs=0.05)
+        assert errors['flexural_modulus'][2:] == pytest.approx([2.5, 9.9], abs=0.05)
         assert method('flexure').section == 'research'

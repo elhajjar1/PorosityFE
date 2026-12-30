@@ -196,19 +196,21 @@ Halpin-Tsai estimates with the ply's void content come closer.
 
 | Modulus | Sets | `'isotropic'` | `'diluted'` | Assuming no effect |
 |---|---|---|---|---|
-| Tensile | 4 | 2.56 % | 0.62 % | 2.81 % |
+| Tensile | 5 | 2.79 % | 1.33 % | 3.00 % |
 | Compressive | 1 | 7.65 % | 1.77 % | 9.10 % |
-| Flexural | 5 | 10.77 % | 7.86 % | 10.92 % |
-| Transverse tensile | 4 | 3.35 % | 4.20 % | 5.23 % |
+| Flexural | 6 | 11.61 % | 9.11 % | 11.74 % |
+| Transverse tensile | 5 | 3.61 % | 5.75 % | 4.74 % |
 | Shear | 3 | 9.19 % | 9.63 % | 11.40 % |
-| All | 17 | 6.63 % | 5.25 % | 7.65 % |
+| All | 20 | 6.84 % | 6.04 % | 7.62 % |
 
-Thirteen of the seventeen sets come closer than with `'isotropic'`, all ten of the moduli that
-the fibres carry (7.2 to 4.4 %) among them. The moduli that the matrix carries do not gain: over
-those seven sets the error is 6.5 % against 5.8 %. The four sets that get worse are the
+Fourteen of the twenty sets come closer than with `'isotropic'`, eleven of the twelve of the
+moduli that the fibres carry (7.6 to 5.3 %) among them. The moduli that the matrix carries lose: over
+those eight sets the error is 7.2 % against 5.7 %, and across the fibres `'diluted'` is further off than
+assuming no effect. The six sets that get worse are the tensile modulus of the first prepreg of
+Olivier et al. 1995 (2.6 to 2.9 %), the
 shear moduli of Cinquin et al. 2007 (4.1 to 6.9 %) and Saenz-Castillo et al. 2019 (3.9 to
-5.2 %) and the transverse moduli of Stamopoulos et al. 2016 (2.0 to 4.5 %) and Aratama et
-al. 2019 (1.2 to 6.9 %). All four lost less than the default gives, as the shear of the
+5.2 %) and the transverse moduli of Stamopoulos et al. 2016 (2.0 to 4.5 %), Aratama et
+al. 2019 (1.2 to 6.9 %) and Olivier et al. 1995 (4.7 to 11.9 %). All six lost less than the default gives, as the shear of the
 meshed cell does above, so with this mapping the loss of the transverse and shear moduli is
 more likely too large than too small.
 
@@ -219,17 +221,20 @@ each study, and what each explanation could give at most:
 |---|---|---|---|---|---|
 | Stamopoulos 2016, UD, 3.4 % | 0.959 | 0.998 | 0.996 | 0.974 | 0.939 |
 | Tang 1987, UD, 5.0 % | 0.840 | 0.996 | 0.993 | 0.953 | 0.895 |
-| Olivier 1995, UD, 10 % | 0.780 | 0.976 | 0.952 | 0.903 | 0.805 |
-| Liu 2006, 0/90, 3.2 % | 0.820 | 0.999 | 0.998 | 0.974 | 0.939 |
+| Olivier 1995, first prepreg, UD, 6.8 % | 0.957 | 0.985 | 0.969 | 0.935 | 0.860 |
+| Olivier 1995, second prepreg, UD, 8.4 % | 0.838 | 0.983 | 0.966 | 0.929 | 0.851 |
+| Liu 2006, 0/90, 3.1 % | 0.825 | 0.996 | 0.992 | 0.975 | 0.941 |
 | Ghiorse 1993, 0/90, 5.0 % | 0.735 | 0.997 | 0.996 | 0.955 | 0.899 |
 
-Softer resin, transverse shear at the test's span and flat voids (radii
-1 : 1 : 0.17) cannot do it: a 0° ply's bending stiffness is its fibres'. Only the
+Softer resin, transverse shear at the test's span (16 thicknesses where
+the paper gives none) and flat voids (radii 1 : 1 : 0.17) cannot do it: a 0° ply's bending stiffness is its fibres'. Only the
 thickness has the right size. With the 2.5 % per 1 % voids of Di Landro et al. it
-would account for most of the loss of the three unidirectional studies. The two
+would account for the loss of Olivier's second prepreg and two thirds of that of Tang's laminate, but
+Olivier's first prepreg, with smaller voids, lost less than the added volume alone gives. The two
 cross-ply studies lose more than anything here explains, and Liu's panels lose only
-4 % in tension. None of the five datasets here records the thickness or the fibre
-content of the porous coupons, so this is where the evidence ends.
+2 % in tension; their flexural modulus also depends on more than the voids (0.81 at 1.2 % voids and 0.91 at
+1.3 %), and their fibre content ran from 65 to 72 %. None of the six datasets here records the thickness or the fibre
+content of each porous coupon, so this is where the evidence ends.
 
 **A reported flexural modulus carries the cube of the thickness that was entered.**
 Zhang et al. (2026)[^zhang] give both for four vacuum-bag fabric laminates with 0.85 to

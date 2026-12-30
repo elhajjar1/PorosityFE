@@ -99,17 +99,21 @@ validation database on its own, up to 5 % voids and with a free void-free streng
 | Mode | $\alpha$ used | Studies | Lowest to highest | Mean ± standard deviation | Scatter about $\alpha$ |
 |---|---|---|---|---|---|
 | `compression` | 6.9 | 5 | 3.1 to 9.1 | 7.4 ± 2.6 | 0.34 |
-| `tension` | 3.9 | 8 | 1.4 to 5.9 | 4.6 ± 1.5 | 0.40 |
+| `tension` | 3.9 | 8 | 1.0 to 5.9 | 3.7 ± 2.0 | 0.49 |
 | `shear` | 8.0 | 5 | -0.5 to 11.2 | 4.4 ± 4.4 | 0.67 |
-| `ilss` | 10.0 | 11 | 4.0 to 14.2 | 8.8 ± 2.9 | 0.31 |
-| `transverse_tension` | 10.0 | 4 | 3.3 to 21.7 | 11.3 ± 8.5 | 0.74 |
+| `ilss` | 10.0 | 12 | 4.0 to 14.2 | 8.2 ± 3.4 | 0.37 |
+| `transverse_tension` | 10.0 | 6 | 1.7 to 21.7 | 8.5 ± 7.9 | 0.74 |
 
 Every coefficient in use is within one standard deviation of the mean of its studies,
 and none has been refitted to them. What the table shows is how much one laminate
-differs from another: by a third in the better-tested modes, and by more than the
+differs from another: by a third to a half in the better-tested modes, and by more than the
 coefficient is worth in in-plane shear, where one study (carbon/PEEK) found no loss up to
 2.7 % voids and another a loss of 11 % per 1 %. The average void content leaves out what
-the sources blame for it: the shape of the voids, where they sit, and the resin.
+the sources blame for it: the shape and size of the voids, where they sit, and the resin.
+Olivier et al. (1995) cured two prepregs on the same kind of schedule and found the one
+with the larger voids lost 37 % of its interlaminar strength at 8.4 % voids and the other 14 %
+at 6.8 %; they conclude that the void content alone is not a suitable input. In Jeong (1997) a tape with
+flat voids between the plies supports 9.4 over all its points and two fabrics with round ones 6.5 and 3.4.
 
 So for a laminate with tests of its own, fit the coefficient to them. For one without,
 the last column, the root mean square of the studies' relative difference from the
@@ -175,9 +179,9 @@ The per-mode values are on the solver's `layup_scale` attribute
 ({class}`~porosity_fe.EmpiricalSolver`).
 
 ```{note}
-**Scales above 1 are unvalidated.** None of the 25 bundled strength and
+**Scales above 1 are unvalidated.** None of the 27 bundled strength and
 modulus datasets is modelled with an angle-ply, off-axis or 90°-rich layup.
-Sixteen are entered as UD (including the three ±45 in-plane shear datasets, given in
+Eighteen are entered as UD (including the three ±45 in-plane shear datasets, given in
 lamina axes, and the fabrics), five are cross-ply and four are QI, and all of them get
 $s = 1$. The amplification
 therefore rests only on CLT and the calibrated mode alphas.

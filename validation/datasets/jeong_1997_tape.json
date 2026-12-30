@@ -1,0 +1,62 @@
+{
+  "reference": "Jeong, H. (1997). Effects of voids on the mechanical strength and ultrasonic attenuation of laminated composites. Journal of Composite Materials, 31(3), 276-292.",
+  "doi": "10.1177/002199839703100303",
+  "data_source": "Void contents: printed on p. 278. Strengths: digitised from Fig. 3 (circles) and again from Fig. 8 (squares) of a 400 dpi scan, the axes calibrated on the frame and every tick (6.8 px per MPa), the markers by fitting their outline; the mean of the two readings, which differ by at most 0.2 MPa. Uncertainty about 0.3 MPa (0.3 % of the lowest-void group). Checks: the same readings give the printed void contents within 0.07 %, the group D attenuation slopes printed in Fig. 5 within 0.02 Np/cm MHz, and the ratios of Fig. 4 within 0.003. The paper has no table of strengths",
+  "material": {
+    "fiber": "Carbon",
+    "matrix": "epoxy",
+    "fiber_volume_fraction": 0.625,
+    "n_plies": 16,
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "layup_name": "unidirectional tape, 16 plies"
+  },
+  "porosity_measurement": "acid digestion (ASTM D3171) with density by water displacement, mean of three pieces per panel",
+  "baseline_porosity_pct": 0.2,
+  "properties": {
+    "ilss": {
+      "test_standard": "ASTM D2344",
+      "test_config": {
+        "loading_direction_deg": 0,
+        "span_to_depth": 4,
+        "n_specimens_per_point": 3
+      },
+      "void_content_pct": [
+        0.2,
+        1.14,
+        2.04,
+        6.51
+      ],
+      "normalized_values": [
+        1.0,
+        0.9201,
+        0.8079,
+        0.5501
+      ],
+      "absolute_values_MPa": [
+        98.9,
+        91.0,
+        79.9,
+        54.4
+      ],
+      "digitization_method": "webplotdigitizer"
+    }
+  },
+  "notes": "Group A (samples A5, A4, A2, A1), graphite/epoxy unidirectional tape; the paper names neither the fibre nor the resin. The fibre volume fraction is given as about 60 to 65 % (0.625 entered). The voids were made by 'typical and some deliberate processing'; the paper gives no cure pressure, vacuum or moisture. Each point is the mean of three coupons (about 25 x 6.3 mm); strength = 0.75 F/A at the first major load drop; no scatter is given and the test temperature is not stated. The voids are flat and crack-like: strips elongated along the fibres, mostly at the ply interfaces, elliptical across the fibres. The paper fits tau = H_C P^-m with m = 0.302 and a plateau below a critical void content under 1 %; the curves drawn in its figures are that law, not data. The author finds the tape much more sensitive than the two fabrics of the same paper (jeong_1997_fabric, jeong_1997_pmr15) and ascribes it to the void shape and to the fabric's resistance to cracks. Nothing lies between 2.04 and 6.51 %. Fibre content and thickness are not reported panel by panel. uhl_1988 (co-authored by Jeong) holds the compression strength of a 16-ply quasi-isotropic laminate at other void contents, no point in common."
+}

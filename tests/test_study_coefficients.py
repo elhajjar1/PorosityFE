@@ -60,10 +60,10 @@ class TestSplit:
         """The README's two rows. Every scored point is on one side."""
         split = va.summarize_mae_by_range(results)
         sides = split['within'], split['beyond']
-        assert [s['n_entries'] for s in sides] == [50, 21]
-        assert [s['n_points'] for s in sides] == [238, 118]
+        assert [s['n_entries'] for s in sides] == [56, 29]
+        assert [s['n_points'] for s in sides] == [238, 132]
         assert sum(s['n_points'] for s in sides) == va.summarize_mae(results)['n_points']
-        assert [round(s['property_weighted_mae'], 1) for s in sides] == [5.7, 13.3]
+        assert [round(s['property_weighted_mae'], 1) for s in sides] == [6.5, 17.6]
         rows = re.findall(r'^\| (?:Up to 5 % voids|Beyond) \((\d+)\) \| \*\*([\d.]+)%\*\* \| (\d+)'
                           r' \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|',
                           (ROOT / 'README.md').read_text(encoding='utf-8'), re.M)
@@ -73,8 +73,43 @@ class TestSplit:
                 + [split['by_property'][p][side]['mae'] for p in (
                     'ilss', 'compression_strength', 'transverse_tensile_strength')], abs=0.051)
 
+    def test_checked_and_unchecked_files(self, results):
+        """The README's table of the files read from the papers and of those that
+        were not, and what it says of the strengths on the first."""
+        text = (ROOT / 'README.md').read_text(encoding='utf-8')
+        passage = text.split('**Which files were checked against their papers.**', 1)[1]
+        passage = passage.split('The two aggregations differ', 1)[0]
+        named = set(re.findall(r'`(\w+_\d{4})`', passage))
+        assert len(named) == 9 and named <= set(results)
+        found = {True: {}, False: {}}
+        for name, entries in results.items():
+            for prop, e in entries.items():
+                if prop in va._TOUGHNESS_PROPS:
+                    continue
+                kept = ~np.asarray(e['baseline'], dtype=bool)
+                v, m, p = (np.asarray(e[k], dtype=float)[kept]
+                           for k in ('vp_pcts', 'experimental', 'predicted'))
+                low = v <= va.CALIBRATED_VP_PCT
+                law, none = (100 * np.abs(x - m) / m for x in (p, np.ones_like(m)))
+                found[name in named].setdefault(prop, []).append(
+                    [law.mean()] + ([law[low].mean(), none[low].mean()] if low.any()
+                                    else [np.nan, np.nan]))
+        rows = re.findall(r'^\| (?:Read from the papers|Not checked) \| (\d+) \| ([\d.]+)% \| '
+                          r'([\d.]+)% \| ([\d.]+)% \|', passage, re.M)
+        for row, side in zip(rows, (False, True), strict=True):
+            values = np.array([x for entries in found[side].values() for x in entries])
+            assert [float(x) for x in row] == pytest.approx(
+                [len(values), *np.nanmean(values, axis=0)], abs=0.051)
+        for words, prop in (('in compression', 'compression_strength'),
+                            ('interlaminar shear', 'ilss'), ('in tension', 'tensile_strength'),
+                            ('in-plane shear', 'shear_strength'),
+                            ('transverse tension', 'transverse_tensile_strength')):
+            quoted = re.search(words + r' \(([\d.]+) against ([\d.]+) %\)', passage)
+            assert [float(x) for x in quoted.groups()] == pytest.approx(
+                np.nanmean(np.array(found[False][prop])[:, 1:], axis=0), abs=0.051), prop
+
     def test_points_above_the_law(self, results):
-        """'79 of the 109 measured strengths are above the law', and how far the
+        """'90 of the 118 measured strengths are above the law', and how far the
         others are below it."""
         above, below = 0, []
         for name, entries in results.items():
@@ -85,7 +120,7 @@ class TestSplit:
                         above += m > p
                         if m <= p:
                             below.append((round(p - m, 2), name))
-        assert (above, len(below)) == (79, 30)
+        assert (above, len(below)) == (90, 28)
         assert max(below) == (0.15, 'goodwin_1997_5h')
         others = [b for b in below if b[1] != 'goodwin_1997_5h']
         assert max(others) == (0.08, 'wang_2022')
@@ -93,8 +128,8 @@ class TestSplit:
 
     def test_report(self, results):
         lines = '\n'.join(va._range_report_lines(results))
-        assert '- Up to 5 % voids: **5.74%** (n=50 entries, 238 points)' in lines
-        assert '| ilss | 5.07% (11) | 16.41% (8) |' in lines
+        assert '- Up to 5 % voids: **6.54%** (n=56 entries, 238 points)' in lines
+        assert '| ilss | 5.88% (12) | 21.87% (10) |' in lines
 
 
 # ----------------------------------------------------------------------
@@ -233,8 +268,8 @@ class TestBand:
     def test_holds_the_studies_it_has_not_seen(self, coverage):
         total = np.sum(list(coverage.values()), axis=0)
         share = total[1:] / total[0]
-        assert total[0] == 171
-        assert share == pytest.approx([0.53, 0.81, 0.84, 0.92], abs=0.015)
+        assert total[0] == 161
+        assert share == pytest.approx([0.50, 0.76, 0.80, 0.91], abs=0.015)
 
     def test_documented_table(self, coverage):
         """The table of docs/research.md, to a point or so of sampling."""

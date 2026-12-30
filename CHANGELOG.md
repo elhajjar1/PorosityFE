@@ -1972,6 +1972,31 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **Validation data that was not the papers'.** Four files of the import of May 2026 were
+  compared with the papers they cite, and none held the measured data: smooth values,
+  void contents and materials that are not in the papers, and tables the papers do not
+  have. No coefficient and no model result changes; the error reported for the models does.
+  - `jeong_1997` (one woven AS4/3501-6) is replaced by the three materials of the paper:
+    `jeong_1997_tape`, `jeong_1997_fabric` and `jeong_1997_pmr15` (graphite/polyimide).
+  - `olivier_1995` (one T300/914) is replaced by its two prepregs, `olivier_1995_t2h` and
+    `olivier_1995_r922`, with the transverse strength and the moduli the old file left out.
+    At 10 % voids the first kept 94 % of its tensile strength; the old file said 67 %.
+  - `liu_2006` holds the measured moduli of the eight plates. Its interlaminar shear and
+    tensile strengths are left out: the paper's own figures contradict each other on them.
+  - `almeida_1994` is removed. Its paper measured flexural strength and fatigue at four
+    void contents, and no interlaminar shear strength.
+  - **Headline: 7.55 to 9.52 %** over 58 entries and 370 points (6.54 % up to 5 % voids, 17.62 %
+    beyond); the 38 strengths 8.7 to 11.4 %, the 20 moduli 5.3 to 6.0 %. FE path: strengths 9.2 to
+    11.8 %, moduli 5.2 to 6.0 %.
+  - **The transverse modulus no longer meets the rule of an established method**: 5.7 % off,
+    where assuming no effect is 4.7 % and `porosity_degradation='isotropic'` 3.6 %. The docs and the methods
+    list say so.
+  - `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV` follows the data: tension 0.40 to 0.49, interlaminar shear
+    0.31 to 0.37. It widens the `coef_cov='studies'` bands of those two modes and changes no
+    knockdown.
+  - Nine files of that import are still not checked, three of them known not to hold
+    their papers' data. The README names them and gives the error on the checked files alone
+    (13.1 %, 7.8 % up to 5 % voids).
 - **A discrete void smaller than the elements gave an answer that depended on where it
   fell in the mesh.** The void was tested at points: on a node it emptied the node (a
   0.05 mm void took 31 % of a coupon's first-ply-failure load), at an element centre it

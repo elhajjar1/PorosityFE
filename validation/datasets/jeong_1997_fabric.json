@@ -1,0 +1,53 @@
+{
+  "reference": "Jeong, H. (1997). Effects of voids on the mechanical strength and ultrasonic attenuation of laminated composites. Journal of Composite Materials, 31(3), 276-292.",
+  "doi": "10.1177/002199839703100303",
+  "data_source": "Void contents: printed on p. 278. Strengths: digitised from Fig. 3 (triangles, lowered by the 0.33 MPa their centre lies above the squares of the same samples in Figs. 8 to 10) and again from Fig. 9 (squares) of a 400 dpi scan, the axes calibrated on the frame and every tick (6.8 px per MPa), the markers by fitting their outline; the mean of the two readings, which differ by at most 0.2 MPa. Uncertainty about 0.3 MPa (0.4 % of the lowest-void group). Checks: the same readings give the printed void contents within 0.07 %, the group D attenuation slopes printed in Fig. 5 within 0.02 Np/cm MHz, and the ratios of Fig. 4 within 0.003. The paper has no table of strengths",
+  "material": {
+    "fiber": "Carbon",
+    "matrix": "epoxy",
+    "fiber_volume_fraction": 0.6,
+    "n_plies": 8,
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "layup_name": "woven fabric, 8 plies, quasi-isotropic (sequence not given)"
+  },
+  "porosity_measurement": "acid digestion (ASTM D3171) with density by water displacement, mean of three pieces per panel",
+  "baseline_porosity_pct": 0.01,
+  "properties": {
+    "ilss": {
+      "test_standard": "ASTM D2344",
+      "test_config": {
+        "span_to_depth": 4,
+        "n_specimens_per_point": 3
+      },
+      "void_content_pct": [
+        0.01,
+        1.58,
+        3.41,
+        5.09
+      ],
+      "normalized_values": [
+        1.0,
+        0.8673,
+        0.8003,
+        0.7073
+      ],
+      "absolute_values_MPa": [
+        73.1,
+        63.4,
+        58.5,
+        51.7
+      ],
+      "digitization_method": "webplotdigitizer"
+    }
+  },
+  "notes": "Group D (samples D5, D2, D3, D1), graphite/epoxy woven fabric prepreg; the paper names neither the fibre, the resin nor the weave, which it calls coarser than the 8-harness satin of its polyimide laminates. The fibre volume fraction is not given: 0.6 is an assumption the shear law does not depend on. The laminates are quasi-isotropic, sequence not given; woven plies are entered as [0], as in goodwin_1997_5h. The voids were made by 'typical and some deliberate processing'; the paper gives no cure pressure, vacuum or moisture. Each point is the mean of three coupons (about 25 x 6.3 mm); strength = 0.75 F/A at the first major load drop; no scatter is given and the test temperature is not stated. The small voids are spherical and sit in the resin-rich pockets at the cross-over points of the tows; some larger ones are elliptical, from coalescence. The paper fits tau = H_C P^-m with m = 0.165 and a plateau below a critical void content under 1 %; the curves drawn in its figures are that law, not data. Fibre content and thickness are not reported panel by panel."
+}

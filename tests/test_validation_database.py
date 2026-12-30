@@ -59,7 +59,9 @@ def test_liu_2006_dataset_loads():
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                         'validation', 'datasets', 'liu_2006.json')
     data = load_dataset(path)
-    assert len(data['properties']) == 4
+    # The moduli only: the paper's figures contradict each other on the
+    # interlaminar shear and tensile strengths.
+    assert set(data['properties']) == {'flexural_modulus', 'tensile_modulus'}
     assert data['material']['layup_name'] == '[0/90]3s'
 
 
@@ -79,20 +81,33 @@ def test_ghiorse_1993_dataset_loads():
     assert 'ilss' in data['properties']
 
 
-def test_olivier_1995_dataset_loads():
+@pytest.mark.parametrize('name, properties, points', [
+    ('olivier_1995_t2h', {'tensile_strength', 'transverse_tensile_strength', 'ilss',
+                          'tensile_modulus', 'transverse_tensile_modulus', 'flexural_modulus'}, 35),
+    ('olivier_1995_r922', {'tensile_strength', 'transverse_tensile_strength', 'ilss',
+                           'flexural_modulus'}, 20),
+    ('jeong_1997_tape', {'ilss'}, 4),
+    ('jeong_1997_fabric', {'ilss'}, 4),
+    ('jeong_1997_pmr15', {'ilss'}, 5)])
+def test_datasets_read_again_from_their_papers(name, properties, points):
+    """One file per material of the paper, one point per marker of its figures.
+    They replace files whose materials, void contents and values were not in
+    the papers; ``almeida_1994`` was removed, its paper has no interlaminar
+    shear strength against void content."""
     from validation.validate_all import load_dataset
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'validation', 'datasets', 'olivier_1995.json')
-    data = load_dataset(path)
-    assert 'tensile_strength' in data['properties']
-
-
-def test_almeida_1994_dataset_loads():
-    from validation.validate_all import load_dataset
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'validation', 'datasets', 'almeida_1994.json')
-    data = load_dataset(path)
-    assert 'ilss' in data['properties']
+    folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                          'validation', 'datasets')
+    data = load_dataset(os.path.join(folder, f'{name}.json'))
+    assert set(data['properties']) == properties
+    assert sum(len(p['void_content_pct']) for p in data['properties'].values()) == points
+    for p in data['properties'].values():
+        assert p['void_content_pct'][0] == data['baseline_porosity_pct']
+        assert p['normalized_values'][0] == 1.0
+        if 'absolute_values_MPa' in p:
+            mpa = p['absolute_values_MPa']
+            assert [v / mpa[0] for v in mpa] == pytest.approx(p['normalized_values'], abs=1e-3)
+    for old in ('almeida_1994', 'jeong_1997', 'olivier_1995'):
+        assert not os.path.exists(os.path.join(folder, f'{old}.json'))
 
 
 def test_tang_1987_dataset_loads():
@@ -107,14 +122,6 @@ def test_bowles_1992_dataset_loads():
     from validation.validate_all import load_dataset
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                         'validation', 'datasets', 'bowles_1992.json')
-    data = load_dataset(path)
-    assert 'ilss' in data['properties']
-
-
-def test_jeong_1997_dataset_loads():
-    from validation.validate_all import load_dataset
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'validation', 'datasets', 'jeong_1997.json')
     data = load_dataset(path)
     assert 'ilss' in data['properties']
 
@@ -256,8 +263,8 @@ def test_run_all_produces_per_dataset_mae():
     assert 'elhajjar_2025' in results
     assert 'liu_2006' in results
     liu = results['liu_2006']
-    assert 'ilss' in liu
-    assert 0 <= liu['ilss']['mae'] <= 100
+    assert 'tensile_modulus' in liu
+    assert 0 <= liu['tensile_modulus']['mae'] <= 100
 
 
 def test_elhajjar_validation_matches_existing():
@@ -271,15 +278,6 @@ def test_elhajjar_validation_matches_existing():
     # coupon itself by 0.8. With the IMPROVEMENT_PLAN 2.7 layup scaling the
     # coupon gets the QI coefficients unscaled: 1.53%.
     assert abs(elh['compression_strength']['mae'] - 1.53) < 0.5
-
-
-def test_liu_2006_validation_matches_existing():
-    from validation.validate_all import run_all_datasets
-    results = run_all_datasets()
-    liu = results.get('liu_2006', {})
-    assert 'ilss' in liu
-    # Historical Liu ILSS MAE was ~1.8%
-    assert liu['ilss']['mae'] < 5.0
 
 
 # ---------------------------------------------------------------------------
@@ -361,7 +359,7 @@ def test_resolve_material_no_warning_for_known_fiber_matrix():
 
 
 def test_resolve_material_as4_3501_uses_dedicated_preset():
-    """Ghiorse_1993 / Jeong_1997 materials (AS4/3501-6) must now resolve to
+    """Ghiorse_1993 materials (AS4/3501-6) must now resolve to
     the dedicated AS4_3501_6_epoxy preset, not silently fall back to T700
     (issue #34). AS4 is an IM-class fibre with higher E11 than T700."""
     from validation.validate_all import resolve_material
@@ -491,11 +489,12 @@ def test_predict_strength_runs_for_transverse_tensile():
 # Last re-pinned for IMPROVEMENT_PLAN 2.7 (layup scaling R1, #139 / #140):
 # 20 strength entries moved (17 better; olivier_1995:ilss,
 # stamopoulos_2016:ilss and stamopoulos_2016:transverse_tensile_strength
-# worse), the 15 modulus / cross-ply entries are bit-identical.
+# worse), the 15 modulus / cross-ply entries are bit-identical. The entries of
+# Jeong 1997, Liu 2006 and Olivier 1995 are those of the data read again from
+# the papers (2026-12-30): new data, the same model.
 # ---------------------------------------------------------------------------
 
 _MAE_BASELINES = {
-    ('almeida_1994', 'ilss'): 4.466,
     ('aratama_2019', 'transverse_tensile_modulus'): 6.919,
     ('aratama_2019', 'transverse_tensile_strength'): 17.173,
     ('bowles_1992', 'ilss'): 1.977,
@@ -511,19 +510,26 @@ _MAE_BASELINES = {
     ('ghiorse_1993', 'ilss'): 12.186,
     ('goodwin_1997_5h', 'ilss'): 14.462,
     ('goodwin_1997_plain', 'ilss'): 21.622,
-    ('jeong_1997', 'ilss'): 1.258,
-    ('liu_2006', 'flexural_modulus'): 7.49,
-    ('liu_2006', 'ilss'): 2.27,
-    ('liu_2006', 'tensile_modulus'): 0.83,
-    ('liu_2006', 'tensile_strength'): 1.807,
+    ('jeong_1997_fabric', 'ilss'): 9.148,
+    ('jeong_1997_pmr15', 'ilss'): 26.842,
+    ('jeong_1997_tape', 'ilss'): 2.441,
+    ('liu_2006', 'flexural_modulus'): 16.757,
+    ('liu_2006', 'tensile_modulus'): 2.131,
     ('liu_2018', 'tensile_modulus'): 0.259,
     ('liu_2018', 'tensile_strength'): 1.766,
     ('liu_2018', 'transverse_tensile_modulus'): 0.844,
     ('liu_2018', 'transverse_tensile_strength'): 4.025,
     ('nettles_2013', 'compression_strength'): 8.927,
-    ('olivier_1995', 'flexural_modulus'): 6.833,
-    ('olivier_1995', 'ilss'): 11.055,
-    ('olivier_1995', 'tensile_strength'): 1.423,
+    ('olivier_1995_r922', 'flexural_modulus'): 11.71,
+    ('olivier_1995_r922', 'ilss'): 9.606,
+    ('olivier_1995_r922', 'tensile_strength'): 8.699,
+    ('olivier_1995_r922', 'transverse_tensile_strength'): 18.775,
+    ('olivier_1995_t2h', 'flexural_modulus'): 1.242,
+    ('olivier_1995_t2h', 'ilss'): 24.532,
+    ('olivier_1995_t2h', 'tensile_modulus'): 2.858,
+    ('olivier_1995_t2h', 'tensile_strength'): 16.052,
+    ('olivier_1995_t2h', 'transverse_tensile_modulus'): 11.925,
+    ('olivier_1995_t2h', 'transverse_tensile_strength'): 34.302,
     ('olivier_2007_shear', 'shear_strength'): 15.306,
     ('rojek_2019', 'tensile_modulus'): 0.143,
     ('rojek_2019', 'tensile_strength'): 11.618,
@@ -640,8 +646,8 @@ def test_run_one_dataset_is_picklable():
 def test_headline_mae_pinned(_all_results):
     from validation.validate_all import summarize_mae
     s = summarize_mae(_all_results)
-    assert s['n_entries'] == 52
-    assert s['n_points'] == 356
+    assert s['n_entries'] == 58
+    assert s['n_points'] == 370
     assert {(d, p) for d, r in _all_results.items() for p in r
             if p not in ('G_Ic', 'G_IIc')} == set(_MAE_BASELINES)
     # Baseline points (normalized to 1, predicted exactly) are left out of
@@ -654,9 +660,11 @@ def test_headline_mae_pinned(_all_results):
     # were taken to thicken the plies (porosity_degradation='diluted');
     # 5.961 / 5.103 over 40 entries and 232 points before the eight datasets
     # and the compression modulus of 2026-12 (#221), most of whose points lie
-    # beyond the 5 % voids the laws are calibrated to.
-    assert s['property_weighted_mae'] == pytest.approx(7.554, abs=0.05)
-    assert s['point_weighted_mae'] == pytest.approx(9.843, abs=0.05)
+    # beyond the 5 % voids the laws are calibrated to; 7.554 / 9.843 over 52
+    # entries and 356 points before the data of Jeong 1997, Liu 2006 and
+    # Olivier 1995 were read again from the papers and almeida_1994 removed.
+    assert s['property_weighted_mae'] == pytest.approx(9.524, abs=0.05)
+    assert s['point_weighted_mae'] == pytest.approx(11.271, abs=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -865,7 +873,7 @@ def test_run_all_includes_toughness_apart_from_the_headline(_all_results):
     assert tough['point_weighted_mae'] == pytest.approx(25.397, abs=0.01)
     # The strength / modulus headline does not see them.
     s = summarize_mae(_all_results)
-    assert (s['n_entries'], s['n_points']) == (52, 356)
+    assert (s['n_entries'], s['n_points']) == (58, 370)
 
 
 def test_summaries_split_by_property_key():
@@ -973,5 +981,5 @@ def test_report_has_a_separate_toughness_section(_all_results, tmp_path):
     assert '| russell_street_1982 | G_Ic | mixed | insert | 2 | 14.20 |' in tail
     assert '| russell_street_1982 | G_IIc | initiation | insert | 1 | 33.16 |' in tail
     assert '| vorobyev_2020 | G_Ic | initiation | insert | 2 | 76.29 |' in tail
-    assert 'Property-weighted: **7.55%**' in head
+    assert 'Property-weighted: **9.52%**' in head
     assert 'not an independent validation' in tail

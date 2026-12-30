@@ -14,17 +14,18 @@ ESTABLISHED: tuple[Method, ...] = (
             "void content, in tension, compression, in-plane shear, interlaminar shear and "
             "transverse tension."),
         evidence=(
-            "Against 35 sets of published strength tests on porous carbon-fibre laminates the "
-            "default law (Judd-Wright) is 8.7 % off on average: 3.5 % in tension, 9.0 % in "
-            "compression, 10.1 % in in-plane shear, 10.5 % in transverse tension and 10.6 % in "
-            "interlaminar shear. Over the points up to 5 % voids it is 6.2 % off. The linear law "
-            "is 12.4 % off and the power law 12.7 %. The tension and compression coefficients "
-            "were fitted to one of these sets; on the eight added after they were fixed the law "
-            "is 17.6 % off, and 9.9 % up to 5 % voids."),
+            "Against 38 sets of published strength tests on porous carbon-fibre laminates the "
+            "default law (Judd-Wright) is 11.4 % off on average, where assuming no effect of "
+            "voids is 25.1 %: 6.2 % in tension, 9.0 % in compression, 10.1 % in in-plane shear, "
+            "13.7 % in interlaminar shear and 15.8 % in transverse tension. Over the points up to "
+            "5 % voids it is 7.1 % off. The tension and compression coefficients were fitted to "
+            "one of these sets. On the 21 sets whose numbers were read from the papers it is "
+            "16.7 % off, and 9.3 % up to 5 % voids; the other 17 have not been checked."),
         limits=(
             "Use it up to 5 % voids; beyond that it extrapolates, warns and is far less "
             "accurate. The studies do not agree on one coefficient, least of all in in-plane "
-            "shear and transverse tension. The power law loses "
+            "shear and transverse tension; in transverse tension the law is hardly closer than "
+            "assuming no effect (16.3 %), and it takes too much off. The power law loses "
             "too little strength with its built-in exponents. No test here has glass fibres or "
             "measures transverse compression, and all compare the share of strength kept, not "
             "MPa."),
@@ -41,17 +42,19 @@ ESTABLISHED: tuple[Method, ...] = (
             "Gives the elastic constants of a porous ply, and the in-plane moduli of a laminate "
             "made of it."),
         evidence=(
-            "Against tests on porous laminates, with nothing fitted, the tensile modulus is 0.6 % "
-            "off, the compressive one 1.8 %, the transverse modulus 4.2 % and the shear modulus "
-            "9.6 %; assuming no effect of voids is 2.8, 9.1, 5.2 and 11.4 % off. Cells with every "
+            "Against tests on porous laminates, with nothing fitted, the tensile modulus is 1.3 % "
+            "off, the compressive one 1.8 %, the transverse modulus 5.7 % and the shear modulus "
+            "9.6 %; assuming no effect of voids is 3.0, 9.1, 4.7 and 11.4 % off. Cells with every "
             "fibre meshed and voids wider than the fibres agree within 0.02 on the fibre and "
             "transverse moduli up to 6 % voids."),
         limits=(
             "The voids are taken to thicken the plies, so give the thickness of the porous "
-            "laminate; for that of a void-free one use the isotropic option. The flexural "
-            "modulus is a research method. Shear is uncertain: one of the three sets lost 21 % at "
-            "3.4 % voids, against 9 % here. Through the thickness, ultrasonic tests show 1.4 to "
-            "1.8 times the predicted loss."),
+            "laminate; for that of a void-free one use the isotropic option. The transverse "
+            "modulus does not meet the rule of this section: the model takes too much off it "
+            "and is further off than assuming no effect. The flexural modulus is a research "
+            "method. Shear is uncertain: one of the three sets lost 21 % at 3.4 % voids, "
+            "against 9 % here. Through the thickness, ultrasonic tests show 1.4 to 1.8 times "
+            "the predicted loss."),
         entry_points=('compute_degraded_clt_moduli', 'compute_clt_effective_modulus',
                       'degraded_ply'),
         options=('--porosity-degradation',),
@@ -67,8 +70,8 @@ ESTABLISHED: tuple[Method, ...] = (
             "fails."),
         evidence=(
             "Run on the published tests behind the empirical knockdowns and the ply stiffness, "
-            "with the voids spread evenly and the Tsai-Wu criterion, it is 5.2 % off on the "
-            "moduli (17 sets of tests) and 9.2 % on the strengths (35 sets). Its ply strengths "
+            "with the voids spread evenly and the Tsai-Wu criterion, it is 6.0 % off on the "
+            "moduli (20 sets of tests) and 11.8 % on the strengths (38 sets). Its ply strengths "
             "use the coefficients of the empirical knockdowns, so this shows that it reproduces "
             "that fit; it is not an independent check."),
         limits=(
@@ -88,9 +91,9 @@ ESTABLISHED: tuple[Method, ...] = (
             "Builds the short beam of ASTM D2344 and solves it loaded as in the test, for the "
             "apparent interlaminar shear strength."),
         evidence=(
-            "10.1 % off on 13 sets of interlaminar shear tests on porous laminates, with the "
-            "coefficient of the empirical knockdown: 4.9 % on nine of them and 15 to 33 % on "
-            "the four that go far beyond 5 % voids."),
+            "13.1 % off on 14 sets of interlaminar shear tests on porous laminates, with the "
+            "coefficient of the empirical knockdown: 6.0 % on eight of them and 15 to 33 % on "
+            "six that go far beyond 5 % voids."),
         limits=(
             "The first-ply load is good to about 5 %, because it moves with the mesh. The "
             "stresses right under the supports and the load do not settle at all."),

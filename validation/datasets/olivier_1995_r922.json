@@ -1,0 +1,136 @@
+{
+  "reference": "Olivier, P., Cottu, J.P., & Ferret, B. (1995). Effects of cure cycle pressure and voids on some mechanical properties of carbon/epoxy laminates. Composites, 26(7), 509-515.",
+  "doi": "10.1016/0010-4361(95)96808-J",
+  "data_source": "Composite B. Fig. 11 (longitudinal and transverse tensile strength), Fig. 12 (bending modulus) and Fig. 13 (ILSS), read from the 400 dpi page images: marker centres to about 1 px, converted with the axis ticks after taking out the skew and waviness of the scan along the frame lines. The paper has no tables. Reading uncertainty 0.3 points (0.5 for the faint circles of the transverse strength). Void contents are the ones printed in Figs. 8, 12 and 13; the axis of Fig. 11 reads 1.0, 1.2, 3.4, 5.0 and 8.5 to 8.6 % for the same five laminates",
+  "material": {
+    "fiber": "Carbon",
+    "matrix": "epoxy",
+    "fiber_volume_fraction": 0.63,
+    "n_plies": 16,
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "layup_name": "[0]_16, prepreg R922 1C 12K (Ciba)"
+  },
+  "porosity_measurement": "point counting on SEM pictures of sections (400-point grid), French standard, similar to Purslow (1984)",
+  "baseline_porosity_pct": 1.4,
+  "properties": {
+    "tensile_strength": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10,
+        "loading_direction_deg": 0
+      },
+      "void_content_pct": [
+        1.4,
+        1.5,
+        3.5,
+        5.1,
+        8.4
+      ],
+      "normalized_values": [
+        1.0,
+        0.985,
+        0.957,
+        0.967,
+        0.945
+      ],
+      "normalized_uncertainty": [
+        0.043,
+        0.021,
+        0.028,
+        0.018,
+        0.02
+      ],
+      "digitization_method": "webplotdigitizer"
+    },
+    "transverse_tensile_strength": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10,
+        "loading_direction_deg": 90
+      },
+      "void_content_pct": [
+        1.4,
+        1.5,
+        3.5,
+        5.1,
+        8.4
+      ],
+      "normalized_values": [
+        1.0,
+        1.002,
+        0.925,
+        0.897,
+        0.808
+      ],
+      "normalized_uncertainty": [
+        0.019,
+        0.033,
+        0.01,
+        0.03,
+        0.04
+      ],
+      "digitization_method": "webplotdigitizer"
+    },
+    "ilss": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10
+      },
+      "void_content_pct": [
+        1.4,
+        1.5,
+        3.5,
+        5.1,
+        8.4
+      ],
+      "normalized_values": [
+        1.0,
+        0.913,
+        0.853,
+        0.662,
+        0.626
+      ],
+      "digitization_method": "webplotdigitizer"
+    },
+    "flexural_modulus": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10,
+        "loading_direction_deg": 0
+      },
+      "void_content_pct": [
+        1.4,
+        1.5,
+        3.5,
+        5.1,
+        8.4
+      ],
+      "normalized_values": [
+        1.0,
+        0.894,
+        0.875,
+        0.857,
+        0.838
+      ],
+      "digitization_method": "webplotdigitizer"
+    }
+  },
+  "notes": "One point per laminate, the mean of at least 10 specimens; the paper gives percentages of the maximum value and no absolute values. Voids come from the moment the autoclave pressure is raised to 0.7 MPa: at the start (3.5 %), after 50 (1.5 %), 60 (1.4 %), 75 (5.1 %) or 85 min (8.4 %); the starting pressure is 0.5 MPa in Figs. 5 and 8 and 0.1 MPa in the captions of Figs. 12 and 13. The baseline is the least porous laminate made, and it holds 1.4 % voids, so the first per cent is not covered. The laminate with 1.5 % voids lost 8.7 % of the ILSS and 10.6 % of the bending modulus against it, for 0.1 % more voids: the two laminates differ in more than their void content, or the 1.4 % reference is high, and every normalized value inherits that. The paper blames larger voids for the larger losses than composite A; the sizes in its Figs. 7 and 8 agree at 4 to 5 % voids (80 by 20 um against 30 by 10 um) but not at the highest void contents (80 by 20 against 100 by 30). In Fig. 11 the paper's 100 % is a marker at zero voids that belongs to composite A; against it the 1.4 % laminate reads 93.8 % (longitudinal) and 88.9 % (transverse). normalized_uncertainty is half the error bar of Fig. 11 (or its visible side), which the paper does not define. Not given: the fibre (only the prepreg designation), thickness, fibre content of each laminate (0.63 is the '~63 vol%' of the text for both materials), test standards, spans, temperature."
+}

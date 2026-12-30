@@ -1,0 +1,208 @@
+{
+  "reference": "Olivier, P., Cottu, J.P., & Ferret, B. (1995). Effects of cure cycle pressure and voids on some mechanical properties of carbon/epoxy laminates. Composites, 26(7), 509-515.",
+  "doi": "10.1016/0010-4361(95)96808-J",
+  "data_source": "Composite A. Fig. 10 (longitudinal and transverse tensile modulus), Fig. 11 (longitudinal and transverse tensile strength), Fig. 12 (bending modulus), Fig. 13 (ILSS) and the 10 % laminate of Fig. 1 (ILSS), read from the 400 dpi page images: marker centres to about 1 px, converted with the axis ticks after taking out the skew and waviness of the scan along the frame lines. The paper has no tables. Reading uncertainty 0.2 points in Fig. 10, 0.3 in Figs. 11 to 13, 1 in Fig. 1; 0.1 % voids. The same calibration gives the times of Figs. 12 and 13 as 0, 37, 47, 68 and 78 min in both, and 10.2 % voids at 0.1 MPa in Fig. 9 (text: 10.3). Void contents are the printed ones where they identify the laminate (0.3, 0.7, 2.8, 3.9, 6.8 in Figs. 12 and 13; 0.3, 0.7, 6.8 and 10.3 in Figs. 1, 10 and 11, read there as 0.4, 0.7, 6.5 to 6.8 and 10.0 to 10.1) and the axis readings elsewhere (2.3 to 3.7 in Figs. 10 and 11)",
+  "material": {
+    "fiber": "Carbon",
+    "matrix": "epoxy",
+    "fiber_volume_fraction": 0.63,
+    "n_plies": 16,
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "layup_name": "[0]_16, prepreg T2H 132 300 EH 25 (Hexcel Genin)"
+  },
+  "porosity_measurement": "point counting on SEM pictures of sections (400-point grid), French standard, similar to Purslow (1984)",
+  "baseline_porosity_pct": 0.3,
+  "properties": {
+    "tensile_strength": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10,
+        "loading_direction_deg": 0
+      },
+      "void_content_pct": [
+        0.3,
+        2.9,
+        3.6,
+        6.8,
+        10.3
+      ],
+      "normalized_values": [
+        1.0,
+        0.971,
+        0.967,
+        0.969,
+        0.944
+      ],
+      "normalized_uncertainty": [
+        0.072,
+        0.019,
+        0.016,
+        0.073,
+        0.067
+      ],
+      "digitization_method": "webplotdigitizer"
+    },
+    "transverse_tensile_strength": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10,
+        "loading_direction_deg": 90
+      },
+      "void_content_pct": [
+        0.3,
+        3.0,
+        3.7,
+        6.8,
+        10.3
+      ],
+      "normalized_values": [
+        1.0,
+        0.953,
+        0.946,
+        0.888,
+        0.756
+      ],
+      "normalized_uncertainty": [
+        0.014,
+        0.027,
+        0.031,
+        0.02,
+        0.037
+      ],
+      "digitization_method": "webplotdigitizer"
+    },
+    "ilss": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10
+      },
+      "void_content_pct": [
+        0.3,
+        0.7,
+        2.8,
+        3.9,
+        6.8,
+        10.3
+      ],
+      "normalized_values": [
+        1.0,
+        0.983,
+        0.868,
+        0.881,
+        0.86,
+        0.736
+      ],
+      "digitization_method": "webplotdigitizer"
+    },
+    "tensile_modulus": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10,
+        "loading_direction_deg": 0
+      },
+      "void_content_pct": [
+        0.3,
+        0.7,
+        2.3,
+        2.7,
+        3.5,
+        6.8,
+        10.3
+      ],
+      "normalized_values": [
+        1.0,
+        0.96,
+        0.989,
+        0.982,
+        0.966,
+        0.991,
+        0.958
+      ],
+      "normalized_uncertainty": [
+        0.009,
+        0.008,
+        0.015,
+        0.007,
+        0.004,
+        0.02,
+        0.03
+      ],
+      "digitization_method": "webplotdigitizer"
+    },
+    "transverse_tensile_modulus": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10,
+        "loading_direction_deg": 90
+      },
+      "void_content_pct": [
+        0.3,
+        0.7,
+        2.4,
+        2.8,
+        3.5,
+        6.8,
+        10.3
+      ],
+      "normalized_values": [
+        1.0,
+        0.999,
+        0.985,
+        0.982,
+        0.98,
+        0.96,
+        0.934
+      ],
+      "normalized_uncertainty": [
+        0.02,
+        0.032,
+        0.004,
+        0.004,
+        null,
+        0.008,
+        0.01
+      ],
+      "digitization_method": "webplotdigitizer"
+    },
+    "flexural_modulus": {
+      "test_standard": "European standard (not named in the paper)",
+      "test_config": {
+        "n_specimens_per_point": 10,
+        "loading_direction_deg": 0
+      },
+      "void_content_pct": [
+        0.3,
+        0.7,
+        2.8,
+        3.9,
+        6.8
+      ],
+      "normalized_values": [
+        1.0,
+        0.976,
+        0.97,
+        0.963,
+        0.957
+      ],
+      "digitization_method": "webplotdigitizer"
+    }
+  },
+  "notes": "One point per laminate, the mean of at least 10 specimens; the paper gives percentages of the maximum value and no absolute values. Voids come from the autoclave pressure: 0.1, 0.2, 0.5, 0.7 or 1 MPa from the start (10.3 to 2.2 %), or 0.1 MPa raised to 0.7 MPa after 37, 47, 68 or 78 min (0.7, 0.3, 3.9 and 6.8 %; 2.8 % when raised at the start), each cycle made twice, at one temperature cycle and one degree of cure (97 to 98 %). Values are divided by the reading of the 0.3 % laminate, the least porous one made. In Fig. 11 and for the transverse modulus in Fig. 10 the paper's 100 % is a marker at zero voids without an error bar, not a laminate described in the paper; against it the 0.3 % laminate reads 93.8 % (longitudinal strength), 90.2 % (transverse strength) and 96.9 % (transverse modulus). The text gives a drop of about 12 % in longitudinal strength from 0.3 to 10.3 %, which is the drop from that marker; between the two laminates the figure shows 5.6 %. Same for the transverse strength: about 30 % in the text, 24 % between the laminates. ILSS: Fig. 13 is used, with the void contents printed at its markers; Fig. 1 plots ILSS against void content with other void contents (5.8 % voids, 18 % loss, where Fig. 13 has 6.8 % and 14 %), so only its 10 % laminate, absent from Fig. 13, is taken. normalized_uncertainty is half the error bar of the figures (or its visible side); the paper does not say what the bars are, and they are asymmetric. Not given in the paper: the fibre (only the prepreg designation), laminate thickness, fibre content of each laminate (0.63 is the 'very high fibre volume fractions after curing (~63 vol%)' of the text, 0.60 the prepreg's), test standards, spans and temperature. The larger voids sit between the plies; with the pressure on from the start some lower plies are free of them (6 at 0.5 MPa, 8 at 1 MPa)."
+}

@@ -77,10 +77,10 @@ or `porosity-analyze --progressive tension`.
 - **Checked against theory.** Every step of the load path of five laminates
   under five loads matches an independent lamination-theory calculation to
   $10^{-9}$.
-- **Compared with porous laminates.** In tension only: 3.5 % off over eight
-  datasets, against 6.8 % for first-ply failure and 13.1 % for assuming that voids do
+- **Compared with porous laminates.** In tension only: 6.2 % off over eight
+  datasets, against 9.4 % for first-ply failure and 10.5 % for assuming that voids do
   nothing. All of the gain on first-ply failure comes from the
-  three laminates that crack early, two cross-plies (`liu_2006`, `rojek_2019`) and one of ten
+  two laminates that crack early, a cross-ply (`rojek_2019`) and one of ten
   plies at four angles (`elhajjar_2025`). The strength coefficients were fitted to tests
   among these, so this shows consistency. In compression, shear and
   transverse tension following the failures changes nothing for the better.
@@ -117,7 +117,7 @@ or `porosity-analyze --progressive tension --progressive-cracking density`.
   cracked glass/epoxy $[0/90_3]_s$ laminate is 8 % too high.
 - **Not checked.** Crack densities in porous laminates: none is in the database.
   The tension datasets on porous laminates cannot tell this method from the
-  assumed fraction: 3.4 against 3.5 % off. They differ in what voids cost,
+  assumed fraction: 6.0 against 6.2 % off. They differ in what voids cost,
   because a cracked ply holds a share of its transverse strength, which voids
   lower more than the fibres' strength: the documented laminate keeps 0.881 of its
   ultimate load instead of 0.890.
@@ -292,12 +292,12 @@ or `porosity-analyze --fe flexure_3pt`.
 - **Checked against theory.** Without voids the specimen's modulus is within 0.2 % of
   lamination theory for a unidirectional beam, and 1.1 % below it for a
   quasi-isotropic one, because its free edges are softer.
-- **Compared with porous laminates.** Five sets of flexure tests: 7.9 % off, where
-  assuming that voids do nothing is 10.9 % off, and closer in each of the five. But
-  the coupons lost 9.2 % of their modulus on average and the model loses 2.6 %, so
+- **Compared with porous laminates.** Six sets of flexure tests: 9.1 % off, where
+  assuming that voids do nothing is 11.7 % off, and closer in each of the six. But
+  the coupons lost 9.9 % of their modulus on average and the model loses 2.5 %, so
   it misses most of the effect. Softer resin, shear in short spans and flat voids are
   far too small to explain the rest; laminates that thicken by more than their voids
-  have the right size for the three unidirectional studies, and nothing here
+  have the right size for two of the four unidirectional sets, and nothing here
   explains the two cross-ply ones
   ([Diluted fibres](theory/micromechanics.md#diluted-fibres-the-default)).
 - **Not checked.** The four-point procedure on a porous laminate. Flexural strength was
@@ -565,18 +565,18 @@ a case with a known answer the void content and the coefficient cause 80 and
 20 % of the scatter, and it gives 82 and 18 %.
 
 The band itself is too narrow with the default scatters. The range meant to hold
-90 % of the results holds 53 % of the 171 strengths measured on laminates with up to
-5 % voids, and 81 % with the 5 % scatter of the strength added. With
+90 % of the results holds 50 % of the 161 strengths measured on laminates with up to
+5 % voids, and 76 % with the 5 % scatter of the strength added. With
 `coef_cov='studies'`, the scatter of the coefficient between published studies, it holds
-84 and 92 %, each study left out of the scatter it is compared with:
+80 and 91 %, each study left out of the scatter it is compared with:
 
 | Strength | Points | Default band | With the strength scatter | `'studies'` band | With the strength scatter |
 |---|---|---|---|---|---|
-| Tension | 45 | 67 % | 98 % | 91 % | 98 % |
-| Interlaminar shear | 64 | 53 % | 84 % | 88 % | 92 % |
+| Tension | 39 | 67 % | 95 % | 85 % | 100 % |
+| Interlaminar shear | 56 | 50 % | 77 % | 84 % | 93 % |
 | Compression | 29 | 66 % | 86 % | 72 % | 93 % |
 | In-plane shear | 16 | 19 % | 50 % | 56 % | 62 % |
-| Transverse tension | 17 | 24 % | 47 % | 100 % | 100 % |
+| Transverse tension | 21 | 24 % | 43 % | 90 % | 90 % |
 
 **Where not to use it.**
 
@@ -634,7 +634,7 @@ solver.layup_scale['tension']                            # 1.94
 solver.get_failure_load('tension').details['layup_extrapolated']      # True
 ```
 
-- **Compared with nothing.** None of the 25 strength and modulus datasets is modelled
+- **Compared with nothing.** None of the 27 strength and modulus datasets is modelled
   with a layup whose scale exceeds 1. The scale rests on lamination theory and on the
   coefficients of the other modes, and adds no fitted constant. It goes up to 2.56
   in tension and 1.16 in compression.
@@ -663,11 +663,12 @@ FESolver(mesh, ply, field, ply_angles=angles, porosity_degradation='directional'
 
 or `--strength-degradation stiffness` and `--porosity-degradation directional`.
 
-- **Compared with porous laminates: the stiffness-based rule.** 24.6 % off over the 35
-  strength entries of the database, against 9.2 % for the default and 27.6 % for
+- **Compared with porous laminates: the stiffness-based rule.** 21.7 % off over the 38
+  strength entries of the database, against 11.8 % for the default and 25.1 % for
   assuming that voids do nothing. It loses too little:
-  at 10 % voids it leaves a unidirectional laminate 99.9 % of its tensile strength,
-  where the coupons kept 67 %. Its error is known, and too large to rely on; it is kept
+  at 10 % voids it leaves a short beam 91 % of its interlaminar strength,
+  where the coupons of Olivier et al. (1995) kept 74 %. In transverse tension alone it is the
+  closer of the two (11.9 against 15.8 %). Its error is known, and too large to rely on; it is kept
   for comparison with results from before version 1.3.
 - **Compared with porous laminates: the directional option.** Against the
   through-thickness stiffness from ultrasound in two studies it is about as close as

@@ -162,8 +162,8 @@ def propagate_uncertainty(void_volume_fraction: float,
         with material scatter alone the knockdown does not vary at all.
         0.0 (default) keeps the calibrated value. ``'studies'`` takes the
         scatter between the published studies of the validation database
-        (``Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV``: 0.31 for ``'ilss'`` to
-        0.74 for ``'transverse_tension'``), for a laminate you have no tests
+        (``Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV``: 0.34 for ``'compression'``
+        to 0.74 for ``'transverse_tension'``), for a laminate you have no tests
         of: the band then includes that the law's coefficient may not be this
         laminate's. The Judd-Wright law and the strength modes only.
     n_samples : int

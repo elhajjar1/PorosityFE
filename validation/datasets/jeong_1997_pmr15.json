@@ -1,0 +1,54 @@
+{
+  "reference": "Jeong, H. (1997). Effects of voids on the mechanical strength and ultrasonic attenuation of laminated composites. Journal of Composite Materials, 31(3), 276-292.",
+  "doi": "10.1177/002199839703100303",
+  "data_source": "Void contents: printed on p. 278. Strengths: digitised from Fig. 3 (squares) and again from Fig. 10 (squares) of a 400 dpi scan, the axes calibrated on the frame and every tick (6.8 px per MPa), the markers by fitting their outline; the mean of the two readings, which differ by at most 0.2 MPa. Uncertainty about 0.3 MPa (0.5 % of the lowest-void group). Checks: the same readings give the printed void contents within 0.07 %, the group D attenuation slopes printed in Fig. 5 within 0.02 Np/cm MHz, and the ratios of Fig. 4 within 0.002 when they are referred to the void-free strength. The paper has no table of strengths",
+  "material": {
+    "fiber": "Carbon fabric",
+    "matrix": "PMR-15 polyimide",
+    "fiber_volume_fraction": 0.6,
+    "n_plies": 6,
+    "ply_angles": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "layup_name": "8-harness satin laminate, 2 to 2.5 mm (ply count and sequence not given)"
+  },
+  "porosity_measurement": "acid digestion (ASTM D3171) with density by water displacement, mean of three pieces per panel",
+  "baseline_porosity_pct": 1.2,
+  "properties": {
+    "ilss": {
+      "test_standard": "ASTM D2344",
+      "test_config": {
+        "span_to_depth": 4,
+        "n_specimens_per_point": 3
+      },
+      "void_content_pct": [
+        1.2,
+        2.9,
+        5.4,
+        9.0,
+        11.2
+      ],
+      "normalized_values": [
+        1.0,
+        0.8855,
+        0.8109,
+        0.7127,
+        0.7073
+      ],
+      "absolute_values_MPa": [
+        55.0,
+        48.7,
+        44.6,
+        39.2,
+        38.9
+      ],
+      "digitization_method": "webplotdigitizer"
+    }
+  },
+  "notes": "Group 6240 (samples -4, -7, -8, -10, -13), graphite/PMR-15 polyimide from 8-harness satin prepreg. Not epoxy: PMR-15 is a high-temperature condensation polyimide, and the (fiber, matrix) pair needs its own entry in _FIBER_MATRIX_TO_PRESET. Neither the fibre volume fraction nor the ply count is given: 0.6 and 6 (2 mm at an assumed 0.35 mm per ply) are assumptions the shear law does not depend on. Woven plies are entered as [0]. The voids were made by 'typical and some deliberate processing'; the paper gives no cure pressure, vacuum or moisture. Each point is the mean of three coupons (about 25 x 6.3 mm); strength = 0.75 F/A at the first major load drop; no scatter is given and the test temperature is not stated. The lowest group already holds 1.2 % voids and is the baseline here. The paper's own ratios (Fig. 4: 0.937, 0.829, 0.760, 0.668, 0.664) refer to a zero-porosity strength of about 58.7 MPa, for which it describes no sample. The panels thicken from about 2 mm to 2.5 mm with porosity, so part of the loss may come from fibre content or consolidation. The voids are spherical, 30 to 80 um on average, in resin-rich pockets. The paper fits tau = H_C P^-m with m = 0.161 and a plateau below a critical void content under 1 %; the curves drawn in its figures are that law, not data. The strength levels off: 9.0 and 11.2 % give nearly the same value."
+}

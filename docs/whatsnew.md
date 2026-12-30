@@ -158,7 +158,7 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
 - **Progressive failure (FE)**: `FESolver.progressive_failure` follows the
   ply failures after the first one to the ultimate load of the laminate, and
   `FESolver.ultimate_envelope` does it around a plane of in-plane loads. Over
-  the eight tension datasets the FE error falls from 6.8 to 3.5 %. `porosity-analyze
+  the eight tension datasets the FE error falls from 9.4 to 6.2 %. `porosity-analyze
   --progressive`, `validate_porosity --fe-ultimate` and a Results-tab panel run
   it. `delta_T=` puts the cure residual stress under the load, here and in the
   first-ply envelopes. By default the stiffness a cracked ply keeps is an
@@ -194,14 +194,17 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   are labelled illustrative: the released drawing or process
   specification governs.
 - **`validate_porosity --fe`** runs the FE solver against the strength
-  and modulus datasets. The FE moduli are off by 5.2 % on average and the FE
-  first-ply-failure strengths by 9.2 %, against 8.7 % for the empirical laws
+  and modulus datasets. The FE moduli are off by 6.0 % on average and the FE
+  first-ply-failure strengths by 11.8 %, against 11.4 % for the empirical laws
   whose coefficients they use. The 1.2
-  strength rule is off by 24.6 % (`--fe-strength stiffness`). See
+  strength rule is off by 21.7 % (`--fe-strength stiffness`). See
   {doc}`theory/failure`, "Calibrated strengths", for the limits.
 - **More validation data, and what it says.** Eight strength and modulus datasets
-  were added (25 now), none used to fit anything. The headline error rises from 6.0 to
-  7.6 %: 5.7 % up to the 5 % voids the laws are calibrated to and 13.3 % beyond.
+  were added, and those of Jeong 1997, Liu 2006 and Olivier 1995 read again from the papers,
+  whose data the old files did not hold; Almeida 1994, which has no such data, was removed
+  (27 now). None was used to fit anything. The headline error rises from 6.0 to
+  9.5 %: 6.5 % up to the 5 % voids the laws are calibrated to and 17.6 % beyond. Nine files
+  have still not been checked against their papers; the README names them.
   `validate_porosity` prints both, and writes the coefficient each study supports into its
   report. See {doc}`theory/empirical`, "What each study supports".
 - **An uncertainty band for a laminate without tests**:

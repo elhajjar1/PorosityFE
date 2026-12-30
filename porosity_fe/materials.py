@@ -974,7 +974,7 @@ MATERIALS = {
     # (2nd ed., 2006, Table A.4). 3501-6 neat-resin modulus from Hexcel
     # technical datasheet (E_m ≈ 4.27 GPa, nu_m ≈ 0.34). AS4 fibre modulus
     # from Hexcel HexTow AS4 datasheet (E_f ≈ 235 GPa). Used for Ghiorse 1993
-    # (AS4/3501-6 unidirectional) and Jeong 1997 (AS4 fabric/3501-6).
+    # (AS4/3501-6).
     'AS4_3501_6_epoxy': MaterialProperties(
         E11=142000.0, E22=10300.0, E33=10300.0,
         G12=7200.0, G13=7200.0, G23=3800.0,

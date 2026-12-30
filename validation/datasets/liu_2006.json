@@ -1,11 +1,11 @@
 {
   "reference": "Liu, L., Zhang, B.-M., Wang, D.-F., & Wu, Z.-J. (2006). Effects of cure cycles on void content and mechanical properties of composite laminates. Composite Structures, 73, 303-309.",
   "doi": "10.1016/j.compstruct.2005.02.001",
-  "data_source": "Table 1, Figs. 12-13",
+  "data_source": "Fig. 13 (modulus fractions of all eight plates against void content; the paper has no tables), read from the vector graphics of the publisher's PDF: every marker is a vector path, so its centre was converted to data with the axis ticks. The least-squares exponential of the readings reproduces the curve drawn through the flexural modulus within 0.01 %, and the void contents agree with Figs. 3, 4, 6, 8 and 9 within 0.01 %. Reading uncertainty 0.005 % voids and 0.0005 in the fractions. The 0.62 % plate is the paper's 100 % for both moduli",
   "material": {
     "fiber": "T700",
     "matrix": "TDE85 epoxy",
-    "fiber_volume_fraction": 0.6,
+    "fiber_volume_fraction": 0.685,
     "n_plies": 12,
     "ply_angles": [
       0,
@@ -23,122 +23,57 @@
     ],
     "layup_name": "[0/90]3s"
   },
-  "porosity_measurement": "acid digestion (ASTM 3171)",
-  "baseline_porosity_pct": 0.6,
+  "porosity_measurement": "acid digestion (ASTM 3171), mean of three pieces per plate",
+  "baseline_porosity_pct": 0.62,
   "properties": {
-    "ilss": {
-      "test_standard": "ASTM D2344",
-      "test_config": {
-        "temperature_C": 23,
-        "n_specimens_per_point": 5
-      },
-      "void_content_pct": [
-        0.6,
-        0.9,
-        1.0,
-        1.2,
-        1.5,
-        2.0,
-        2.2,
-        3.2
-      ],
-      "normalized_values": [
-        1.0,
-        0.98,
-        0.97,
-        0.96,
-        0.93,
-        0.89,
-        0.87,
-        0.82
-      ],
-      "digitization_method": "tabulated"
-    },
     "flexural_modulus": {
       "test_standard": "ASTM D790",
-      "test_config": {
-        "span_to_depth": 32,
-        "temperature_C": 23,
-        "n_specimens_per_point": 5
-      },
       "void_content_pct": [
-        0.6,
-        0.9,
-        1.0,
-        1.2,
-        1.5,
-        2.0,
-        2.2,
-        3.2
-      ],
-      "normalized_values": [
-        1.0,
-        0.98,
-        0.97,
-        0.96,
-        0.94,
-        0.9,
-        0.88,
-        0.82
-      ],
-      "digitization_method": "tabulated"
-    },
-    "tensile_strength": {
-      "test_standard": "ASTM D3039",
-      "test_config": {
-        "temperature_C": 23,
-        "n_specimens_per_point": 5
-      },
-      "void_content_pct": [
-        0.6,
-        0.9,
-        1.0,
-        1.2,
-        1.5,
-        2.0,
-        2.2,
-        3.2
-      ],
-      "normalized_values": [
-        1.0,
-        0.98,
-        0.98,
-        0.96,
-        0.96,
-        0.93,
+        0.62,
         0.92,
-        0.86
+        1.18,
+        1.31,
+        1.98,
+        2.15,
+        2.37,
+        3.14
       ],
-      "digitization_method": "tabulated"
+      "normalized_values": [
+        1.0,
+        0.914,
+        0.81,
+        0.914,
+        0.886,
+        0.746,
+        0.841,
+        0.825
+      ],
+      "digitization_method": "webplotdigitizer"
     },
     "tensile_modulus": {
       "test_standard": "ASTM D3039",
-      "test_config": {
-        "temperature_C": 23,
-        "n_specimens_per_point": 5
-      },
       "void_content_pct": [
-        0.6,
-        0.9,
-        1.0,
-        1.2,
-        1.5,
-        2.0,
-        2.2,
-        3.2
+        0.62,
+        0.92,
+        1.18,
+        1.31,
+        1.98,
+        2.15,
+        2.37,
+        3.14
       ],
       "normalized_values": [
         1.0,
-        0.99,
-        0.99,
-        0.99,
-        0.98,
-        0.97,
-        0.97,
-        0.96
+        0.969,
+        1.0,
+        0.985,
+        0.964,
+        0.934,
+        0.95,
+        0.976
       ],
-      "digitization_method": "tabulated"
+      "digitization_method": "webplotdigitizer"
     }
   },
-  "notes": "All values normalized to 0.6% void baseline (specimen at 0.6 MPa cure pressure). 5 properties from Figs. 12-13."
+  "notes": "One point per cure cycle (three laminates of about 300 x 300 x 2 mm each), the mean of five to twelve specimens; no scatter, no absolute values, no test temperature and no spans are given. Voids from the cure cycle: autoclave pressure 0.6, 0.4, 0.2, 0.1 and 0 MPa applied after 120 min at 120 C (0.62, 1.31, 1.98, 2.37 and 3.14 % voids), and 0.2 MPa applied after 90, 60 and 30 min (0.92, 1.18 and 2.15 %), with 0.1 MPa in the vacuum bag throughout. The fibre content was not constant: 60 +/- 2 % in the prepreg and 65 to 72 % after curing, not given per plate (0.685 is the middle of that range), so the differences between plates need not be those of voids alone. Only the moduli are entered: they agree in all figures of the paper within 0.5 %. The interlaminar shear and tensile strengths are left out because the paper's figures contradict each other without explanation: at 3.14 % voids and relative to the 0.62 % plate the shear strength is 0.866 in Fig. 12 and 0.73 in Figs. 8 and 10, and the tensile strength 0.874 and 0.80. The flexural strength (0.79 at 3.14 %) has no key here."
 }
