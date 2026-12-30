@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from .growth import GrowthResult
     from .interlaminar import DelaminationOnset
     from .results import FieldResults
+    from .short_beam import ShortBeamShear
 
 logger = logging.getLogger("porosity_fe_analysis")
 
@@ -529,6 +530,7 @@ def export_results(field_results: FieldResults,
                    growth: GrowthResult | None = None,
                    open_hole: OpenHoleAnalysis | None = None,
                    open_hole_criteria: dict[str, float] | None = None,
+                   short_beam: ShortBeamShear | None = None,
                    ) -> None:
     """Export FE results as JSON, VTK or VTU; see :meth:`FESolver.export_results`."""
     fmt = str(fmt).lower()
@@ -665,6 +667,8 @@ def export_results(field_results: FieldResults,
         results_data['ply_stack'] = stack.to_dict(MATERIALS)
     if open_hole is not None:
         results_data['open_hole'] = open_hole.summary(**(open_hole_criteria or {}))
+    if short_beam is not None:
+        results_data['short_beam'] = short_beam.summary()
     results_data['solver'] = {
         'formulation': str(getattr(field_results, 'formulation',
                                   _DEFAULT_FORMULATION)),

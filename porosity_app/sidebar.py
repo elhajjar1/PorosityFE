@@ -858,7 +858,7 @@ def _build_sidebar_inputs() -> dict | None:
         _seed("t_ply_input", 0.183)
         t_ply = st.number_input(
             "Ply thickness (mm)",
-            min_value=0.05, max_value=0.50, step=0.01, format="%.3f",
+            min_value=0.05, max_value=1.00, step=0.01, format="%.3f",
             key="t_ply_input",
         )
 
@@ -866,11 +866,13 @@ def _build_sidebar_inputs() -> dict | None:
         _seed("vp_input", 3.0)
         Vp = st.number_input(
             "Void content Vp (%)",
-            min_value=0.1, max_value=15.0, step=0.5, format="%.1f",
+            min_value=0.1, max_value=25.0, step=0.5, format="%.1f",
             key="vp_input",
             help=(
                 "Enter a percentage: 3.0 means 3 % voids (a volume fraction "
-                "of 0.03). Typical range: 0.5–5 % for autoclave, 2–10 % for OOA. "
+                "of 0.03). Use a measured value: one thick carbon/epoxy prepreg came "
+                "out of an autoclave with 0.7–1.0 %, of a vacuum bag alone with 5–6 %, "
+                "and with 14–16 % when the plies were not rolled (Zhu et al. 2026). "
                 "The empirical knockdown laws are calibrated to 5 %; above it "
                 "their results are extrapolated, and the results say so."
             ),

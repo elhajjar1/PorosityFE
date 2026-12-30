@@ -37,6 +37,7 @@ for f in examples/*.py; do python "$f" || echo "FAILED: $f"; done
 | [`interface_penny.py`](interface_penny.py) | Interface-concentrated porosity with penny-shaped voids: the through-thickness profile and the empirical knockdowns, which depend only on the mean `Vp` (the FE comparison is in `distribution_comparison.py`). | `output/interface_penny_profile.png` |
 | [`discrete_voids.py`](discrete_voids.py) | Explicit `VoidGeometry` ellipsoids layered on top of a low-uniform background; visualizes the SCF field around one void. | `output/discrete_voids_scf.png` |
 | [`compute_degraded_clt_moduli.py`](compute_degraded_clt_moduli.py) | CLT path: laminate effective moduli `(Ex, Ey, Gxy)` vs. `Vp` for a quasi-isotropic layup. | `output/clt_degraded_moduli.png` |
+| [`process_route.py`](process_route.py) | Seven laminates of Zhu et al. (2026) from process route to void content, knockdown, suggested path and measured short-beam strength; the law is too severe on them. | `output/process_route.png` |
 | [`distribution_comparison.py`](distribution_comparison.py) | `uniform` vs `clustered` vs `interface` at matched `Vp_mean`: the empirical knockdowns coincide, the FE knockdowns differ (#83). The README's tables come from it. | `output/distribution_profiles.png`, `output/distribution_fe_compare.png` |
 
 ## Conventions used by these scripts

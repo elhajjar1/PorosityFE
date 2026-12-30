@@ -263,7 +263,7 @@ class TestScenario:
         notes = scenario.apply_scenario(doc, state)
         assert state == {"t_ply_input": 0.25}          # the reference is dropped too
         text = "\n".join(notes)
-        assert "vp_input: 99.0 is outside 0.1 to 15; not restored." in text
+        assert "vp_input: 99.0 is outside 0.1 to 25; not restored." in text
         assert "mesh_nx: '8' is not a number" in text
         assert "future_input: not an input of this version; skipped." in text
         assert "material_select: 'Custom: gone' is not a preset" in text

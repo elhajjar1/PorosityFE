@@ -30,7 +30,7 @@ from ._types import (
 from ._vp import check_fraction
 from .homogenization import _DEFAULT_POROSITY_DEGRADATION, _degraded_composite_stiffness
 from .materials import MaterialProperties
-from .ply_stack import PlyStack
+from .ply_stack import PlyStack, as_material
 from .porosity_field import PorosityField
 from .void_geometry import VOID_SHAPES
 
@@ -267,13 +267,14 @@ def ply_porosities(porosity_field: PorosityField, *,
     """Mean void content of each ply of a porosity field, bottom ply first.
 
     The through-thickness profile of the field is averaged over each ply
-    and scaled so that the plies average to the field's ``Vp``. Discrete
-    voids are local and are left out.
+    and scaled so that the laminate averages to the field's ``Vp`` (each ply
+    by its thickness). Discrete voids are local and are left out.
 
     Parameters
     ----------
     porosity_field : PorosityField
-        The field; its material gives the ply count and thickness.
+        The field; its material, or its :class:`~porosity_fe.PlyStack`, gives
+        the plies and their thicknesses.
     at : (float, float), optional
         Keyword-only. An in-plane point ``(x, y)`` in mm: with an
         ``in_plane_map`` the plies take the map's value there. ``None``
@@ -288,13 +289,18 @@ def ply_porosities(porosity_field: PorosityField, *,
         raise TypeError(
             f"porosity_field must be a PorosityField; got "
             f"{type(porosity_field).__name__}.")
-    mat = porosity_field.material
+    mat, stack = porosity_field.material, porosity_field.ply_stack
     n, t = int(mat.n_plies), float(mat.t_ply)
     nodes, weights = np.polynomial.legendre.leggauss(_PLY_GAUSS_POINTS)
-    z = (np.arange(n)[:, None] + 0.5 * (nodes[None, :] + 1.0)) * t
+    if stack is None:
+        z = (np.arange(n)[:, None] + 0.5 * (nodes[None, :] + 1.0)) * t
+    else:
+        z = (stack.ply_bounds[:-1, None]
+             + 0.5 * (nodes[None, :] + 1.0) * stack.thicknesses[:, None])
     values = porosity_field._distributed_porosity(z.ravel()).reshape(n, -1)
     plies = (values * (0.5 * weights)[None, :]).sum(axis=1)
-    mean = float(plies.mean())
+    mean = float(plies.mean() if stack is None
+                 else np.average(plies, weights=stack.thicknesses))
     if mean > 0.0:
         plies = plies * (porosity_field.Vp / mean)
     if at is not None:
@@ -314,14 +320,15 @@ def ply_porosities(porosity_field: PorosityField, *,
 @dataclass(frozen=True)
 class _Laminate:
     angles: np.ndarray              # (n_plies,) degrees, bottom ply first
-    t_ply: float
+    thicknesses: np.ndarray         # (n_plies,) mm
     ply_material: np.ndarray        # (n_plies,) index into ``plies``
     plies: tuple[DegradedPly, ...]  # one per distinct void content
     description: str                # of the porosity, for the header
     strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
 
 
-def _laminate(material: MaterialProperties, porosity: Any, ply_angles: Any,
+def _laminate(material: MaterialProperties, stack: PlyStack | None,
+              porosity: Any, ply_angles: Any,
               void_shape: Any, porosity_degradation: str, strengths: str,
               at: Any, strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION,
               ) -> _Laminate:
@@ -336,9 +343,18 @@ def _laminate(material: MaterialProperties, porosity: Any, ply_angles: Any,
             f"{n_plies}; set n_plies to the laminate's ply count "
             f"(dataclasses.replace(material, n_plies={len(resolved)})).")
     angles = _expand_layup(resolved, n_plies)
+    thicknesses = (np.full(n_plies, float(material.t_ply)) if stack is None
+                   else np.asarray(stack.thicknesses, dtype=float))
 
     if isinstance(porosity, PorosityField):
-        field_material = porosity.material
+        field_material, field_stack = porosity.material, porosity.ply_stack
+        if (stack is None) != (field_stack is None) or (
+                stack is not None and field_stack is not None
+                and (stack.n_plies != field_stack.n_plies
+                     or not np.array_equal(stack.thicknesses, field_stack.thicknesses))):
+            raise ValueError(
+                "The porosity field and the material describe different plies: "
+                "build the PorosityField from the PlyStack the cards are for.")
         if (int(field_material.n_plies) != n_plies
                 or float(field_material.t_ply) != float(material.t_ply)):
             raise ValueError(
@@ -384,7 +400,7 @@ def _laminate(material: MaterialProperties, porosity: Any, ply_angles: Any,
                      strengths=ply_strengths,                    # type: ignore[arg-type]
                      strength_degradation=strength_degradation)  # type: ignore[arg-type]
         for key in distinct)
-    return _Laminate(angles=angles, t_ply=float(material.t_ply),
+    return _Laminate(angles=angles, thicknesses=thicknesses,
                      ply_material=np.array([index[key] for key in keys.tolist()]),
                      plies=plies, description=description,
                      strength_degradation=strength_degradation)
@@ -496,8 +512,9 @@ def _abaqus(material: MaterialProperties, lam: _Laminate, *, element: str,
             lines.extend(_comment(
                 "**", f"Interlaminar strengths (MPa): {', '.join(extra)}"))
     lines.append("**")
-    table = [f"{_num(lam.t_ply)}, 3, {names[m]}, {_num(a)}, PLY_{k + 1}"
-             for k, (m, a) in enumerate(zip(lam.ply_material, lam.angles, strict=True))]
+    table = [f"{_num(t)}, 3, {names[m]}, {_num(a)}, PLY_{k + 1}"
+             for k, (m, a, t) in enumerate(zip(
+                 lam.ply_material, lam.angles, lam.thicknesses, strict=True))]
     layup = _comment("**", "Layup, bottom ply first: thickness (mm), "
                      "integration points, material, angle (deg), ply name")
     if section is not None:
@@ -607,8 +624,9 @@ def _nastran(material: MaterialProperties, lam: _Laminate, *, element: str,
     lines.append("$")
     lines.extend(_comment("$", "Layup, bottom ply first: ply, material id, "
                           "thickness (mm), angle (deg)"))
-    rows = [(k + 1, ids[m], lam.t_ply, float(a))
-            for k, (m, a) in enumerate(zip(lam.ply_material, lam.angles, strict=True))]
+    rows = [(k + 1, ids[m], float(t), float(a))
+            for k, (m, a, t) in enumerate(zip(
+                lam.ply_material, lam.angles, lam.thicknesses, strict=True))]
     lines.extend(f"$   {k}, {mid}, {_num(t)}, {_num(a)}" for k, mid, t, a in rows)
     if section is not None:
         if element != 'shell':
@@ -634,7 +652,7 @@ def _nastran(material: MaterialProperties, lam: _Laminate, *, element: str,
 # ----------------------------------------------------------------------
 # Public writers
 # ----------------------------------------------------------------------
-def material_cards(material: MaterialProperties,
+def material_cards(material: MaterialProperties | PlyStack,
                    porosity: float | PorosityField,
                    fmt: CardFormat = 'abaqus', *,
                    ply_angles: Sequence[float] | str = 'QI',
@@ -658,8 +676,9 @@ def material_cards(material: MaterialProperties,
     ----------
     material : MaterialProperties
         The pristine ply; ``n_plies`` and ``t_ply`` give the laminate. A
-        :class:`~porosity_fe.PlyStack` (or a field built from one) is
-        refused: write each of its materials' cards.
+        :class:`~porosity_fe.PlyStack` of one material gives its plies their
+        own thicknesses (a field must be built from the same stack); one of
+        several materials is refused: write each of its materials' cards.
     porosity : float or PorosityField
         A void **fraction** for every ply, or a field: each ply then takes
         the mean of the field's through-thickness profile over it
@@ -729,11 +748,14 @@ def material_cards(material: MaterialProperties,
     >>> '*ELASTIC, TYPE=LAMINA' in text
     True
     """
-    if isinstance(material, PlyStack) or getattr(porosity, 'ply_stack', None) is not None:
+    stacks = [s for s in (material, getattr(porosity, 'ply_stack', None))
+              if isinstance(s, PlyStack)]
+    if any(s.is_hybrid for s in stacks):
         raise TypeError(
             "material_cards writes the plies of one material: for a hybrid "
             "PlyStack, write the cards of each of stack.materials (with its "
             "own n_plies and t_ply).")
+    material, stack = as_material(material)
     if fmt not in _FORMATS:
         raise ValueError(f"fmt must be one of {list(_FORMATS)}; got {fmt!r}.")
     if element not in _ELEMENTS:
@@ -752,7 +774,7 @@ def material_cards(material: MaterialProperties,
         raise ValueError(
             f"name must start with a letter and hold letters, digits, '_' "
             f"or '-'; got {name!r}.")
-    lam = _laminate(material, porosity, ply_angles, void_shape,
+    lam = _laminate(material, stack, porosity, ply_angles, void_shape,
                     porosity_degradation, strengths, at, strength_degradation)
     if fmt == 'abaqus':
         lines = _abaqus(material, lam, element=element, strengths=strengths,
@@ -764,7 +786,7 @@ def material_cards(material: MaterialProperties,
 
 
 def write_material_cards(filename: str | os.PathLike,
-                         material: MaterialProperties,
+                         material: MaterialProperties | PlyStack,
                          porosity: float | PorosityField,
                          fmt: CardFormat | None = None, **kwargs: Any) -> None:
     """Write :func:`material_cards` to ``filename``.

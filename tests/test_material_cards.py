@@ -1,12 +1,14 @@
 """Solver material cards of the porosity-degraded ply."""
 
 import dataclasses
+import re
 
 import numpy as np
 import pytest
 
 from porosity_fe import (
     MATERIALS,
+    PlyStack,
     DegradedPly,
     PorosityField,
     PorosityMap,
@@ -215,6 +217,30 @@ class TestPlyPorosities:
         pf = PorosityField(laminate, 0.6, distribution='clustered')
         plies = ply_porosities(pf)
         assert plies.max() == 1.0 and plies.min() >= 0.0
+
+    @pytest.mark.parametrize('distribution', ['uniform', 'clustered', 'interface'])
+    def test_plies_of_different_thickness(self, distribution):
+        """Against a fine sum over each ply's own bounds; the laminate average,
+        ply by ply weighted with the thickness, is Vp."""
+        stack = PlyStack([MATERIALS['T300_934_epoxy']] * 4, thicknesses=[0.155, 0.155, 0.579, 0.155])
+        pf = PorosityField(stack, 0.02, distribution=distribution)
+        plies = ply_porosities(pf)
+        means = []
+        for low, high in zip(stack.ply_bounds[:-1], stack.ply_bounds[1:], strict=True):
+            z = low + (np.arange(4000) + 0.5) / 4000 * (high - low)
+            means.append(pf._distributed_porosity(z).mean())
+        np.testing.assert_allclose(plies, means, rtol=2e-3)
+        assert np.average(plies, weights=stack.thicknesses) == pytest.approx(0.02, rel=1e-12)
+        if distribution == 'clustered':
+            assert plies.argmax() == 2 and plies[2] > 2 * plies[1]
+
+    def test_a_stack_of_equal_plies_is_the_laminate(self, laminate):
+        stack = PlyStack([laminate] * laminate.n_plies)
+        for distribution in ('clustered', 'interface'):
+            np.testing.assert_allclose(
+                ply_porosities(PorosityField(stack, 0.03, distribution=distribution)),
+                ply_porosities(PorosityField(laminate, 0.03, distribution=distribution)),
+                rtol=1e-12)
 
     def test_bad_arguments(self, laminate):
         with pytest.raises(TypeError, match='PorosityField'):
@@ -544,3 +570,36 @@ class TestWrite:
         with pytest.raises(ValueError, match="Cannot tell the format"):
             write_material_cards(tmp_path / "cards.txt", material, 0.02)
         assert not (tmp_path / "cards.txt").exists()
+
+
+class TestOneMaterialStack:
+    """Plies of one material that differ in thickness only."""
+    THICKNESSES = [0.155, 0.155, 0.155, 0.579]
+
+    @pytest.fixture
+    def stack(self):
+        return PlyStack([MATERIALS['T300_934_epoxy']] * 4, thicknesses=self.THICKNESSES)
+
+    def test_abaqus_section(self, stack):
+        text = material_cards(stack, 0.02, ply_angles=[0, 90, 90, 0], section='PLATE')
+        rows = text.split('COMPOSITE\n')[1].splitlines()
+        assert [float(r.split(',')[0]) for r in rows] == self.THICKNESSES
+        assert [float(r.split(',')[3]) for r in rows] == [0, 90, 90, 0]
+
+    def test_nastran_table_and_the_field(self, stack):
+        pf = PorosityField(stack, 0.02, distribution='clustered')
+        text = material_cards(stack, pf, 'nastran', ply_angles='UD')
+        rows = re.findall(r'^\$   (\d+), (\d+), ([\d.]+), ', text, re.M)
+        assert [float(r[2]) for r in rows] == self.THICKNESSES
+        assert len({r[1] for r in rows}) == len(set(np.round(ply_porosities(pf), 9)))
+
+    def test_refusals(self, stack):
+        ply = MATERIALS['T300_934_epoxy']
+        other = PlyStack([ply] * 4, thicknesses=self.THICKNESSES[::-1])
+        for material, field in ((stack, PorosityField(other, 0.02)),
+                                (stack.reference, PorosityField(stack, 0.02)),
+                                (stack, PorosityField(stack.reference, 0.02))):
+            with pytest.raises(ValueError, match='different plies'):
+                material_cards(material, field, ply_angles='UD')
+        with pytest.raises(TypeError, match='hybrid'):
+            material_cards(PlyStack([ply, MATERIALS['glass_epoxy']]), 0.02)

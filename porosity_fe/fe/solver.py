@@ -89,6 +89,7 @@ if TYPE_CHECKING:
     from .in_plane import FailureEnvelope, InPlaneResponse
     from .interlaminar import DelaminationOnset
     from .progressive import ProgressiveFailure, UltimateEnvelope
+    from .short_beam import ShortBeamShear
 
 logger = logging.getLogger("porosity_fe_analysis")
 
@@ -1338,6 +1339,7 @@ class FESolver:
                        growth: GrowthResult | None = None,
                        open_hole: OpenHoleAnalysis | None = None,
                        open_hole_criteria: dict[str, float] | None = None,
+                       short_beam: ShortBeamShear | None = None,
                        ) -> None:
         """Export FE results to a JSON summary or a VTK field file.
 
@@ -1431,6 +1433,13 @@ class FESolver:
             Keyword-only. ``{'d0': mm}`` and / or ``{'a0': mm}``: the
             ``open_hole`` block adds the point- and average-stress factors at
             these characteristic distances (``notch_criteria``).
+        short_beam : ShortBeamShear, optional
+            Keyword-only. The ASTM D2344 quantities of an ``'ilss'`` solve
+            (:func:`~porosity_fe.short_beam_shear`), written with
+            ``fmt='json'`` as a ``short_beam`` block (its
+            :meth:`~porosity_fe.ShortBeamShear.summary`: the specimen, the
+            apparent shear and the short-beam strength at first-ply
+            failure). ``None`` (default) writes none.
 
         Notes
         -----
@@ -1490,4 +1499,5 @@ class FESolver:
                         fracture_uncertainty=fracture_uncertainty,
                         buckling=buckling, buckling_reference=buckling_reference,
                         growth=growth, open_hole=open_hole,
-                        open_hole_criteria=open_hole_criteria)
+                        open_hole_criteria=open_hole_criteria,
+                        short_beam=short_beam)

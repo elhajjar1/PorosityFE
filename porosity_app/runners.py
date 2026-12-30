@@ -985,8 +985,8 @@ def run_open_hole_cached(cfg_key: tuple, params: tuple, _result: dict) -> dict:
 # Hybrid laminate (on demand, Results tab)
 # ----------------------------------------------------------------------
 
-#: Load cases of the panel (the coupon's in-plane ones).
-_HYBRID_MODES = ("compression", "tension", "shear")
+#: Load cases of the panel: the coupon's in-plane ones, and the short beam.
+_HYBRID_MODES = ("compression", "tension", "shear", "ilss")
 
 
 def hybrid_default_spec(result: dict) -> str:
@@ -1009,7 +1009,7 @@ def hybrid_unavailable_reason(result: dict) -> str | None:
         return "The hybrid laminate panel needs a mechanical load; the thermal-only solve has none."
     if result.get("fe_loading") not in _HYBRID_MODES:
         return ("The hybrid laminate panel takes the coupon under compression, tension "
-                "or shear: select one of them as the loading mode.")
+                "or shear, or the short beam (ilss): select one of them as the loading mode.")
     if result["mesh"].delaminations:
         return "The hybrid laminate panel solves the coupon without the delamination."
     return None
@@ -1018,9 +1018,10 @@ def hybrid_unavailable_reason(result: dict) -> str | None:
 def run_hybrid(result: dict, spec: str) -> dict:
     """The analysis' coupon, porosity and load on the hybrid laminate ``spec``
     (:func:`porosity_fe.parse_ply_stack`; the presets, and a custom material
-    by its name). Returns ``{"stack", "fe", "mesh", "clt_modulus"}``: the
-    FE solve and, under compression or tension, the lamination-theory
-    modulus of the porous stack."""
+    by its name). Returns ``{"stack", "fe", "mesh", "clt_modulus",
+    "short_beam"}``: the FE solve; under compression or tension, the
+    lamination-theory modulus of the porous stack; under ``'ilss'``, solved on
+    the stack's own D2344 specimen, its :func:`short_beam_shear`."""
     from porosity_fe import (
         MATERIALS,
         PlyStack,
@@ -1043,10 +1044,14 @@ def run_hybrid(result: dict, spec: str) -> dict:
         pf_kwargs["cluster_location"] = cfg["cluster_location"]
     Vp = cfg["Vp"] / 100.0
     pf = PorosityField(stack, Vp, **pf_kwargs)
-    plain = result["mesh"]
-    nz = _default_mesh_resolution(stack.n_plies, angles)[2]
-    mesh = CompositeMesh(pf, stack, plain.nx, plain.ny, nz, ply_angles=angles,
-                         **_cfg_plate(cfg))
+    beam = result["fe_loading"] == "ilss"
+    if beam:
+        mesh = CompositeMesh.for_ilss(pf, stack, ply_angles=angles)
+    else:
+        plain = result["mesh"]
+        nz = _default_mesh_resolution(stack.n_plies, angles)[2]
+        mesh = CompositeMesh(pf, stack, plain.nx, plain.ny, nz, ply_angles=angles,
+                             **_cfg_plate(cfg))
     kwargs: dict = dict(_fe_load_kwargs(result["fe_loading"]))
     thermal = result.get("fe_thermal") or {}
     if thermal.get("mode") == "combined":
@@ -1060,7 +1065,8 @@ def run_hybrid(result: dict, spec: str) -> dict:
     clt = (compute_degraded_clt_moduli(stack, angles, Vp, porosity_degradation=cfg.get(
                "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))["Ex"]
            if result["fe_loading"] in ("compression", "tension") else None)
-    return {"stack": stack, "fe": fe, "mesh": mesh, "clt_modulus": clt}
+    return {"stack": stack, "fe": fe, "mesh": mesh, "clt_modulus": clt,
+            "short_beam": short_beam_shear(fe, mesh) if beam else None}
 
 
 @st.cache_data(show_spinner=False, max_entries=4)

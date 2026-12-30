@@ -1404,6 +1404,15 @@ class TestFESolveOption:
         assert f'{loading}, uniform_spherical: stiffness knockdown' in capsys.readouterr().out
         doc = _strict_json(tmp_path / f'porosity_fe_{loading}_uniform_spherical_3pct.json')
         assert doc['stress_global']['n_elements'] != 30 * 10 * 4      # not the coupon
+        assert ('short_beam' in doc) == (loading == 'ilss')
+        if loading == 'ilss':
+            import jsonschema
+            jsonschema.validate(doc, _results_schema())
+            beam = doc['short_beam']
+            assert beam['span_mm'] == pytest.approx(4 * beam['thickness_mm'])
+            assert beam['interior_apparent_strength_MPa'] == pytest.approx(
+                0.75 * beam['interior_first_ply_failure_load_N']
+                / (beam['width_mm'] * beam['thickness_mm']))
 
     def test_layup_and_degradation_reach_the_solve(self, small_material, tmp_path,
                                                    monkeypatch, capsys):
@@ -2352,8 +2361,17 @@ class TestPliesOption:
         materials = doc['ply_stack']['materials']
         assert materials[1]['name'] is None and materials[1]['E11'] == 1.2e5
 
+    def test_cards_of_plies_that_differ_in_thickness(self, tmp_path, monkeypatch):
+        assert self._main(tmp_path, monkeypatch, '--quiet', '--plies',
+                          'T700_epoxy*2@0.1,T700_epoxy@0.4', '--layup', '[0]',
+                          '--material-cards', 'abaqus') == 0
+        text = (tmp_path / 'porosity_cards_uniform_spherical_2pct.inp').read_text()
+        assert [line.split(',')[0].split()[-1] for line in text.splitlines()
+                if 'PLY_' in line and line.startswith('**   ')] == ['0.1', '0.1', '0.4']
+
     @pytest.mark.parametrize("argv, message", [
         (['--plies', _SPEC], '--plies runs the FE path: give --fe'),
+        (['--plies', _SPEC, '--material-cards', 'abaqus'], 'the plies of one material'),
         (['--plies', _SPEC, '--fe', 'tension', '--material', 'T700_epoxy'],
          '--plies names its materials'),
         (['--plies', _SPEC, '--fe', 'tension', '--t-ply', '0.2'], 'does not take --t-ply'),

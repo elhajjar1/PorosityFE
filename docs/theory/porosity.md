@@ -51,6 +51,21 @@ a crack front and the interface onset strengths, read the unscaled field
 there ({meth}`CompositeMesh.field_porosity <porosity_fe.CompositeMesh.field_porosity>`),
 about $1.25\,\bar V_p$, so they do not depend on the mesh.
 
+**The strengths need several element layers per ply.** With one layer per ply (the
+default mesh) every node inside the laminate sits on an interface, so the `interface`
+profile comes out nearly even: only the two outer plies differ. The stiffness does not
+care; the first-ply-failure strength does. Share kept at 3 % voids, 8-ply T800/epoxy:
+
+| Element layers per ply | QI, compression: even | at the interfaces | at the midplane | UD short beam: even | at the interfaces | at the midplane |
+|---|---|---|---|---|---|---|
+| 1 | 0.836 | 0.892 | 0.982 | 0.745 | 0.717 | 0.555 |
+| 2 | 0.836 | 0.853 | 0.989 | 0.745 | 0.716 | 0.525 |
+| 4 | 0.836 | 0.823 | 0.992 | 0.745 | 0.695 | 0.516 |
+
+With one layer, voids at the interfaces even seem to help in compression. Use
+`nz = 4 * n_plies` or more to compare placements, and read the result as a sensitivity:
+no test here checks it ({doc}`../research`, "Where the voids are, and their shape").
+
 With that, the lower FE knockdown of interface penny porosity is the void
 shape, not the location: at 3 %, on a $12 \times 4 \times 24$ mesh, the compression
 knockdowns are 0.960 for uniform spherical voids, 0.962 for interface

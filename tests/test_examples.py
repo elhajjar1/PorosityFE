@@ -34,6 +34,7 @@ SCRIPTS = {
     'interface_penny.py': (['interface_penny_profile.png'], 'Compression KD:'),
     'discrete_voids.py': (['discrete_voids_scf.png'], 'SCF_compression='),
     'compute_degraded_clt_moduli.py': (['clt_degraded_moduli.png'], 'Ex/Ex0'),
+    'process_route.py': (['process_route.png'], 'Coefficient these five laminates support: 3.3'),
     'distribution_comparison.py': (['distribution_profiles.png',
                                     'distribution_fe_compare.png'], 'Finding:'),
 }
@@ -65,6 +66,17 @@ def test_example_runs(script, tmp_path, monkeypatch, capsys):
         path = tmp_path / name
         assert path.is_file() and path.stat().st_size > 0, name
         assert str(path) in out                      # it says where it wrote
+
+
+def test_process_route_matches_the_worked_example(tmp_path, monkeypatch, capsys):
+    """Every row of the page's table is the script's."""
+    _run('process_route.py', tmp_path, monkeypatch)
+    printed = re.findall(r'(\d+\.\d\d)  ?(\d\.\d{3})  (\S.*?)  +(?:(\d\.\d{3}) / (\d\.\d{3})|not measured)',
+                         capsys.readouterr().out)
+    page = (REPO / 'docs' / 'worked_example.md').read_text(encoding='utf-8')
+    rows = re.findall(r'^\| [^|]+ \| (\d+\.\d\d) % \| (\d\.\d{3}) \| ([^|]+) \| (?:not measured|(\d\.\d{3})) '
+                      r'\| ?(\d\.\d{3})? ?\|$', page, re.M)
+    assert len(rows) == 7 and rows == printed
 
 
 def _readme_block(title: str) -> dict[str, tuple[float, int]]:

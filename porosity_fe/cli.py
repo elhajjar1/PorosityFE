@@ -1070,7 +1070,6 @@ def _ply_stack_option(args: argparse.Namespace, materials: dict, custom_material
         ('--t-ply', args.t_ply is not None),
         ('--required-knockdown', args.required_knockdown is not None),
         ('--uq', args.uq), ('--plots', args.plots),
-        ('--material-cards', args.material_cards is not None),
         ('--buckling', args.buckling is not None),
         ('--delamination', delamination),
         ('the fatigue and environment options', durability)) if given]
@@ -1079,13 +1078,18 @@ def _ply_stack_option(args: argparse.Namespace, materials: dict, custom_material
             f"--plies runs the FE solve of a hybrid laminate; it does not take "
             f"{', '.join(conflicts)} (single-material analyses).")
     if args.fe is None and not fe_uq and args.envelope is None \
-            and args.progressive is None:
+            and args.progressive is None and args.material_cards is None:
         raise ValueError("--plies runs the FE path: give --fe, --fe-uq, "
-                         "--envelope and/or --progressive.")
+                         "--envelope, --progressive and/or --material-cards.")
     try:
-        return parse_ply_stack(args.plies, names)
+        stack = parse_ply_stack(args.plies, names)
     except ValueError as exc:
         raise ValueError(f"--plies: {exc}") from None
+    if args.material_cards is not None and stack.is_hybrid:
+        raise ValueError(
+            "--material-cards writes the plies of one material; the --plies stack "
+            "has several. Write the cards of each material on its own.")
+    return stack
 
 
 def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
@@ -1130,13 +1134,17 @@ def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
                else {'strength_degradation': strength_degradation}),
             **({} if failure_criterion is None
                else {'failure_criterion': failure_criterion})).solve(loading)
-        notch = None
+        notch = beam = None
         if open_hole:
             from .open_hole import open_hole_analysis
             notch = open_hole_analysis(result, mesh)
             criteria = {} if open_hole.get('d0') is None else {'d0': open_hole['d0']}
             FESolver.export_results(result, out_path, mesh=mesh, open_hole=notch,
                                     open_hole_criteria=criteria)
+        elif loading == 'ilss':
+            from .fe import short_beam_shear
+            beam = short_beam_shear(result, mesh)
+            FESolver.export_results(result, out_path, mesh=mesh, short_beam=beam)
         else:
             FESolver.export_results(result, out_path, mesh=mesh)
     finally:
@@ -1149,6 +1157,9 @@ def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
         if open_hole.get('d0') is not None:
             hole_text += (f", point-stress factor {notch.point_stress_factor(open_hole['d0']):.4f}"
                           f" at {open_hole['d0']:g} mm")
+    if beam is not None and beam.interior_apparent_strength is not None:
+        hole_text = (f"; short-beam strength {beam.interior_apparent_strength:.1f} MPa "
+                     f"(D2344, first ply failure in the shear spans)")
     modulus = result.effective_modulus
     return (f"  {loading}, {name}: stiffness knockdown {result.knockdown:.4f}"
             + ("" if modulus is None else f", effective modulus {modulus:.0f} MPa")
@@ -2206,7 +2217,8 @@ def main(argv: list[str] | None = None) -> int:
                 out_path = output_dir / f"porosity_cards_{name}_{Vp_label}{suffix}"
                 try:
                     logger.info("%s", _run_material_cards(
-                        args.material_cards, material, ply_angles, name, config,
+                        args.material_cards, material if stack is None else stack,
+                        ply_angles, name, config,
                         Vp, out_path, element=element,
                         porosity_degradation=degradation,
                         **({'strength_degradation': strength_rule}

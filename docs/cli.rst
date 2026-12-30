@@ -243,10 +243,11 @@ hole").
 ``NAME`` (or of the ``--material-file`` material, by its name) ``MM`` thick
 (default the material's ply thickness). ``--layup`` gives the angles, tiled
 to the plies. The run is FE only, ``--fe``, ``--fe-uq`` and/or
-``--envelope`` (with ``--open-hole`` if wanted): there is no empirical sweep, whose laws knock
+``--envelope`` (and, for plies of one material that differ in thickness only,
+``--material-cards``; with ``--open-hole`` if wanted): there is no empirical sweep, whose laws knock
 down one material's strength, and the single-material options
 (``--material``, ``--t-ply``, ``--required-knockdown``, ``--uq``,
-``--plots``, ``--material-cards``, ``--buckling``, ``--delamination``, the
+``--plots``, ``--buckling``, ``--delamination``, the
 fatigue and environment options) are refused. The FE JSON gains a
 ``ply_stack`` block (see :doc:`theory/fe`, "Hybrid laminates").
 

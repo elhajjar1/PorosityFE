@@ -93,6 +93,7 @@ in a tab of their own.
    :caption: User guide
 
    theory/index
+   worked_example
    cli
    examples
 

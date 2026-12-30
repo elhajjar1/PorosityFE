@@ -185,6 +185,23 @@ class ShortBeamShear:
     apparent_strength: float
     interior_apparent_strength: float | None
 
+    def summary(self) -> dict[str, float | None]:
+        """The values as a JSON-safe dictionary (mm, N, MPa); the
+        ``short_beam`` block of :meth:`FESolver.export_results`."""
+        def number(value: float | None) -> float | None:
+            return None if value is None or not math.isfinite(value) else float(value)
+        return {
+            'span_mm': self.span, 'width_mm': self.width, 'thickness_mm': self.thickness,
+            'load_width_mm': self.load_width, 'applied_load_N': self.applied_load,
+            'apparent_shear_MPa': self.apparent_shear,
+            'midplane_shear_MPa': self.midplane_shear,
+            'interior_peak_shear_MPa': number(self.interior_peak_shear),
+            'first_ply_failure_load_N': number(self.first_ply_failure_load),
+            'interior_first_ply_failure_load_N': number(self.interior_first_ply_failure_load),
+            'apparent_strength_MPa': number(self.apparent_strength),
+            'interior_apparent_strength_MPa': number(self.interior_apparent_strength),
+        }
+
 
 def _midplane_shear_at(mesh: CompositeMesh, tau_xz: np.ndarray, x: float) -> float:
     """Width-averaged element-mean ``tau_xz`` at mid-thickness and ``x``.

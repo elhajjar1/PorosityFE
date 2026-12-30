@@ -344,7 +344,8 @@ def _build_hybrid_expander(result: dict) -> None:
             "plies bottom to top as comma-separated blocks `NAME*COUNT@MM` (a preset "
             "name, or a custom material by its name; `*COUNT` and `@MM` optional, "
             "the thickness defaulting to the material's ply thickness). The layup "
-            "is tiled to the plies. One FE solve.")
+            "is tiled to the plies. Plies of one material may differ in thickness only. "
+            "Under ilss the stack gets its own short beam. One FE solve.")
         reason = hybrid_unavailable_reason(result)
         if reason is not None:
             st.info(reason)

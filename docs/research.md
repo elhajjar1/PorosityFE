@@ -490,6 +490,14 @@ A measured map comes in with `PorosityMap.from_csv` and `PorosityField.from_map`
   void contents up to 13 % where the laws were fitted up to 5 %. Part of that is
   probably counted twice, since the coupons behind the laws were not uniform
   either. The stiffness hardly depends on the arrangement.
+- **Where it was tried and did worse.** Zhu et al. (2026) saw the voids of their
+  vacuum-bag laminates between the plies and near mid-thickness. The short-beam
+  strengths of the five laminates span 12 %; the model gives 32 % with the voids spread
+  evenly, about 40 % at the interfaces and 50 % or more at the midplane. Each laminate is a
+  different mix of plies, so this is a hint, not a test.
+- **Mind the mesh.** Strengths with the voids at the interfaces need about four element
+  layers per ply; the default is one
+  ([Through-thickness profiles](theory/porosity.md#through-thickness-profiles)).
 - **What would move it.** Coupons scanned (C-scan or CT) before they are broken, so
   that the load and the place of failure can be set against the map, for patchy and
   even porosity of the same average.
@@ -564,7 +572,8 @@ The band itself is too narrow with the default scatters. The range meant to hold
 
 - With the default scatter of the inputs (10 % on the coefficient, 10 % on the
   void content, 5 % on the strength) as if it had been measured. It is assumed:
-  use your own. `fit_knockdown` gives the one of the coefficient for a laminate you
+  use your own. In one study panels made alike differed by 6 to 14 % in void content at
+  one place ({doc}`worked_example`). `fit_knockdown` gives the one of the coefficient for a laminate you
   have tested, and `'studies'` one for a laminate you have not.
 - In in-plane shear, or beyond 5 % voids: even the wider band is too narrow there.
 - As a basis for a design allowable.

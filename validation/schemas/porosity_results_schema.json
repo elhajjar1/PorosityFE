@@ -232,6 +232,12 @@
       },
       "required": ["hole_diameter_mm", "width_mm", "loading", "far_field_stress_MPa", "stress_concentration", "reference_stress_concentration", "distance_mm", "stress_ratio"]
     },
+    "short_beam": {
+      "type": "object",
+      "description": "Optional FE-field export block (FESolver.export_results(..., short_beam=...)), added in schema_version 1.3: ShortBeamShear.summary() of an 'ilss' solve, the ASTM D2344 short beam. span_mm, width_mm, thickness_mm, load_width_mm; applied_load_N; apparent_shear_MPa (0.75 P / (b h) at the applied load); midplane_shear_MPa (FE, quarter-span); interior_peak_shear_MPa; first_ply_failure_load_N and apparent_strength_MPa (anywhere in the model, so in the contact zone and mesh-dependent) and their interior_ counterparts in the shear spans (the short-beam strength D2344 would report if the specimen failed at first-ply failure). null where not finite. Written only when passed.",
+      "additionalProperties": {"type": ["number", "null"]},
+      "required": ["span_mm", "width_mm", "thickness_mm", "applied_load_N", "apparent_shear_MPa", "interior_apparent_strength_MPa"]
+    },
     "ply_stack": {
       "type": "object",
       "description": "Optional FE-field export block, added in schema_version 1.3: PlyStack.to_dict() of a hybrid laminate (a mesh built from a PlyStack), written whenever the mesh passed to export_results has one. n_plies; total_thickness_mm; thickness_mm and material_index (one per ply, bottom to top; material_index points into materials); materials (each distinct ply material: its preset name, or null for a custom one, and every MaterialProperties field).",
