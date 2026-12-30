@@ -994,7 +994,8 @@ MATERIALS = {
     ),
     # HTA 24k / EHkF 420 epoxy — Tenax HTA (Toho Tenax) high-tenacity
     # carbon fibre with a toughened aerospace epoxy system. Lamina
-    # properties from the Stamopoulos et al. (2016) baseline tabulation and
+    # properties typical of the class (Stamopoulos et al. 2016 measured
+    # E22 = 8.6 GPa and G12 = 4.4 GPa at 0.8 % voids) and
     # the Tenax HTA fibre datasheet (E_f ≈ 238 GPa). The matrix modulus
     # (E_m ≈ 3.4 GPa, nu_m ≈ 0.35) is a typical aerospace toughened-epoxy
     # value used in the absence of an EHkF 420 datasheet entry. Strengths

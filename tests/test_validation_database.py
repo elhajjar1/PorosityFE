@@ -2,6 +2,7 @@
 """Tests for validation dataset schema and loader."""
 
 import json
+import math
 import os
 import tempfile
 
@@ -65,14 +66,6 @@ def test_liu_2006_dataset_loads():
     assert data['material']['layup_name'] == '[0/90]3s'
 
 
-def test_stamopoulos_2016_dataset_loads():
-    from validation.validate_all import load_dataset
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'validation', 'datasets', 'stamopoulos_2016.json')
-    data = load_dataset(path)
-    assert len(data['properties']) == 6
-
-
 def test_ghiorse_1993_dataset_loads():
     from validation.validate_all import load_dataset
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -88,12 +81,21 @@ def test_ghiorse_1993_dataset_loads():
                            'flexural_modulus'}, 20),
     ('jeong_1997_tape', {'ilss'}, 4),
     ('jeong_1997_fabric', {'ilss'}, 4),
-    ('jeong_1997_pmr15', {'ilss'}, 5)])
+    ('jeong_1997_pmr15', {'ilss'}, 5),
+    ('bowles_1992', {'ilss'}, 24),
+    ('liu_2018', {'tensile_strength', 'tensile_modulus', 'transverse_tensile_strength',
+                  'transverse_tensile_modulus'}, 16),
+    ('liu_2018_md', {'tensile_strength', 'tensile_modulus'}, 6),
+    ('stamopoulos_2016', {'transverse_tensile_strength', 'transverse_tensile_modulus',
+                          'shear_strength', 'shear_modulus', 'flexural_modulus', 'ilss'}, 24)])
 def test_datasets_read_again_from_their_papers(name, properties, points):
-    """One file per material of the paper, one point per marker of its figures.
-    They replace files whose materials, void contents and values were not in
-    the papers; ``almeida_1994`` was removed, its paper has no interlaminar
-    shear strength against void content."""
+    """One file per material of the paper, one point per marker of its figures or
+    row of its tables. They replace files whose void contents and values were not
+    in the papers (``stamopoulos_2016`` held the losses of the paper's Table 1,
+    which its own figures and text contradict). Four files were removed:
+    the papers of ``almeida_1994``, ``wang_2022`` and ``wen_2023`` do not measure
+    the properties against void content, and that of ``zhang_peek_2025``
+    computes them."""
     from validation.validate_all import load_dataset
     folder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                           'validation', 'datasets')
@@ -105,8 +107,9 @@ def test_datasets_read_again_from_their_papers(name, properties, points):
         assert p['normalized_values'][0] == 1.0
         if 'absolute_values_MPa' in p:
             mpa = p['absolute_values_MPa']
-            assert [v / mpa[0] for v in mpa] == pytest.approx(p['normalized_values'], abs=1e-3)
-    for old in ('almeida_1994', 'jeong_1997', 'olivier_1995'):
+            assert [v / mpa[0] for v in mpa] == pytest.approx(p['normalized_values'], abs=1.5e-3)
+    for old in ('almeida_1994', 'jeong_1997', 'olivier_1995', 'wang_2022', 'wen_2023',
+                'zhang_peek_2025'):
         assert not os.path.exists(os.path.join(folder, f'{old}.json'))
 
 
@@ -116,46 +119,6 @@ def test_tang_1987_dataset_loads():
                         'validation', 'datasets', 'tang_1987.json')
     data = load_dataset(path)
     assert 'ilss' in data['properties']
-
-
-def test_bowles_1992_dataset_loads():
-    from validation.validate_all import load_dataset
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'validation', 'datasets', 'bowles_1992.json')
-    data = load_dataset(path)
-    assert 'ilss' in data['properties']
-
-
-def test_liu_2018_dataset_loads():
-    from validation.validate_all import load_dataset
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'validation', 'datasets', 'liu_2018.json')
-    data = load_dataset(path)
-    assert 'tensile_strength' in data['properties']
-
-
-def test_zhang_peek_2025_dataset_loads():
-    from validation.validate_all import load_dataset
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'validation', 'datasets', 'zhang_peek_2025.json')
-    data = load_dataset(path)
-    assert 'transverse_tensile_strength' in data['properties']
-
-
-def test_wen_2023_dataset_loads():
-    from validation.validate_all import load_dataset
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'validation', 'datasets', 'wen_2023.json')
-    data = load_dataset(path)
-    assert 'compression_strength' in data['properties']
-
-
-def test_wang_2022_dataset_loads():
-    from validation.validate_all import load_dataset
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                        'validation', 'datasets', 'wang_2022.json')
-    data = load_dataset(path)
-    assert 'tensile_strength' in data['properties']
 
 
 def test_resolve_material_from_dataset():
@@ -249,7 +212,6 @@ def test_summarize_mae_returns_both_weightings():
 
 def test_summarize_mae_handles_empty():
     from validation.validate_all import summarize_mae
-    import math
     s = summarize_mae({})
     assert s['n_entries'] == 0
     assert s['n_points'] == 0
@@ -422,34 +384,20 @@ def test_transverse_tensile_strength_is_routed_to_transverse_tension_mode():
 
 def test_transverse_tensile_strength_predicts_in_run_all():
     """Datasets with transverse_tensile_strength must now produce a real MAE
-    (no longer skipped — see issue #35).  The MAE must be below the
-    fiber-dominated baseline that the longitudinal-tension misrouting
-    produced (~14.5% average across the 3 datasets)."""
+    (no longer skipped — see issue #35), with the coefficient of its own mode."""
     from validation.validate_all import run_all_datasets
     results = run_all_datasets()
 
-    datasets_with_transverse = ['zhang_peek_2025', 'liu_2018', 'stamopoulos_2016']
-    for ds_name in datasets_with_transverse:
-        if ds_name not in results:
-            continue  # dataset might not be present in all environments
-        ds = results[ds_name]
-        if 'transverse_tensile_strength' not in ds:
-            continue
-        entry = ds['transverse_tensile_strength']
-        assert 'skipped' not in entry, (
-            f"{ds_name}/transverse_tensile_strength is no longer expected to be "
-            f"skipped after #35, but got: {entry}"
-        )
-        assert 'mae' in entry, (
-            f"{ds_name}/transverse_tensile_strength should produce an MAE; got: {entry}"
-        )
-        # The matrix-dominated mode must beat the broken longitudinal-tension
-        # MAE (Liu 15.1%, Stamopoulos 5.4%, Zhang 22.9% — pre-fix baselines).
-        assert entry['mae'] < 16.0, (
-            f"{ds_name}/transverse_tensile_strength MAE {entry['mae']:.2f}% "
-            f"unexpectedly large; the matrix-dominated mode should beat the "
-            f"longitudinal-tension misrouting."
-        )
+    # The matrix-dominated mode: its own coefficient (10.0), not that of
+    # longitudinal tension (3.9). The error is no test of the routing: on the
+    # measured points of these papers the tension coefficient comes closer.
+    for ds_name in ('aratama_2019', 'liu_2018', 'olivier_1995_t2h', 'stamopoulos_2016'):
+        entry = results[ds_name]['transverse_tensile_strength']
+        assert 'skipped' not in entry and entry['mae'] > 0.0
+        vp = [v / 100.0 for v in entry['vp_pcts']]
+        base = vp[entry['baseline'].index(True)]
+        assert entry['predicted'] == pytest.approx(
+            [math.exp(-10.0 * (v - base)) for v in vp], rel=1e-9), ds_name
 
 
 def test_predict_strength_runs_for_transverse_tensile():
@@ -490,14 +438,15 @@ def test_predict_strength_runs_for_transverse_tensile():
 # 20 strength entries moved (17 better; olivier_1995:ilss,
 # stamopoulos_2016:ilss and stamopoulos_2016:transverse_tensile_strength
 # worse), the 15 modulus / cross-ply entries are bit-identical. The entries of
-# Jeong 1997, Liu 2006 and Olivier 1995 are those of the data read again from
-# the papers (2026-12-30): new data, the same model.
+# Jeong 1997, Liu 2006, Olivier 1995, Bowles 1992, Liu 2018 and Stamopoulos
+# 2016 are those of the data read again from the papers (2026-12-30): new data,
+# the same model.
 # ---------------------------------------------------------------------------
 
 _MAE_BASELINES = {
     ('aratama_2019', 'transverse_tensile_modulus'): 6.919,
     ('aratama_2019', 'transverse_tensile_strength'): 17.173,
-    ('bowles_1992', 'ilss'): 1.977,
+    ('bowles_1992', 'ilss'): 24.341,
     ('cinquin_2007_qi', 'compression_modulus'): 1.77,
     ('cinquin_2007_qi', 'compression_strength'): 21.261,
     ('cinquin_2007_shear', 'shear_modulus'): 6.927,
@@ -515,10 +464,12 @@ _MAE_BASELINES = {
     ('jeong_1997_tape', 'ilss'): 2.441,
     ('liu_2006', 'flexural_modulus'): 16.757,
     ('liu_2006', 'tensile_modulus'): 2.131,
-    ('liu_2018', 'tensile_modulus'): 0.259,
-    ('liu_2018', 'tensile_strength'): 1.766,
-    ('liu_2018', 'transverse_tensile_modulus'): 0.844,
-    ('liu_2018', 'transverse_tensile_strength'): 4.025,
+    ('liu_2018', 'tensile_modulus'): 3.722,
+    ('liu_2018', 'tensile_strength'): 7.368,
+    ('liu_2018', 'transverse_tensile_modulus'): 6.215,
+    ('liu_2018', 'transverse_tensile_strength'): 16.862,
+    ('liu_2018_md', 'tensile_modulus'): 2.721,
+    ('liu_2018_md', 'tensile_strength'): 6.426,
     ('nettles_2013', 'compression_strength'): 8.927,
     ('olivier_1995_r922', 'flexural_modulus'): 11.71,
     ('olivier_1995_r922', 'ilss'): 9.606,
@@ -535,24 +486,16 @@ _MAE_BASELINES = {
     ('rojek_2019', 'tensile_strength'): 11.618,
     ('saenz_castillo_2019', 'shear_modulus'): 5.179,
     ('saenz_castillo_2019', 'shear_strength'): 9.233,
-    ('stamopoulos_2016', 'flexural_modulus'): 1.666,
-    ('stamopoulos_2016', 'ilss'): 4.897,
-    ('stamopoulos_2016', 'shear_modulus'): 16.785,
-    ('stamopoulos_2016', 'shear_strength'): 3.742,
-    ('stamopoulos_2016', 'transverse_tensile_modulus'): 4.457,
-    ('stamopoulos_2016', 'transverse_tensile_strength'): 5.916,
+    ('stamopoulos_2016', 'flexural_modulus'): 7.707,
+    ('stamopoulos_2016', 'ilss'): 5.698,
+    ('stamopoulos_2016', 'shear_modulus'): 16.97,
+    ('stamopoulos_2016', 'shear_strength'): 3.003,
+    ('stamopoulos_2016', 'transverse_tensile_modulus'): 4.184,
+    ('stamopoulos_2016', 'transverse_tensile_strength'): 4.977,
     ('tang_1987', 'flexural_modulus'): 7.034,
     ('tang_1987', 'ilss'): 4.78,
     ('tang_1987', 'tensile_strength'): 4.136,
     ('uhl_1988', 'compression_strength'): 8.655,
-    ('wang_2022', 'tensile_modulus'): 1.254,
-    ('wang_2022', 'tensile_strength'): 5.02,
-    ('wen_2023', 'compression_strength'): 4.538,
-    ('wen_2023', 'ilss'): 1.849,
-    ('wen_2023', 'shear_strength'): 7.622,
-    ('wen_2023', 'tensile_strength'): 0.796,
-    ('zhang_peek_2025', 'transverse_tensile_modulus'): 4.597,
-    ('zhang_peek_2025', 'transverse_tensile_strength'): 14.832,
 }
 
 
@@ -646,8 +589,8 @@ def test_run_one_dataset_is_picklable():
 def test_headline_mae_pinned(_all_results):
     from validation.validate_all import summarize_mae
     s = summarize_mae(_all_results)
-    assert s['n_entries'] == 58
-    assert s['n_points'] == 370
+    assert s['n_entries'] == 52
+    assert s['n_points'] == 352
     assert {(d, p) for d, r in _all_results.items() for p in r
             if p not in ('G_Ic', 'G_IIc')} == set(_MAE_BASELINES)
     # Baseline points (normalized to 1, predicted exactly) are left out of
@@ -662,9 +605,11 @@ def test_headline_mae_pinned(_all_results):
     # and the compression modulus of 2026-12 (#221), most of whose points lie
     # beyond the 5 % voids the laws are calibrated to; 7.554 / 9.843 over 52
     # entries and 356 points before the data of Jeong 1997, Liu 2006 and
-    # Olivier 1995 were read again from the papers and almeida_1994 removed.
-    assert s['property_weighted_mae'] == pytest.approx(9.524, abs=0.05)
-    assert s['point_weighted_mae'] == pytest.approx(11.271, abs=0.05)
+    # Olivier 1995 were read again from the papers and almeida_1994 removed;
+    # 9.524 / 11.271 over 58 and 370 before the same was done for Bowles 1992,
+    # Liu 2018 and Stamopoulos 2016 and three more files were removed.
+    assert s['property_weighted_mae'] == pytest.approx(11.072, abs=0.05)
+    assert s['point_weighted_mae'] == pytest.approx(13.238, abs=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -773,7 +718,6 @@ def test_cinquin_2007_datasets():
 def test_uhl_1988_dataset():
     """Fig. 5 read from the scan; the read points follow the printed fit
     (A = 84893 psi, B = -0.0314 per %) within 0.3 %."""
-    import math
     from validation.validate_all import load_dataset
     data = load_dataset(os.path.join(_DATASETS_DIR, 'uhl_1988.json'))
     block = data['properties']['compression_strength']
@@ -830,7 +774,6 @@ def test_toughness_keys_are_mapped():
 
 
 def test_predict_toughness_follows_the_law():
-    import math
     from validation.validate_all import predict_toughness
     ds = _toughness_dataset()
     pred, band = predict_toughness(ds, 'G_Ic', [0.5, 2.0, 4.0])
@@ -873,7 +816,7 @@ def test_run_all_includes_toughness_apart_from_the_headline(_all_results):
     assert tough['point_weighted_mae'] == pytest.approx(25.397, abs=0.01)
     # The strength / modulus headline does not see them.
     s = summarize_mae(_all_results)
-    assert (s['n_entries'], s['n_points']) == (58, 370)
+    assert (s['n_entries'], s['n_points']) == (52, 352)
 
 
 def test_summaries_split_by_property_key():
@@ -981,5 +924,5 @@ def test_report_has_a_separate_toughness_section(_all_results, tmp_path):
     assert '| russell_street_1982 | G_Ic | mixed | insert | 2 | 14.20 |' in tail
     assert '| russell_street_1982 | G_IIc | initiation | insert | 1 | 33.16 |' in tail
     assert '| vorobyev_2020 | G_Ic | initiation | insert | 2 | 76.29 |' in tail
-    assert 'Property-weighted: **9.52%**' in head
+    assert 'Property-weighted: **11.07%**' in head
     assert 'not an independent validation' in tail

@@ -124,3 +124,29 @@ Tension is treated as fiber-dominated and always returns 1. Compression,
 shear, ILSS and transverse tension get the full ratio. Compression is
 included because fiber microbuckling depends on the matrix shear
 stiffness; this is conservative for a fiber-failure mode.
+
+**Against one set of hot tests.** Wen et al. (2023)[^wen] tested a unidirectional T700/TDE-85 epoxy
+($T_{g,\text{dry}}$ = 187 °C) at 23, 70, 120 and 170 °C. Share of the strength at 23 °C kept, read from
+their figures (about 1 % of the 23 °C value), beside the factor for dry coupons:
+
+| | 70 °C | 120 °C | 170 °C |
+|---|---|---|---|
+| Factor | 0.84 | 0.64 | 0.32 |
+| Interlaminar shear | 0.70 | 0.46 | 0.15 |
+| Compression along the fibres | 0.39 | | |
+| In-plane shear | 1.07 | 0.94 | 0.66 |
+| Transverse tension | 0.98 | 0.87 | 0.84 |
+| Tension along the fibres (factor 1) | 0.82 | 0.65 | 0.29 |
+
+```{warning}
+On this material the factor is **unsafe in interlaminar shear, in compression and, near
+$T_g$, in tension along the fibres**: the coupons lost more than it says, already at 70 °C. It is
+too severe in in-plane shear and transverse tension. One square root cannot describe these modes
+together. This is one material with at least three coupons per condition and an unstated moisture
+content, so it does not give a better law; use tests of your own laminate at temperature.
+```
+
+Porosity was measured in that paper too, but only on pieces of the broken coupons, so it says nothing
+about what voids cost, and the paper is not in the validation database.
+
+[^wen]: Wen, J., Wu, Y., Hou, X., Yan, M., Xiao, Y. (2023). Effect of high temperature on mechanical properties and porosity of carbon fiber/epoxy composites. Journal of Reinforced Plastics and Composites 42(19-20), 990-1005, doi:10.1177/07316844221143747. Figs. 3, 6, 9, 15 and 18.

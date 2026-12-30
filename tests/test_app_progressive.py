@@ -127,7 +127,7 @@ def test_uncertainty_panel_takes_the_scatter_between_studies():
     assert not panel.exception
     wide = [float(m.value) for m in panel.metric]
     assert wide[0] < narrow[0] and wide[2] > narrow[2]
-    assert any("between the published studies: 0.37" in c.value for c in panel.caption)
+    assert any("between the published studies: 0.43" in c.value for c in panel.caption)
 
 
 def test_a_mode_without_a_plain_coupon_says_so():

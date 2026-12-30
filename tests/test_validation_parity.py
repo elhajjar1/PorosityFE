@@ -162,7 +162,7 @@ def small_run(tmp_path_factory):
     """Two bundled datasets (strength and modulus; toughness) through both
     paths."""
     ds = tmp_path_factory.mktemp('parity_datasets')
-    for name in ('wen_2023.json', 'olivier_2007.json'):
+    for name in ('stamopoulos_2016.json', 'olivier_2007.json'):
         shutil.copy(DATASETS / name, ds / name)
     return ds, va.run_all_datasets(str(ds)), va.run_all_datasets_fe(str(ds))
 

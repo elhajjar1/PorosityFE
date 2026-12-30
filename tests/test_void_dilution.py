@@ -260,11 +260,11 @@ class TestAgainstMeasuredModuli:
         return {prop: np.mean(v, axis=0) for prop, v in found.items()}
 
     @pytest.mark.parametrize('prop, isotropic, diluted, nothing', [
-        ('flexural_modulus', 11.61, 9.11, 11.74), ('tensile_modulus', 2.79, 1.33, 3.00),
+        ('flexural_modulus', 12.63, 10.12, 12.76), ('tensile_modulus', 3.06, 2.31, 3.47),
         ('compression_modulus', 7.65, 1.77, 9.10),
         # Where the matrix carries the load 'isotropic' is the closer of the two, and
         # across the fibres 'diluted' is further off than assuming no effect.
-        ('transverse_tensile_modulus', 3.61, 5.75, 4.74), ('shear_modulus', 9.19, 9.63, 11.40)])
+        ('transverse_tensile_modulus', 2.11, 7.31, 4.20), ('shear_modulus', 9.13, 9.69, 11.34)])
     def test_pinned(self, errors, prop, isotropic, diluted, nothing):
         assert errors[prop] == pytest.approx([isotropic, diluted, nothing], abs=0.006)
 

@@ -8,7 +8,8 @@ from validation import validate_all as va
 
 ROOT = Path(__file__).resolve().parent.parent
 REGISTER = va.load_dataset_register()
-SOURCES = {'checked', 'not checked', 'does not match', 'removed'}
+SOURCES = {'checked', 'not checked', 'does not match', 'removed', 'held back'}
+OUTSIDE = ('removed', 'held back')
 
 
 def _letter(i):
@@ -21,13 +22,13 @@ def test_letters_run_in_order_and_every_dataset_has_one():
     assert len(set(names)) == len(names)
     assert {e['source'] for e in REGISTER} <= SOURCES
     files = {p.stem for p in (ROOT / 'validation' / 'datasets').glob('*.json')}
-    assert files == {e['dataset'] for e in REGISTER if e['source'] != 'removed'}
+    assert files == {e['dataset'] for e in REGISTER if e['source'] not in OUTSIDE}
 
 
 def test_a_letter_does_not_move():
     """The first ones registered, on 2026-12-30. A change here gives a letter
     that was used in a report to another dataset."""
-    assert {e['letter']: e['dataset'] for e in REGISTER[:35]} == {
+    assert {e['letter']: e['dataset'] for e in REGISTER[:37]} == {
         'A': 'aratama_2019',
         'B': 'bowles_1992',
         'C': 'cinquin_2007_qi',
@@ -63,6 +64,8 @@ def test_a_letter_does_not_move():
         'AG': 'olivier_2007',
         'AH': 'russell_street_1982',
         'AI': 'vorobyev_2020',
+        'AJ': 'hao_2025',
+        'AK': 'liu_2018_md',
     }
 
 
@@ -88,7 +91,7 @@ def test_report(tmp_path):
     text = Path(path).read_text(encoding='utf-8')
     for e in REGISTER:
         assert (f"| {e['letter']} | {e['dataset']} | {e['source']} |" in text) == \
-            (e['source'] != 'removed')
+            (e['source'] not in OUTSIDE)
     # A folder of the user's own has no letters and no empty table.
     assert va._register_report_lines({'mine_2027': {}}) == []
 
