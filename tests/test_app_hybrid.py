@@ -86,8 +86,31 @@ def test_rejects_a_longer_layup(result):
         app_runners.run_hybrid(result, "glass_epoxy, T700_epoxy")
 
 
+def test_the_short_beam_of_a_stack():
+    """Thick and thin plies of one material on their own D2344 specimen."""
+    from porosity_fe import CompositeMesh, FESolver, PorosityField, parse_ply_stack, short_beam_shear
+    result = app_runners.run_analysis(_cfg(loading_mode="ilss", angles=[0.0]))
+    assert app_runners.hybrid_unavailable_reason(result) is None
+    spec = "T700_epoxy*2@0.1, T700_epoxy@0.3, T700_epoxy@0.1"
+    out = app_runners.run_hybrid(result, spec)
+    stack = parse_ply_stack(spec, MATERIALS)
+    field = PorosityField(stack, 0.03)
+    mesh = CompositeMesh.for_ilss(field, stack, ply_angles=[0.0])
+    beam = short_beam_shear(FESolver(mesh, stack, field, ply_angles=[0.0]).solve("ilss"), mesh)
+    assert out["short_beam"] == beam and out["mesh"].L_z == pytest.approx(0.6)
+    rows, caption = app_summaries.hybrid_summary(out, result["fe_field"])
+    values = {label: value for label, value, _ in rows}
+    assert values["Apparent ILSS at FPF"] == f"{beam.interior_apparent_strength:.1f} MPa"
+    assert "First-ply failure load factor" not in values and "short beam (span 4h)" in caption
+    # The contact stresses under the nose and at the supports are left out.
+    _, fi, _ = app_summaries.hybrid_layer_failure(out)
+    assert fi.max() == pytest.approx(out["fe"].interior_max_failure_index, rel=1e-9)
+    assert fi.max() < out["fe"].max_failure_index
+    app_plots.plt.close(app_plots.plot_hybrid(out))
+
+
 @pytest.mark.parametrize("overrides, text", [
-    ({"loading_mode": "ilss"}, "compression, tension or shear"),
+    ({"loading_mode": "flexure_3pt"}, "or the short beam (ilss)"),
     ({"thermal_mode": "thermal_only", "delta_T": -100.0,
       "material_name": "AS4_3501_6_epoxy"}, "thermal-only"),
 ])

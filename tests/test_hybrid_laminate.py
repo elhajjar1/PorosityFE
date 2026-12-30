@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -800,3 +801,22 @@ class TestSpecimensAndTools:
         with pytest.raises(ValueError, match="different materials"):
             refinement_study(_SPECIMEN_STACK, 0.02, 'tension',
                              resolutions=[(4, 2, 3), (8, 4, 3)])
+
+
+class TestLayersOfUnequalPlies:
+    STACK = PlyStack([CARBON] * 4, thicknesses=[0.1, 0.1, 0.3, 0.1])
+
+    def _mesh(self, stack, nz):
+        return CompositeMesh(PorosityField(stack, 0.02), stack, 3, 2, nz)
+
+    def test_a_layer_over_a_thick_and_a_thin_ply_warns_once(self):
+        with pytest.warns(UserWarning, match='layer 1 spans plies 2 to 3, of different thickness') as w:
+            self._mesh(self.STACK, 2)
+        assert sum('different thickness' in str(m.message) for m in w) == 1
+
+    def test_layers_of_their_own_do_not(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            self._mesh(self.STACK, 4)
+            self._mesh(self.STACK, 8)
+            self._mesh(PlyStack([CARBON] * 4), 2)                 # equal plies: as before

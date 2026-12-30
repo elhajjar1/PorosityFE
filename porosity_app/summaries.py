@@ -1210,9 +1210,14 @@ def _stack_names(stack) -> list[str]:
 
 def hybrid_layer_failure(out: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """``(z_mid, max failure index, material id)`` of every element layer of a
-    hybrid run (:func:`~porosity_app.runners.run_hybrid`), bottom to top."""
+    hybrid run (:func:`~porosity_app.runners.run_hybrid`), bottom to top. On
+    the short beam, over the shear spans clear of the supports and the nose."""
     mesh, fe = out["mesh"], out["fe"]
-    fi = np.asarray(fe.per_element_failure_index, dtype=float).reshape(mesh.nz, -1)
+    fi = np.asarray(fe.per_element_failure_index, dtype=float)
+    if out.get("short_beam") is not None:
+        from porosity_fe.fe.short_beam import interior_element_mask
+        fi = np.where(interior_element_mask(mesh, mesh.ilss_geometry), fi, 0.0)
+    fi = fi.reshape(mesh.nz, -1)
     z = np.asarray(mesh.nodes, dtype=float)[:mesh.n_structured_nodes, 2]
     layers = np.unique(np.round(z, 12))
     ids = np.asarray(mesh.elem_material_ids).reshape(mesh.nz, -1)[:, 0]
@@ -1239,8 +1244,15 @@ def hybrid_summary(out: dict, plain_fe=None) -> tuple[list, str]:
                      "sits a little below it, by the free-edge effect of a finite width."))
     rows.append(("Stiffness knockdown", f"{fe.knockdown:.4f}",
                  "Against the same hybrid without voids."))
+    beam = out.get("short_beam")
     fpf = fe.first_ply_failure_load_factor
-    if fpf is not None and math.isfinite(fpf):
+    if beam is not None:
+        rows.append(("Apparent ILSS at FPF",
+                     _fmt_value(beam.interior_apparent_strength, "{:.1f} MPa"),
+                     "0.75 × (first-ply-failure load in the shear spans) / (b h): the "
+                     "short-beam strength D2344 would report for this stack if it failed "
+                     f"at first-ply failure ({_strength_rule_text(fe)})."))
+    elif fpf is not None and math.isfinite(fpf):
         plain = getattr(plain_fe, "first_ply_failure_load_factor", None)
         rows.append(("First-ply failure load factor", f"{fpf:.4g}",
                      "Each element against its own material's strengths "
@@ -1255,7 +1267,9 @@ def hybrid_summary(out: dict, plain_fe=None) -> tuple[list, str]:
     caption = (
         f"Hybrid laminate of {stack.n_plies} plies, {stack.total_thickness:g} mm: "
         f"{stack.spec} (bottom to top), with the analysis' layup, porosity, load and "
-        f"in-plane mesh, one element layer per ply. Every element takes its ply's "
-        f"stiffness, porosity micromechanics and strengths. The empirical knockdown "
-        f"laws act on one material's strength, so a hybrid has an FE result only.")
+        + ("its own ASTM D2344 short beam (span 4h)" if beam is not None
+           else "in-plane mesh")
+        + ", one element layer per ply. Every element takes its ply's "
+        "stiffness, porosity micromechanics and strengths. The empirical knockdown "
+        "laws act on one material's strength, so a hybrid has an FE result only.")
     return rows, caption

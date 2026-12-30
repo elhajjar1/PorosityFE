@@ -36,6 +36,9 @@ Gallery
   Explicit :class:`~porosity_fe.VoidGeometry` ellipsoids layered
   on top of a low-uniform background; visualises the stress-concentration
   field around one void.
+* ``examples/process_route.py`` --
+  Seven laminates from their process route to a predicted and a measured
+  short-beam strength (:doc:`worked_example`).
 * ``examples/distribution_comparison.py`` --
   Uniform, clustered and interface porosity side by side: the empirical
   knockdowns (the same, from the mean Vp) against the FE knockdowns,

@@ -12,6 +12,19 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **From the study of Zhu et al. (2026)**, vacuum-bag laminates of thick and thin plies.
+  - **Worked example** from process route to void content, knockdown, suggested path and
+    measured strength (docs page, `examples/process_route.py`). The law is too severe on
+    these laminates: 33 % lost where they lost 12 %.
+  - **Plies of one material and different thickness**: `material_cards` and
+    `--plies ... --material-cards` take them, the app's stack panel solves their short
+    beam, and a mesh whose element layers span a thick and a thin ply warns.
+  - **Short-beam strength in the results file**: `--fe ilss` writes a `short_beam` block
+    (`FESolver.export_results(short_beam=)`, `ShortBeamShear.summary`) and prints it.
+  - **App limits**: void content up to 25 % (15 before), plies up to 1 mm (0.5). The
+    uncited "typical range" of void contents is replaced by cited values.
+  - **Documented**: strengths with the voids at the interfaces depend on the element
+    layers per ply, up to changing sign against evenly spread voids.
 - **More tests of porous laminates, and a less flattering score.** Eight strength and
   modulus datasets from five open-access papers and a NASA report, and the compression
   modulus of `cinquin_2007_qi` (issue #221). The database has 25 strength and modulus
@@ -1954,6 +1967,8 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **`ply_porosities` misplaced the voids of plies of different thickness.** In a
+  `PlyStack` it took every ply at the mean thickness. Plies of one thickness are unchanged.
 - **The cloud-session start hook left Python unable to import the package.**
   `.claude/hooks/session-start.sh` installed CI's lint pin `numpy<2` into the
   environment that runs the tests; SciPy now needs NumPy 2, so

@@ -1505,11 +1505,14 @@ class CompositeMesh:
         return x
 
     def _check_stack_layers(self, nz: int) -> None:
-        """Refuse element layers that span plies of different materials.
+        """Refuse element layers that span plies of different materials, and
+        warn of layers that span plies of different thickness.
 
         Element layer ``k`` covers plies ``k n / nz`` to
         ``(k + 1) n / nz`` (ply units, ``n`` plies); it takes the ply at
         its centroid, so plies of another material inside it would be lost.
+        In a one-material stack nothing is lost, but such a layer blurs a
+        thick and a thin ply (their angles, and the voids between them).
         """
         stack = self.ply_stack
         assert stack is not None
@@ -1524,6 +1527,20 @@ class CompositeMesh:
                     f"{n}-ply stack, element layer {k} spans plies {first} to "
                     f"{last}, of different materials. Use nz = k * {n} so every "
                     f"ply has element layers of its own.")
+        if stack.uniform_thickness:
+            return
+        t = stack.thicknesses
+        for k in range(nz):
+            first = k * n // nz
+            last = -(-(k + 1) * n // nz) - 1
+            if np.ptp(t[first:last + 1]) > 1e-9 * float(t[first]):
+                warnings.warn(
+                    f"CompositeMesh: with nz={nz} element layers for the "
+                    f"{n}-ply stack, element layer {k} spans plies {first} to "
+                    f"{last}, of different thickness. Use nz = k * {n} so every "
+                    f"ply has element layers of its own.",
+                    UserWarning, stacklevel=4)
+                return
 
     def _layer_z(self) -> np.ndarray:
         """``(nz + 1,)`` heights of the node layers (mm).
