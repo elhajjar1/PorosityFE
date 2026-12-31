@@ -103,16 +103,16 @@ Theory: [Empirical strength knockdown](theory/empirical.md#calibrated-coefficien
 ## Ply and laminate stiffness
 
 **What it gives.** The elastic constants of a porous ply, and the tensile, compressive,
-transverse and shear moduli of a laminate made of it. The voids
-soften the matrix (Mori-Tanaka) and thicken the ply, whose fibres then fill less
-of it; the ply follows from the matrix and the fibres, and lamination theory adds up
+transverse and shear moduli of a laminate made of it. The voids are long, run along the fibres,
+are wider than high and thicken the ply; lamination theory adds up
 the plies. The moduli are those of the porous laminate at its own thickness, as a test
-measures them ([Diluted fibres](theory/micromechanics.md#diluted-fibres-the-default)).
+measures them ([Long voids in the ply](theory/micromechanics.md#long-voids-in-the-ply-the-default)).
 
 ```python
 from porosity_fe import compute_degraded_clt_moduli, degraded_ply
 
-degraded_ply(material, 0.03).retention['E22']          # 0.893
+degraded_ply(material, 0.03).retention['E22']          # 0.951
+degraded_ply(material, 0.03, void_shape=(10, 2, 1))    # voids twice as wide as high
 compute_degraded_clt_moduli(material, angles, 0.03)    # Ex, Ey, Gxy in MPa
 ```
 
@@ -121,21 +121,18 @@ compute_degraded_clt_moduli(material, angles, 0.03)    # Ex, Ey, Gxy in MPa
 | Modulus | Sets of tests | Error | Error of assuming no effect |
 |---|---|---|---|
 | Tensile | 5 | 2.3 % | 3.5 % |
-| Compressive | 1 | 1.8 % | 9.1 % |
-| Transverse tensile | 4 | 7.3 % | 4.2 % |
-| Shear | 3 | 9.7 % | 11.3 % |
+| Compressive | 1 | 2.6 % | 9.1 % |
+| Transverse tensile | 4 | 1.7 % | 4.2 % |
+| Shear | 3 | 9.5 % | 11.3 % |
 
 With `porosity_degradation='isotropic'`, for voids that replace resin (the default
-before version 1.3), they are 3.1, 7.6, 2.1 and 9.1 %: further off along the fibres,
-closer in the transverse and shear moduli. The transverse modulus does not meet the rule
-of this page with the default: it is further off than assuming no effect. Cells with every fibre, the resin
-and a void wider than the fibres meshed one by one agree with the default within 0.02
-on the fibre and transverse moduli up to 6 % voids; in shear the default loses 0.06
-more there.
+before version 1.3), they are 3.1, 7.6, 2.1 and 9.1 %. With `'diluted'`, voids in the resin that thicken the plies,
+they are 2.3, 1.8, 7.3 and 9.7 %: further off across the fibres than assuming no effect.
 
-The estimate of the porous matrix was also checked against a finite-element
-model of a regular array of spherical voids: the bulk and shear moduli agree
-within 1 % up to 10 % voids.
+Cells with every fibre, the resin
+and a void wider than the fibres meshed one by one agree with the default within 0.02
+on the fibre, transverse and in-plane shear moduli up to 6 % voids, and within 0.04 on the shear moduli through the
+thickness.
 
 **Where not to use it.**
 
@@ -144,16 +141,19 @@ within 1 % up to 10 % voids.
   thickness.
 - For the flexural modulus, most of whose loss the model misses: see
   [Flexural modulus and the flexure specimens](research.md#flexural-modulus-and-the-flexure-specimens).
-- For the transverse modulus without your own data: the model takes too much off it in all
-  four sets, by far in the three that go beyond 5 % voids; `porosity_degradation='isotropic'` is 2.1 % off. The shear modulus beats assuming no effect by little, and the sets disagree. In shear one (Stamopoulos et al. 2016) lost
-  21 % at 3.4 % voids where the model loses 9 %, and another (Cinquin et al. 2007) 7 %
-  at 5.9 % voids where it loses 18 %. Across the fibres Aratama et al. (2019)
-  measured a loss of 11 % at 7.1 % voids where it loses 23 %, and Olivier et al. (1995) one of
-  7 % at 10.3 % voids where it loses 32 %.
-- For the stiffness through the thickness. Two ultrasonic studies found a loss
-  1.4 to 1.8 times the one the model gives at 6.5 to 7.1 % voids.
+- For the shear modulus without your own data. It does not meet the rule of this page: the model is a little
+  closer than assuming no effect, but takes 2.6 % off on average where the tests lost 9.6 %. The sets
+  disagree: one (Stamopoulos et al. 2016) lost
+  21 % at 3.4 % voids where the model loses 4 %, another (Cinquin et al. 2007) 7 %
+  at 5.9 % voids where it loses 8 %, and a third (Saenz-Castillo et al. 2019) nothing at 2.7 %, where it loses 3 %.
+  Most of what the first two lost was gone by 1.6 % voids, which no rule here gives.
+  `porosity_degradation='diluted'` takes 6.2 % off on average and is about as far off point by point (9.7 %).
+- Through the thickness without the shape of your voids. The loss there depends on how flat they are: at 3 %
+  voids 9 % for round ones and 18 % for the default, three times as wide as high. An ultrasonic study found
+  35 % at 7.1 % voids, where the default gives 37 % and the shape in the CT scans, 1.9 to 1, gives 28 %; another
+  37 to 44 % at 6.5 %, where the default gives 35 %.
 
-Theory: [Micromechanics](theory/micromechanics.md#ply-degradation-ratios) and
+Theory: [Micromechanics](theory/micromechanics.md#long-voids-in-the-ply-the-default) and
 {doc}`theory/laminate`.
 
 ## FE coupon solve and first-ply failure
@@ -165,7 +165,7 @@ Tsai-Wu, Hashin or maximum stress criterion.
 
 ```python
 result = fe.solve('compression')
-result.knockdown                                       # stiffness kept, 0.960
+result.knockdown                                       # stiffness kept, 0.968
 result.interior_first_ply_failure_load_factor          # times the applied 1 % strain
 ```
 
@@ -177,11 +177,11 @@ the Tsai-Wu criterion:
 
 | Quantity | Sets of tests | Error |
 |---|---|---|
-| Moduli | 20 | 7.6 % |
-| Strengths (first-ply failure) | 39 | 12.8 % |
+| Moduli | 20 | 6.6 % |
+| Strengths (first-ply failure) | 39 | 13.0 % |
 
-By strength the errors are 10.4 % in tension, 14.2 % in compression, 7.8 % in
-in-plane shear, 15.3 % in interlaminar shear and 9.1 % in transverse tension. Beyond 5 % voids
+By strength the errors are 12.5 % in tension, 14.1 % in compression, 7.8 % in
+in-plane shear, 15.2 % in interlaminar shear and 9.1 % in transverse tension. Beyond 5 % voids
 they grow as those of the empirical laws do. The ply strengths follow the empirical laws with the same coefficients,
 so this shows that the FE path reproduces those laws. It is not an
 independent check of them.

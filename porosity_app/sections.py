@@ -9,6 +9,7 @@ moves them with it.
 from __future__ import annotations
 
 from porosity_fe import methods
+from porosity_fe.homogenization import _DEFAULT_VOID_SHAPES
 
 from .config import _CFG_DEFAULTS
 
@@ -54,8 +55,12 @@ def research_methods_used(result: dict) -> list[methods.Method]:
                 or cfg.get("strength_degradation", _CFG_DEFAULTS["strength_degradation"]) \
                 != _CFG_DEFAULTS["strength_degradation"]:
             keys.append("degradation_options")
+        # The shape its stiffness rule was compared with tests with.
+        usual = _DEFAULT_VOID_SHAPES[cfg.get("porosity_degradation",
+                                             _CFG_DEFAULTS["porosity_degradation"])]
         if cfg.get("distribution", "uniform") != "uniform" \
-                or cfg.get("void_shape", "spherical") != "spherical":
+                or cfg.get("void_aspect") is not None \
+                or cfg.get("void_shape", usual) != usual:
             keys.append("porosity_fields")
         if result.get("fe_flexure") is not None:
             keys.append("flexure")

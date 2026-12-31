@@ -53,6 +53,7 @@ from .config import (
     _TOUGHNESS_LAW_LABELS,
     _cfg_material,
     _cfg_plate,
+    _cfg_void_shape,
     _fracture_specimen_mesh,
     _key_to_config,
     _resolving_nz,
@@ -166,7 +167,7 @@ def run_analysis(cfg: dict) -> dict:
     solve; ``fe_fracture_uq``, or the reason in ``fe_fracture_uq_error``).
     All are ``None`` when not requested.
 
-    ``cfg["porosity_degradation"]`` (``"diluted"`` when absent,
+    ``cfg["porosity_degradation"]`` (``"long_voids"`` when absent, ``"diluted"``,
     ``"isotropic"`` or ``"directional"``) is the FE porosity degradation mapping
     (``FESolver(porosity_degradation=)``), used by the FE solve, the
     knockdown split, the interface onset and the mechanical-only load
@@ -228,7 +229,7 @@ def run_analysis(cfg: dict) -> dict:
 
     pf_kwargs = {
         "distribution": cfg["distribution"],
-        "void_shape": cfg["void_shape"],
+        "void_shape": _cfg_void_shape(cfg),
     }
     if cfg["distribution"] == "clustered":
         pf_kwargs["cluster_location"] = cfg["cluster_location"]
@@ -304,7 +305,8 @@ def run_analysis(cfg: dict) -> dict:
     if fe_loading in _FLEXURE_MODES:
         fe_flexure = _clt_flexure_reference(
             material, cfg["angles"], cfg["Vp"] / 100.0, fe_loading,
-            cfg.get("porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))
+            cfg.get("porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
+            _cfg_void_shape(cfg))
 
     fe_decomposition = fe_decomposition_error = fe_decomposition_time_s = None
     if delaminations and cfg.get("knockdown_split") and fe_field is not None \
@@ -516,24 +518,23 @@ def _flexure_specimen_info(mesh, loading: str) -> dict:
 
 
 def _clt_flexure_reference(material, angles, vp: float, loading: str,
-                           porosity_degradation: str) -> dict:
+                           porosity_degradation: str, void_shape) -> dict:
     """Classical-lamination-theory flexural modulus to compare a flexure FE solve with.
 
     :func:`compute_degraded_clt_flexural_modulus` (``E_f = 12 / (h^3 d_11)``
-    from the D matrix, every ply degraded by Mori-Tanaka spherical voids at
-    the specimen-average ``vp``, a fraction) at ``vp`` and at zero porosity.
-    It knows neither the void shape nor the through-thickness distribution, and
-    takes the FE solve's ``porosity_degradation``.
+    from the D matrix, every ply at the specimen-average ``vp``, a fraction) at
+    ``vp`` and at zero porosity. It takes the FE solve's ``porosity_degradation`` and
+    void shape, and does not know the through-thickness distribution.
     """
     porous = compute_degraded_clt_flexural_modulus(
-        material, angles, vp, porosity_degradation=porosity_degradation)["Ef_x"]
+        material, angles, vp, porosity_degradation=porosity_degradation,
+        void_shape=void_shape)["Ef_x"]
     pristine = compute_degraded_clt_flexural_modulus(material, angles, 0.0)["Ef_x"]
     return {
         "procedure": _FLEXURE_MODES[loading],
         "clt_E_f": float(porous),
         "clt_E_f_pristine": float(pristine),
         "clt_knockdown": float(porous / pristine),
-        "clt_void_shape": "spherical",
     }
 
 
@@ -804,7 +805,7 @@ def run_fe_uq(result: dict, n_samples: int, cov: float, correlation_length: floa
     in-plane porosity map of the same average in every draw."""
     cfg = result["config"]
     mesh, material, pf = result["mesh"], result["material"], result["porosity_field"]
-    config = {"distribution": cfg["distribution"], "void_shape": cfg["void_shape"]}
+    config = {"distribution": cfg["distribution"], "void_shape": _cfg_void_shape(cfg)}
     if cfg["distribution"] == "clustered":
         config["cluster_location"] = cfg["cluster_location"]
     kwargs: dict = {**_fe_load_kwargs(result["fe_loading"]),
@@ -955,7 +956,7 @@ def run_open_hole(result: dict, hole_diameter: float, width: float) -> dict:
     ``{"analysis": OpenHoleAnalysis, "fe": FieldResults}``."""
     cfg = result["config"]
     material = result["material"]
-    pf_kwargs = {"distribution": cfg["distribution"], "void_shape": cfg["void_shape"]}
+    pf_kwargs = {"distribution": cfg["distribution"], "void_shape": _cfg_void_shape(cfg)}
     if cfg["distribution"] == "clustered":
         pf_kwargs["cluster_location"] = cfg["cluster_location"]
     from porosity_fe import PorosityField
@@ -1039,7 +1040,7 @@ def run_hybrid(result: dict, spec: str) -> dict:
     stack: PlyStack = parse_ply_stack(spec, names)
     angles = cfg["angles"]
     stack_angles(stack, angles)  # refuses a layup longer than the stack
-    pf_kwargs = {"distribution": cfg["distribution"], "void_shape": cfg["void_shape"]}
+    pf_kwargs = {"distribution": cfg["distribution"], "void_shape": _cfg_void_shape(cfg)}
     if cfg["distribution"] == "clustered":
         pf_kwargs["cluster_location"] = cfg["cluster_location"]
     Vp = cfg["Vp"] / 100.0
@@ -1063,7 +1064,8 @@ def run_hybrid(result: dict, spec: str) -> dict:
                       **_strength_rule(cfg))
     fe = solver.solve(result["fe_loading"], **kwargs)
     clt = (compute_degraded_clt_moduli(stack, angles, Vp, porosity_degradation=cfg.get(
-               "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]))["Ex"]
+               "porosity_degradation", _CFG_DEFAULTS["porosity_degradation"]),
+               void_shape=_cfg_void_shape(cfg))["Ex"]
            if result["fe_loading"] in ("compression", "tension") else None)
     return {"stack": stack, "fe": fe, "mesh": mesh, "clt_modulus": clt,
             "short_beam": short_beam_shear(fe, mesh) if beam else None}

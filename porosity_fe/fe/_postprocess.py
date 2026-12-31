@@ -212,7 +212,7 @@ def _warn_if_extrapolated(mesh: CompositeMesh, strength_Vp: np.ndarray | None = 
 
 def failure_metrics(
     mesh: CompositeMesh, material: MaterialProperties | PlyStack,
-    void_shape_radii: tuple, criterion: str, *,
+    void_shape_radii: tuple | None, criterion: str, *,
     stress_local: np.ndarray, load_stress_local: np.ndarray,
     prestress_local: np.ndarray | None, residual_local: np.ndarray | None,
     interior: np.ndarray, thermal_only: bool, delta_T: float | None,

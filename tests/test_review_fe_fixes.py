@@ -17,7 +17,7 @@ import pytest
 
 from porosity_fe import (MATERIALS, CompositeMesh, Delamination, FESolver, PorosityField,
                          compute_degraded_clt_flexural_modulus)
-from porosity_fe.homogenization import (VOID_SHAPES, _build_clt_abd, _clt_abd_full,
+from porosity_fe.homogenization import (_build_clt_abd, _clt_abd_full,
                                         _degraded_composite_stiffness)
 
 # The CTE preset, with the IM7/8552 toughness for the fracture load factor.
@@ -100,7 +100,7 @@ class TestCltFlexuralModulus:
     def test_symmetric_layup_is_unchanged(self):
         mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
         layup = [0, 90, 45, -45, -45, 45, 90, 0]
-        C = _degraded_composite_stiffness(0.03, VOID_SHAPES['spherical'], mat)
+        C = _degraded_composite_stiffness(0.03, None, mat)
         _, D = _build_clt_abd(mat, layup, C)
         h = 8 * mat.t_ply
         expected = 12.0 / (h ** 3 * np.linalg.inv(D)[0, 0])

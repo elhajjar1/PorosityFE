@@ -57,22 +57,26 @@ FEFormulation = Literal['hex8', 'hex8i']
 
 #: How the FE path turns the local porosity into a degraded ply stiffness
 #: (:class:`~porosity_fe.fe.solver.FESolver` and the lamination-theory
-#: functions, ``porosity_degradation=``): ``'diluted'`` (the default), for voids
-#: that add to the volume of the ply: the Mori-Tanaka tensor of the porous matrix
+#: functions, ``porosity_degradation=``): ``'long_voids'`` (the default), long voids
+#: along the fibres in a ply that is one material across them, by default three times
+#: as wide as high. They add to the ply's volume, so every stiffness is that of the
+#: porous laminate at its own thickness, which is what a test measures, and each ply
+#: constant loses its own share (``porosity_fe.homogenization._long_void_factors``).
+#: The others put the voids in the resin between the fibres: ``'diluted'``, for voids
+#: that add to the volume of the ply too: the Mori-Tanaka tensor of the porous matrix
 #: is projected onto an isotropic one before the Halpin-Tsai ratios, and the same
-#: fibres fill ``V_f (1 - Vp)`` of a thicker ply, so every stiffness is that of the
-#: porous laminate at its own thickness, which is what a test measures;
+#: fibres fill ``V_f (1 - Vp)`` of a thicker ply;
 #: ``'isotropic'``, the default before 1.3.0, the same for voids that replace resin
 #: (``V_f`` stays: the stiffness at the thickness of the void-free laminate); or
 #: ``'directional'``, as ``'isotropic'`` but keeping the transversely isotropic
 #: Mori-Tanaka tensor, which degrades each ply constant from its own matrix
 #: direction and scales ``Z_t``, ``S_13`` and ``S_23`` by their own stiffness
-#: ratios (delamination plan 1.4). The first two scale every matrix strength by
+#: ratios (delamination plan 1.4). The others scale every matrix strength by
 #: the in-plane ratio ``r_m``, so a void's shape changes the amount of the
 #: degradation but not its direction; ``'isotropic'`` and ``'directional'`` agree
 #: for spherical voids. Source of truth:
 #: ``porosity_fe.homogenization.POROSITY_DEGRADATIONS``.
-PorosityDegradation = Literal['diluted', 'isotropic', 'directional']
+PorosityDegradation = Literal['long_voids', 'diluted', 'isotropic', 'directional']
 #: The mapping behind a result or a saved scenario that does not record one: it was
 #: written when ``'isotropic'`` was the only one. Never the default.
 _UNRECORDED_POROSITY_DEGRADATION: PorosityDegradation = 'isotropic'
@@ -113,6 +117,13 @@ def recorded_strength_porosity(strength_porosity: str) -> dict[str, str]:
     without one read each element's own void content."""
     return {} if strength_porosity == _DEFAULT_STRENGTH_POROSITY \
         else {'strength_porosity': str(strength_porosity)}
+
+
+def recorded_void_shape(void_shape_radii: tuple | None) -> dict[str, list[float]]:
+    """The entry an export takes for the void shape: none when none was given, so
+    a result without one used the shape its stiffness rule was checked with."""
+    return {} if void_shape_radii is None \
+        else {'void_shape_radii': [float(r) for r in void_shape_radii]}
 
 
 #: Built-in empirical knockdown model names. Source of truth:

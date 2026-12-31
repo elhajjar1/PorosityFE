@@ -58,19 +58,20 @@ care; the first-ply-failure strength does. Share kept at 3 % voids, 8-ply T800/e
 
 | Element layers per ply | QI, compression: even | at the interfaces | at the midplane | UD short beam: even | at the interfaces | at the midplane |
 |---|---|---|---|---|---|---|
-| 1 | 0.838 | 0.893 | 0.983 | 0.748 | 0.720 | 0.559 |
-| 2 | 0.838 | 0.854 | 0.990 | 0.747 | 0.719 | 0.528 |
-| 4 | 0.838 | 0.824 | 0.992 | 0.747 | 0.698 | 0.520 |
+| 1 | 0.837 | 0.893 | 0.984 | 0.749 | 0.721 | 0.561 |
+| 2 | 0.837 | 0.854 | 0.991 | 0.748 | 0.720 | 0.530 |
+| 4 | 0.837 | 0.823 | 0.993 | 0.748 | 0.698 | 0.522 |
 
 With one layer, voids at the interfaces even seem to help in compression. Use
 `nz = 4 * n_plies` or more to compare placements, and read the result as a sensitivity:
 no test here checks it ({doc}`../research`, "Where the voids are, and their shape").
 
-With that, the lower FE knockdown of interface penny porosity is the void
-shape, not the location: at 3 %, on a $12 \times 4 \times 24$ mesh, the compression
-knockdowns are 0.960 for uniform spherical voids, 0.962 for interface
-spherical voids, 0.953 for uniform penny voids and 0.954 for interface
-penny voids.
+With that, the low FE stiffness of a short beam with interface penny porosity is the void
+shape, not the location: at 3 %, on the default specimen of the 24-ply T800 preset, the
+knockdowns are 0.908 for uniform voids of the default shape, 0.913 for the same voids at the
+interfaces, 0.799 for uniform penny voids and 0.806 for interface
+penny voids. In compression all four are between 0.968 and 0.971, since a flat void costs
+little stiffness in its own plane.
 
 ## A measured profile
 

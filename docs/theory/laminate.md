@@ -47,5 +47,5 @@ E^{f}_x = \frac{12}{h^3\, d_{11}} .
 $$
 
 The degraded variants evaluate the ply stiffness at the specimen-average
-$V_p$ with spherical voids; the `method` argument is accepted for API
-symmetry and ignored.
+$V_p$ by the rule of {doc}`micromechanics` (`porosity_degradation=`, `void_shape=`); the
+`method` argument is accepted for API symmetry and ignored.

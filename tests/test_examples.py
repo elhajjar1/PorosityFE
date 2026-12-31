@@ -93,10 +93,10 @@ def _readme_block(title: str) -> dict[str, tuple[float, int]]:
     return values
 
 
-def _script_row(out: str, section: str, model: str) -> dict[str, float]:
-    """The compression row of ``model`` in the script's ``section`` table."""
+def _script_row(out: str, section: str, model: str, mode: str = 'compression') -> dict[str, float]:
+    """The ``mode`` row of ``model`` in the script's ``section`` table."""
     tail = out[out.index(section):]
-    tail = tail[tail.index('mode = compression'):]
+    tail = tail[tail.index(f'mode = {mode}'):]
     row = next(line for line in tail.splitlines() if line.split()[:1] == [model])
     return dict(zip(LABELS, (float(v) for v in row.split()[1:]), strict=True))
 
@@ -104,17 +104,22 @@ def _script_row(out: str, section: str, model: str) -> dict[str, float]:
 def test_distribution_comparison_matches_the_readme(tmp_path, monkeypatch, capsys):
     _run('distribution_comparison.py', tmp_path, monkeypatch)
     out = capsys.readouterr().out
-    for title, section, model in (
+    for title, section, model, mode in (
             ('mode = compression, model = judd_wright, Vp_mean = 3 %',
-             'Empirical knockdowns', 'judd_wright'),
+             'Empirical knockdowns', 'judd_wright', 'compression'),
             ('mode = compression, FE (stiffness), Vp_mean = 3 %',
-             'FE knockdowns', 'fe_stiffness')):
+             'FE knockdowns', 'fe_stiffness', 'compression'),
+            ('mode = ilss, FE (stiffness), Vp_mean = 3 %',
+             'FE knockdowns', 'fe_stiffness', 'ilss')):
         readme = _readme_block(title)
-        script = _script_row(out, section, model)
+        script = _script_row(out, section, model, mode)
         for label in LABELS:
             value, decimals = readme[label]
             assert script[label] == pytest.approx(value, abs=0.5 * 10.0 ** -decimals + 1e-12), \
                 f"{title}: {label} prints {script[label]}, the README says {value}"
-    # The README's reading of the FE table: the interface case is the lowest.
+    # The README's reading of the FE tables: compression hardly tells them apart, the
+    # short beam does, and the penny voids of the interface case are the lowest there.
     fe = _script_row(out, 'FE knockdowns', 'fe_stiffness')
-    assert min(fe, key=fe.__getitem__) == 'interface'
+    assert max(fe.values()) - min(fe.values()) < 0.0031
+    beam = _script_row(out, 'FE knockdowns', 'fe_stiffness', 'ilss')
+    assert min(beam, key=beam.__getitem__) == 'interface'

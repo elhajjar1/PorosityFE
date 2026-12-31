@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import lru_cache
 
 import numpy as np
@@ -11,11 +12,44 @@ from scipy.integrate import quad
 # SECTION 2: VOID GEOMETRY MODEL
 # ============================================================
 
+#: Named void shapes, as the radii ``(a1, a2, a3)`` along the fibres, across them
+#: in the ply plane and through the thickness; only their ratios matter.
+#: ``'flat'`` is a long void three times as wide as high, about what micrographs and
+#: X-ray scans of porous laminates show (theory page on micromechanics).
 VOID_SHAPES = {
+    'flat':        (10.0, 3.0, 1.0),
     'spherical':   (1.0, 1.0, 1.0),
     'cylindrical': (3.0, 1.0, 1.0),
     'penny':       (3.0, 3.0, 0.3),
 }
+
+
+def resolve_void_shape(void_shape: str | Sequence[float]) -> tuple[float, float, float]:
+    """The radii ``(a1, a2, a3)`` of a named shape (a key of :data:`VOID_SHAPES`)
+    or of three radii.
+
+    Raises
+    ------
+    ValueError
+        For an unknown name, or radii that are not three finite numbers > 0.
+    """
+    if isinstance(void_shape, str):
+        if void_shape not in VOID_SHAPES:
+            raise ValueError(
+                f"Unknown void_shape {void_shape!r}. Use one of {sorted(VOID_SHAPES)}.")
+        return VOID_SHAPES[void_shape]
+    try:
+        radii = tuple(void_shape)
+    except TypeError:
+        radii = ()
+    if len(radii) != 3 or not all(
+            isinstance(r, (int, float, np.integer, np.floating))
+            and not isinstance(r, bool) and np.isfinite(r) and r > 0 for r in radii):
+        raise ValueError(
+            f"void_shape must be one of {sorted(VOID_SHAPES)} or three "
+            f"finite radii > 0 (a1, a2, a3; only their ratios matter), "
+            f"got {void_shape!r}.")
+    return float(radii[0]), float(radii[1]), float(radii[2])
 
 
 #: Loaded stress component (global frame: x = loading / fiber direction,

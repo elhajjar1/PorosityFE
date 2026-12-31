@@ -178,7 +178,8 @@ def build_export_payload(result: dict) -> dict:
             "t_ply": cfg["t_ply"],
             "Vp_percent": cfg["Vp"],
             "distribution": cfg["distribution"],
-            "void_shape": cfg["void_shape"],
+            "void_shape": cfg["void_shape"] if cfg.get("void_aspect") is None
+            else f"{cfg['void_shape']} ({cfg['void_aspect']:g}:1)",
             "mesh": f"{cfg['nx']}x{cfg['ny']}x{cfg['nz']}",
         },
         "empirical": {},

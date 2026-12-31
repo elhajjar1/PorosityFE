@@ -995,12 +995,12 @@ class TestDelaminationScreening:
 
     def test_porosity_degradation_option(self, small_material, tmp_path, monkeypatch, capsys):
         """``--porosity-degradation`` reaches the FE solve and the knockdown
-        split, and is recorded in the JSON; it is 'diluted' by default."""
+        split, and is recorded in the JSON; it is 'long_voids' by default."""
         monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', {
             **_TINY_CONFIGS, 'uniform_penny': {'distribution': 'uniform',
                                                'void_shape': 'penny'}})
         docs, lines = {}, {}
-        for mapping in (None, 'isotropic', 'directional', 'diluted'):
+        for mapping in (None, 'isotropic', 'directional', 'diluted', 'long_voids'):
             out_dir = tmp_path / str(mapping)
             argv = ['--material', small_material, '--vp', '0.03',
                     '--output-dir', str(out_dir), *_SPEC, '--delam-config', 'uniform_penny']
@@ -1009,11 +1009,11 @@ class TestDelaminationScreening:
             lines[mapping] = capsys.readouterr().out
             docs[mapping] = _strict_json(out_dir / 'porosity_delamination_3pct.json')
         for mapping, doc in docs.items():
-            assert doc['solver']['porosity_degradation'] == (mapping or 'diluted')
+            assert doc['solver']['porosity_degradation'] == (mapping or 'long_voids')
             parts = doc['knockdown_decomposition']
             assert parts['knockdown_total'] == doc['failure']['knockdown_factor']
         for block in ('failure', 'knockdown_decomposition', 'fracture'):
-            assert docs[None][block] == docs['diluted'][block]
+            assert docs[None][block] == docs['long_voids'][block]
         iso, d = docs['isotropic'], docs['directional']
         # Flat voids in the ply plane leave the in-plane tension stiffness
         # less degraded with the directional mapping, in every solve.
@@ -1028,7 +1028,8 @@ class TestDelaminationScreening:
         assert 'porosity degradation isotropic' in lines['isotropic']
         assert 'uncalibrated' not in lines['isotropic'].split('porosity degradation isotropic')[1][:20]
         assert 'porosity degradation directional (uncalibrated)' in lines['directional']
-        assert 'porosity degradation' not in lines[None] + lines['diluted']
+        assert 'porosity degradation' not in lines[None] + lines['long_voids']
+        assert 'porosity degradation diluted' in lines['diluted']
 
     @pytest.mark.parametrize("argv, message", [
         (['--toughness', '0.2', '0.7', '2.0'], '--toughness need --delamination'),
@@ -1400,6 +1401,62 @@ class TestConfigsOption:
         assert "Unknown --configs 'bubbles'" in err and 'interface_penny' in err
 
 
+class TestVoidAspectOption:
+    @staticmethod
+    def _run(tmp_path, *extra):
+        return porosity_fe_analysis.main(['--vp', '0.03', '--output-dir', str(tmp_path),
+                                          '--quiet', *extra])
+
+    def test_reaches_the_fe_solve(self, small_material, tmp_path, monkeypatch):
+        """Every configuration without a shape of its own takes it; the JSON records it."""
+        import jsonschema
+        monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', {
+            'uniform_flat': {'distribution': 'uniform', 'void_shape': 'flat'},
+            'clustered_midplane': {'distribution': 'clustered'},
+            'interface_penny': {'distribution': 'interface', 'void_shape': 'penny'}})
+        docs = {}
+        for ratio in (None, '3', '1.5', '20'):
+            out = tmp_path / str(ratio)
+            extra = [] if ratio is None else ['--void-aspect', ratio]
+            assert self._run(out, '--material', small_material, '--fe', 'shear', *extra) == 0
+            docs[ratio] = {name: _strict_json(out / f'porosity_fe_shear_{name}_3pct.json')
+                           for name in ('uniform_flat', 'clustered_midplane', 'interface_penny')}
+        jsonschema.validate(instance=docs['1.5']['clustered_midplane'], schema=_results_schema())
+        for name in ('uniform_flat', 'clustered_midplane'):
+            kept = [docs[r][name]['failure']['knockdown_factor'] for r in ('1.5', '3', '20')]
+            assert kept[0] < kept[1] < kept[2]      # flatter voids cost less in the plane
+            assert docs[None][name]['failure'] == docs['3'][name]['failure']
+            assert docs['1.5'][name]['solver']['void_shape_radii'] == [10.0, 1.5, 1.0]
+            assert docs['20'][name]['solver']['void_shape_radii'] == [20.0, 20.0, 1.0]
+        assert 'void_shape_radii' not in docs[None]['clustered_midplane']['solver']
+        penny = [docs[r]['interface_penny'] for r in ('1.5', None)]
+        assert penny[0]['failure'] == penny[1]['failure']
+        assert penny[0]['solver'] == penny[1]['solver']
+
+    def test_reaches_the_material_cards(self, tmp_path):
+        assert self._run(tmp_path, '--configs', 'uniform_flat', '--material-cards', 'abaqus',
+                         '--void-aspect', '2') == 0
+        text = (tmp_path / 'porosity_cards_uniform_flat_3pct.inp').read_text(encoding='utf-8')
+        from porosity_fe import MATERIALS, material_cards
+        expected = material_cards(MATERIALS['T800_epoxy'], 0.03, void_shape=(10, 2, 1))
+        assert [ln for ln in text.splitlines() if not ln.startswith('**')] == \
+            [ln for ln in expected.splitlines() if not ln.startswith('**')]
+
+    @pytest.mark.parametrize('extra, words', [
+        ((), 'acts on the FE path'),
+        (('--fe', 'shear', '--configs', 'interface_penny'), 'names another void shape')])
+    def test_refused_where_it_cannot_act(self, extra, words, tmp_path, capsys):
+        with pytest.raises(SystemExit) as exc:
+            self._run(tmp_path, '--void-aspect', '2', *extra)
+        assert exc.value.code == 2 and words in ' '.join(capsys.readouterr().err.split())
+
+    @pytest.mark.parametrize('ratio', ['0', '-1', 'nan', 'inf'])
+    def test_bad_ratios(self, ratio, tmp_path, capsys):
+        with pytest.raises(SystemExit) as exc:
+            self._run(tmp_path, '--fe', 'shear', f'--void-aspect={ratio}')
+        assert exc.value.code == 2 and 'finite ratio > 0' in capsys.readouterr().err
+
+
 class TestFESolveOption:
     def test_one_fe_json_per_configuration(self, small_material, tmp_path, capsys):
         import jsonschema
@@ -1409,7 +1466,7 @@ class TestFESolveOption:
         assert rc == 0
         out = capsys.readouterr().out
         assert 'FE solve (tension): Vp = 3.00%' in out
-        assert 'tension, uniform_spherical: stiffness knockdown 0.95' in out
+        assert 'tension, uniform_spherical: stiffness knockdown 0.96' in out
         assert 'effective modulus' in out and 'first-ply-failure load factor' in out
         assert 'Free-DOF stiffness' not in out       # the solver's own lines
         doc = _strict_json(tmp_path / 'porosity_fe_tension_uniform_spherical_3pct.json')
@@ -1417,7 +1474,7 @@ class TestFESolveOption:
         assert doc['format'] == 'porosity-fe.fe-fields'
         assert doc['stress_global']['n_elements'] == 30 * 10 * 4
         assert 0.9 < doc['failure']['knockdown_factor'] < 1.0
-        assert doc['solver']['porosity_degradation'] == 'diluted'
+        assert doc['solver']['porosity_degradation'] == 'long_voids'
 
     @pytest.mark.parametrize("loading", ['ilss', 'flexure_3pt', 'flexure_4pt'])
     def test_the_specimen_modes_solve_their_specimen(self, small_material, tmp_path,
@@ -1576,7 +1633,7 @@ class TestStrengthDegradationOption:
         assert 'calibrated Judd-Wright law' in ' '.join(texts[None].split())
         assert 'not calibrated' in ' '.join(texts['stiffness'].split())
         expected = material_cards(MATERIALS['T800_epoxy'], 0.04, 'abaqus',
-                                  strength_degradation='stiffness')
+                                  void_shape='spherical', strength_degradation='stiffness')
         fail = [ln for ln in expected.splitlines() if not ln.startswith('**')]
         assert fail == [ln for ln in texts['stiffness'].splitlines()
                         if not ln.startswith('**')]
@@ -1967,7 +2024,8 @@ class TestMaterialCardsOption:
         # header's description of the porosity differs.
         def data(deck):
             return [line for line in deck.splitlines() if not line.startswith('**')]
-        assert data(text) == data(material_cards(MATERIALS['T800_epoxy'], 0.04))
+        assert data(text) == data(material_cards(
+            MATERIALS['T800_epoxy'], 0.04, void_shape='spherical'))
         assert 'uniform profile, specimen average Vp = 0.04' in text
 
     def test_nastran_solid_with_the_layup_and_degradation(self, tmp_path, monkeypatch,

@@ -45,7 +45,7 @@ def _base_cfg(**overrides) -> dict:
         "Vp": 3.0,
         "distribution": "uniform",
         "cluster_location": "midplane",
-        "void_shape": "spherical",
+        "void_shape": "flat",
         "loading_mode": "compression",
         "nx": 10, "ny": 4, "nz": 6,
     }
@@ -908,9 +908,8 @@ class TestFlexure:
         assert flex["clt_E_f"] == pytest.approx(clt, rel=1e-12)
         assert flex["clt_E_f_pristine"] == pytest.approx(clt0, rel=1e-12)
         assert flex["clt_knockdown"] == pytest.approx(clt / clt0, rel=1e-12)
-        assert flex["clt_void_shape"] == "spherical"
         fe = r["fe_field"]
-        # Same porosity model (spherical, uniform), cross-ply: FE and CLT
+        # Same porosity model (void shape, uniform), cross-ply: FE and CLT
         # agree closely (the shear-corrected FE modulus).
         assert fe.effective_modulus == pytest.approx(clt, rel=0.02)
         assert 0.0 < fe.knockdown < 1.0
@@ -935,7 +934,7 @@ class TestFlexure:
         cfg = {**flexure_result["config"], "void_shape": "penny",
                "distribution": "clustered", "cluster_location": "surface"}
         _, caption = app.fe_flexure_summary({**flexure_result, "config": cfg})
-        assert "spherical voids in CLT, penny voids in FE" in caption
+        assert "voids in CLT" not in caption                 # the same shape
         assert "the clustered (surface) distribution in FE" in caption
 
     def test_summary_without_fe_field(self, flexure_result):
@@ -1129,7 +1128,7 @@ class TestConvergenceCheck:
         assert kwargs["resolutions"] == [(6, 2, 4), (9, 3, 4)]
         assert kwargs["ply_angles"] == cfg["angles"]
         assert kwargs["porosity_config"] == {
-            "distribution": "clustered", "void_shape": "spherical",
+            "distribution": "clustered", "void_shape": "flat",
             "cluster_location": "surface"}
         assert kwargs["delta_T"] is None
         assert kwargs["allow_unresolved_layup"] is True
@@ -1628,14 +1627,14 @@ class TestPorosityDegradation:
     def test_labels_cover_the_library_values(self):
         from porosity_fe.homogenization import POROSITY_DEGRADATIONS
         assert tuple(app._POROSITY_DEGRADATION_LABELS) == POROSITY_DEGRADATIONS
-        assert app._CFG_DEFAULTS["porosity_degradation"] == POROSITY_DEGRADATIONS[0] == "diluted"
+        assert app._CFG_DEFAULTS["porosity_degradation"] == POROSITY_DEGRADATIONS[0] == "long_voids"
 
     def test_cache_key(self, monkeypatch):
         """The default stays out of the key; the others enter it and the
         cached runner restores them."""
         default = app._config_to_key(_base_cfg())
-        assert app._config_to_key(_base_cfg(porosity_degradation="diluted")) == default
-        for mapping in ("isotropic", "directional"):
+        assert app._config_to_key(_base_cfg(porosity_degradation="long_voids")) == default
+        for mapping in ("diluted", "isotropic", "directional"):
             key = app._config_to_key(_base_cfg(porosity_degradation=mapping))
             assert key[:-1] == default and key[-1] == ("porosity_degradation", mapping)
             seen = {}
@@ -1646,7 +1645,8 @@ class TestPorosityDegradation:
     def test_diluted_flexure_keeps_theory_and_solve_together(self):
         """Both sides of the flexure table take the diluted plies."""
         cfg = _base_cfg(angles=[0.0] * 8, n_plies=8, t_ply=0.25, Vp=5.0, nx=8, ny=4, nz=8,
-                        loading_mode="flexure_3pt", porosity_degradation="diluted")
+                        loading_mode="flexure_3pt", porosity_degradation="diluted",
+                        void_shape="spherical")
         r = app.run_analysis(cfg)
         assert r["fe_field"].porosity_degradation == "diluted"
         assert r["fe_flexure"]["clt_knockdown"] == pytest.approx(0.95, abs=3e-3)
@@ -1710,7 +1710,7 @@ class TestPorosityDegradation:
                             lambda m, p, ld, **kw: calls.append(kw) or "study")
         for cfg in (_base_cfg(), _base_cfg(porosity_degradation="directional")):
             app.run_convergence_check(cfg, [(4, 2, 4), (6, 3, 4)])
-        assert [kw["porosity_degradation"] for kw in calls] == ["diluted", "directional"]
+        assert [kw["porosity_degradation"] for kw in calls] == ["long_voids", "directional"]
 
 
 # ----------------------------------------------------------------------

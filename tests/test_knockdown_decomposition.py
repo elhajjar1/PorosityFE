@@ -93,7 +93,7 @@ class TestKnockdownDecomposition:
         assert 0.0 < parts.total < parts.delamination_only < parts.porosity_only < 1.0
         # Nearly multiplicative on this specimen (not a law: see the Notes).
         assert parts.total == pytest.approx(
-            parts.porosity_only * parts.delamination_only, rel=0.01)
+            parts.porosity_only * parts.delamination_only, rel=0.015)
         assert parts.dominant == 'delamination'
 
     def test_parts_are_the_plain_solves(self, porous_delaminated):

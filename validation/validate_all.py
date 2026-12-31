@@ -380,8 +380,7 @@ def predict_strength(dataset: Dict[str, Any], prop_key: str,
         # edge of the 1-sigma band can otherwise dip below 0 for very low
         # Vp, which is unphysical and would raise from PorosityField.
         vp_frac = float(min(max(vp_frac, 0.0), 1.0))
-        pf = PorosityField(mat, vp_frac, distribution='uniform',
-                           void_shape='spherical')
+        pf = PorosityField(mat, vp_frac, distribution='uniform')
         mesh = CompositeMesh(pf, mat, nx=10, ny=5,
                              nz=mat.n_plies, ply_angles=ply_angles)
         emp = EmpiricalSolver(mesh, mat, ply_angles=ply_angles)
@@ -516,8 +515,7 @@ def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
     failure instead (:meth:`FESolver.progressive_failure` with gripped
     edges); the short-beam test keeps its first failure.
     """
-    pf = PorosityField(mat, vp_frac, distribution='uniform',
-                       void_shape='spherical')
+    pf = PorosityField(mat, vp_frac, distribution='uniform')
     nz = mat.n_plies
     if ultimate and strength and loading in _ULTIMATE_DIRECTIONS:
         # Uniform porosity: one column of elements is exact.
@@ -563,10 +561,10 @@ def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts,
 
     Each level is one :class:`~porosity_fe.FESolver` solve of the test the
     property comes from (:data:`_FE_PROPERTY_LOADING`) on a uniform
-    spherical porosity field, normalized like every prediction by the same
+    porosity field, normalized like every prediction by the same
     solve at the dataset's ``baseline_porosity_pct``.
 
-    - A modulus is the FE structural stiffness (the Mori-Tanaka ply
+    - A modulus is the FE structural stiffness (the porous ply's
       stiffness at the local porosity).
     - A strength is the FE first-ply-failure load (Tsai-Wu by default, interior
       elements). ``strength_degradation`` is the solver's: by default each
@@ -1035,8 +1033,8 @@ def run_all_datasets(datasets_dir: str = None,
         dataset order, so dict iteration order is deterministic too.
     porosity_degradation:
         How voids lower the ply stiffness behind the moduli
-        (:func:`porosity_fe.compute_degraded_clt_moduli`): ``'diluted'``
-        (default, the headline) or ``'isotropic'``. The strengths do not
+        (:func:`porosity_fe.compute_degraded_clt_moduli`): ``'long_voids'``
+        (default, the headline), ``'diluted'`` or ``'isotropic'``. The strengths do not
         depend on it.
     """
     _check_porosity_degradation(porosity_degradation)
@@ -1390,7 +1388,7 @@ def generate_parity_plots(results: Dict[str, Any], output_dir: str | None = None
     the dataset that is furthest off.
 
     - :data:`PARITY_PNG_EMPIRICAL`: the empirical path, strength (the
-      Judd-Wright law) and modulus (Mori-Tanaka micromechanics);
+      Judd-Wright law) and modulus (lamination theory with porous plies);
     - :data:`PARITY_PNG_TOUGHNESS`: the interlaminar toughness (the
       exponential law, uncalibrated placeholders), when the run has
       toughness data;
@@ -1418,7 +1416,7 @@ def generate_parity_plots(results: Dict[str, Any], output_dir: str | None = None
     figures = [
         (parity_points(results, toughness=False), PARITY_PNG_EMPIRICAL,
          "Empirical model against experiment: strength and stiffness",
-         "Strengths by the Judd-Wright law, moduli by Mori-Tanaka micromechanics. "
+         "Strengths by the Judd-Wright law, moduli by lamination theory with porous plies. "
          + normalized, 'Predicted'),
         (parity_points(results, toughness=True), PARITY_PNG_TOUGHNESS,
          "Empirical model against experiment: interlaminar toughness",
@@ -1608,7 +1606,7 @@ def _toughness_report_lines(results: Dict[str, Any]) -> list:
 
 
 _FE_REPORT_NOTE = (
-    "_One FE solve per data point (uniform spherical porosity, one element "
+    "_One FE solve per data point (uniform porosity, one element "
     "layer per ply), normalized at each dataset's baseline. A modulus is "
     "the FE structural stiffness. A strength is the FE first-ply-failure "
     "load (Tsai-Wu, interior elements) with "
@@ -1619,7 +1617,7 @@ _FE_REPORT_NOTE = (
 )
 
 _FE_REPORT_NOTE_EMPIRICAL = (
-    "_One FE solve per data point (uniform spherical porosity, one element "
+    "_One FE solve per data point (uniform porosity, one element "
     "layer per ply), normalized at each dataset's baseline. A modulus is "
     "the FE structural stiffness. A strength is the FE first-ply-failure "
     "load (Tsai-Wu, interior elements) with the solver's default strength "

@@ -240,9 +240,9 @@ def _continuous_path(solver, direction, strains):
     mat, angles = solver.material, solver.ply_angles
     Vp = float(solver.mesh.porosity[0])
     keep = np.ix_([0, 1, 5], [0, 1, 5])
-    S0 = np.linalg.inv(_degraded_composite_stiffness(Vp, (1.0, 1.0, 1.0), mat))[keep]
+    S0 = np.linalg.inv(_degraded_composite_stiffness(Vp, None, mat))[keep]
     Xt, _, Yt, _, S12, _ = failure.degraded_strengths(
-        mat, (1.0, 1.0, 1.0), Vp, strength_degradation='empirical')
+        mat, None, Vp, strength_degradation='empirical')
     opening, shear = ply_cracking.transfer_rates(mat)
     n = np.asarray(direction, float)
     X = np.full(len(angles), np.inf)

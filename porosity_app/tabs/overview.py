@@ -11,7 +11,13 @@ import streamlit as st
 
 from porosity_fe import methods
 
-from ..config import _PLATE_DEFAULT, _README_URL, _cfg_plate, calibration_note
+from ..config import (
+    _PLATE_DEFAULT,
+    _README_URL,
+    _cfg_plate,
+    _void_shape_text,
+    calibration_note,
+)
 from ..sections import panel_tab
 from ..sidebar import _offer_nz_fix
 from ..summaries import _crack_front, delamination_text
@@ -57,8 +63,8 @@ def _build_overview_tab(result: dict | None, layup_for_title: str):
 
         - **Profile** — through-thickness porosity distribution
         - **Mesh** — mid-y cross-section of the FE mesh, coloured by the
-          solid fraction 1 − Vp (not a stiffness ratio: the FE degrades the
-          stiffness by Mori-Tanaka, which depends on the void shape; thin
+          solid fraction 1 − Vp (not a stiffness ratio: what the voids cost
+          depends on their shape and on the direction; thin
           sections are drawn with the thickness exaggerated, and the axis
           label gives the factor)
         - **Results** — empirical knockdown bar chart with the FE stiffness
@@ -104,7 +110,7 @@ def _build_overview_tab(result: dict | None, layup_for_title: str):
                          f" Delamination: {delamination_text(delamination)}.")
     st.success(
         f"Last run: {cfg_r['material_name']}, layup {layup_for_title}, "
-        f"Vp = {cfg_r['Vp']:.1f}%, {cfg_r['void_shape']}, "
+        f"Vp = {cfg_r['Vp']:.1f}%, {_void_shape_text(cfg_r)}, "
         f"{cfg_r['distribution']}, {mesh_note}."
         + thermal_note + delamination_note
     )

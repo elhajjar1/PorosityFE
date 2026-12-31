@@ -185,8 +185,8 @@ takes up to two more solves, so {meth}`FESolver.solve
 itself (no delaminated pair, or no porosity) is not solved again. The two
 defects need not combine multiplicatively, though on the 1 mm thick
 short-beam specimen of the tests (8-ply AS4/3501-6, uniform 3 % porosity, a
-2 mm strip at the mid-plane) they nearly do: $KD_\text{total} = 0.697$
-against $0.923 \times 0.753 = 0.695$. Under in-plane load, in a linear
+2 mm strip at the mid-plane) they nearly do: $KD_\text{total} = 0.689$
+against $0.904 \times 0.753 = 0.681$. Under in-plane load, in a linear
 static analysis (which does not buckle), an embedded delamination costs
 almost no stiffness; its effect is in the fracture load factor and in the
 buckling load of {meth}`FESolver.buckling <porosity_fe.FESolver.buckling>`
@@ -967,10 +967,10 @@ mode II at the front):
 
 | Porosity field | $V_p$ at the front | $G_c$ (N/mm) | $\lambda_c$ |
 |---|---|---|---|
-| `'uniform'`, no knockdown (`None`) | 0.020 | 0.774 | 3.127 |
-| `'uniform'` | 0.020 | 0.585 | 2.719 |
-| `'interface'` (Gaussians at every ply interface) | 0.025 | 0.544 | 2.624 |
-| `'clustered'` at the mid-plane | 0.048 | 0.395 | 2.219 |
+| `'uniform'`, no knockdown (`None`) | 0.020 | 0.774 | 3.125 |
+| `'uniform'` | 0.020 | 0.585 | 2.717 |
+| `'interface'` (Gaussians at every ply interface) | 0.025 | 0.544 | 2.622 |
+| `'clustered'` at the mid-plane | 0.048 | 0.395 | 2.217 |
 
 The front reads the porosity field itself on the crack plane
 ({meth}`CompositeMesh.field_porosity <porosity_fe.CompositeMesh.field_porosity>`),

@@ -33,7 +33,7 @@ pip install -e ".[web]"
 streamlit run app.py                          # http://localhost:8501
 
 # Batch analysis CLI (entry points from pyproject.toml [project.scripts])
-porosity-analyze                              # sweep 5 Vp × 5 configs, JSON (--plots adds PNGs)
+porosity-analyze                              # sweep 5 Vp × 6 configs, JSON (--plots adds PNGs)
 porosity-analyze --vp 0.02 --layup "[0/45/-45/90]_2s" --fe compression \
     --required-knockdown 0.9                  # laminate, FE solve, allowable porosity
 validate_porosity --help                      # run vs. bundled validation datasets
@@ -86,12 +86,17 @@ an option group `[research]`, from the list: never decide it at the call site.
 
 ### Porosity degradation of the stiffness
 
-`porosity_degradation=` has three values (`homogenization.POROSITY_DEGRADATIONS`):
-`'diluted'` (the default by the owner's decision of 2026-12-23: voids thicken the ply,
-`V_f (1 - Vp)`, so thicknesses and moduli are the porous laminate's own), `'isotropic'`
-(the default before: voids replace resin, `V_f` stays) and `'directional'` (flat
-voids, uncalibrated). A result or scenario that records none used `'isotropic'`
-(`_types._UNRECORDED_POROSITY_DEGRADATION`): never read it as the default. The matrix takes the ply's `Vp`, not
+`porosity_degradation=` has four values (`homogenization.POROSITY_DEGRADATIONS`):
+`'long_voids'` (the default by the owner's decision of 2026-12-31: long voids along the fibres in a
+ply that is one material across them, a closed form in `Vp` and the width over height `a2/a3`
+alone, `_long_void_factors`), `'diluted'` (voids in the resin, `V_f (1 - Vp)`), both of which thicken the
+ply, so thicknesses and moduli are the porous laminate's own, `'isotropic'`
+(the default before 1.3.0: voids replace resin, `V_f` stays) and `'directional'` (flat
+voids, uncalibrated). Without a void shape (`PorosityField(void_shape=None)`, `void_shape_radii is
+None`) each rule takes the one it was checked with (`_DEFAULT_VOID_SHAPES`: `'flat'`, 3 to 1, for the
+default, a sphere for the others), so one keyword gives the numbers of an older default: pass
+`None` on, never a sphere. The 3 is a judgement, not a fit. A result or scenario that records none used `'isotropic'`
+(`_types._UNRECORDED_POROSITY_DEGRADATION`): never read it as the default. In `'diluted'` the matrix takes the ply's `Vp`, not
 the resin's `Vp / (1 - V_f)`: a cell with every fibre meshed
 (`tests/test_void_dilution.py`) says the latter overshoots. Branch on
 `== 'directional'`, never on `!= 'isotropic'`.
@@ -403,8 +408,8 @@ and the parity figures `validation_parity_*.png` (`generate_parity_plots`:
 predicted against measured per property; each result entry's `baseline` mask
 marks the normalization anchors the MAE and the figures leave out; the README
 copy in `screenshots/` is rendered at `savefig.dpi` 110).
-The headline (11.08 %) counts every point; `summarize_mae_by_range` splits it at the
-5 % voids the laws are calibrated to (7.50 % within, 18.91 % beyond), and
+The headline (10.72 %) counts every point; `summarize_mae_by_range` splits it at the
+5 % voids the laws are calibrated to (7.30 % within, 17.77 % beyond), and
 `study_coefficients` fits each study's own Judd-Wright `alpha`; its `cov` is
 `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV` (`propagate_uncertainty(coef_cov='studies')`, the default of
 `--uq` and the app, not of the function, where nothing scatters unless named),
@@ -419,9 +424,9 @@ figures, with how each value was read in `data_source` and how the voids were ma
 (`coefficients_by_void_origin` groups the studies by it).
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
 against the strength and modulus datasets, one solve per data point, and
-reports its MAE apart from the headline: 7.65 % on the moduli and 12.75 % on
+reports its MAE apart from the headline: 6.58 % on the moduli and 13.04 % on
 the first-ply-failure strengths (which take the empirical coefficients).
-`--fe-strength stiffness` runs the old heuristic (21.27 %), and
+`--fe-strength stiffness` runs the old heuristic (21.16 %), and
 `--fe-ultimate` the ultimate loads. The full-database numbers of both are pinned by tests behind
 `POROSITY_FE_VALIDATION=1` (about a minute each).
 

@@ -262,7 +262,7 @@ _S13_STAND_IN: dict[str, str] = {
 }
 
 
-def _strength_ratios(material: MaterialProperties, void_shape_radii: tuple,
+def _strength_ratios(material: MaterialProperties, void_shape_radii: tuple | None,
                      elem_Vp: float) -> tuple[float, float]:
     """Porosity retention ratios ``(r_matrix, r_fiber)`` of the strengths.
 
@@ -295,7 +295,7 @@ def _strength_ratios(material: MaterialProperties, void_shape_radii: tuple,
 
 
 def _interlaminar_strength_ratios(
-        material: MaterialProperties, void_shape_radii: tuple, elem_Vp: float, *,
+        material: MaterialProperties, void_shape_radii: tuple | None, elem_Vp: float, *,
         porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
         ) -> tuple[float, float, float]:
     """Porosity retention ratios ``(r_Zt, r_S13, r_S23)`` of the interlaminar
@@ -338,7 +338,7 @@ def _interlaminar_strength_ratios(
 
 
 def degraded_interlaminar_strengths(
-        material: MaterialProperties, void_shape_radii: tuple, elem_Vp: float, *,
+        material: MaterialProperties, void_shape_radii: tuple | None, elem_Vp: float, *,
         porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
         criterion: str | None = None,
         strength_degradation: StrengthDegradation = _DEFAULT_STRENGTH_DEGRADATION,
@@ -388,7 +388,7 @@ def degraded_interlaminar_strengths(
         Void shape of the Mori-Tanaka degradation.
     elem_Vp : float
         Void volume fraction in [0, 1].
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
     criterion : str, optional
         Keyword-only. The criterion the strengths are for, needed with
@@ -467,7 +467,7 @@ def _in_plane_matrix_strengths(material: MaterialProperties) -> tuple[float, flo
             material.tau_12 if material.tau_12_in_situ is None else material.tau_12_in_situ)
 
 
-def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
+def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple | None,
                        elem_Vp: float, *,
                        porosity_degradation: PorosityDegradation =
                        _DEFAULT_POROSITY_DEGRADATION,
@@ -511,7 +511,7 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     Heuristic correlation: per-component strength scales as the square
     root of the stiffness retention ratio. Loosely motivated by Puck-
     style strength-stiffness coupling (Puck & Schurmann 2002), but not
-    directly derived from a published model, and 21.3 % off the strengths
+    directly derived from a published model, and 21.2 % off the strengths
     measured on porous laminates (39 sets of tests). Alternative
     scalings exist in the literature -- e.g. linear (``r``), quadratic
     (``r**2``), and Davila-style critical-element forms.
@@ -526,8 +526,8 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     ``Xc`` compression, ``Yt`` transverse tension, ``S12`` and ``Yc``
     in-plane shear, ``S23`` interlaminar shear. The void shape and
     ``porosity_degradation`` do not enter. On the validation database it
-    brings the FE first-ply-failure strengths from a 21.3 % mean absolute
-    error to 12.8 %, the same as the empirical solver's
+    brings the FE first-ply-failure strengths from a 21.2 % mean absolute
+    error to 13.0 %, about the empirical solver's
     (``validate_porosity --fe --fe-strength empirical``). The coefficients
     are fitted to laminate coupons up to 5 % voids and applied here to a
     ply at the local void content, an assumption; and a first-ply failure
@@ -550,7 +550,7 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     ----------
     elem_Vp : float
         Element-average void volume fraction in [0, 1].
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
     strength_degradation : {'empirical', 'stiffness'}
         Keyword-only; see :data:`porosity_fe.StrengthDegradation`.
@@ -601,7 +601,7 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
 
 def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
                      elements: np.ndarray, material: MaterialProperties | PlyStack,
-                     void_shape_radii: tuple, criterion: str = 'tsai_wu',
+                     void_shape_radii: tuple | None, criterion: str = 'tsai_wu',
                      void_elements=None,
                      mode_fields: dict[str, np.ndarray] | None = None, *,
                      porosity_degradation: PorosityDegradation =
@@ -646,7 +646,7 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         ``(n_elem,)`` array per key of :data:`MODE_KEYS` (0.0 for skipped
         void elements), for ``'hashin'`` and ``'max_stress'``. Tsai-Wu does
         not separate modes and leaves it empty.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         Keyword-only. ``'directional'`` degrades ``Z_t``, ``S_13`` and
         ``S_23`` by their own stiffness ratios
         (:func:`degraded_interlaminar_strengths`,
@@ -831,7 +831,7 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
 
 
 
-def _larc04_point_ply(material: MaterialProperties, void_shape_radii: tuple,
+def _larc04_point_ply(material: MaterialProperties, void_shape_radii: tuple | None,
                       elem_Vp: np.ndarray, n_gp: int,
                       porosity_degradation: PorosityDegradation,
                       strength_degradation: StrengthDegradation) -> larc.Larc04Ply:
@@ -884,7 +884,7 @@ def _larc04_point_load_factors(prestress: np.ndarray, stress: np.ndarray,
 
 def _evaluate_failure_by_material(
         stress_local: np.ndarray, porosity: np.ndarray, elements: np.ndarray,
-        groups: list[tuple[MaterialProperties, object]], void_shape_radii: tuple,
+        groups: list[tuple[MaterialProperties, object]], void_shape_radii: tuple | None,
         criterion: str, mode_fields: dict[str, np.ndarray] | None,
         porosity_degradation: PorosityDegradation,
         strength_degradation: StrengthDegradation = _DEFAULT_STRENGTH_DEGRADATION,
@@ -1423,7 +1423,7 @@ def _point_load_factors_prestressed(
 
 def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
                           elements: np.ndarray, material: MaterialProperties | PlyStack,
-                          void_shape_radii: tuple,
+                          void_shape_radii: tuple | None,
                           criterion: str = 'tsai_wu',
                           void_elements=None, *,
                           prestress_local: np.ndarray | None = None,
@@ -1558,7 +1558,7 @@ def _element_load_factors(stress_local: np.ndarray, porosity: np.ndarray,
 def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray,
                                   elements: np.ndarray,
                                   material: MaterialProperties | PlyStack,
-                                  void_shape_radii: tuple,
+                                  void_shape_radii: tuple | None,
                                   criterion: str = 'tsai_wu',
                                   void_elements=None, *,
                                   prestress_local: np.ndarray | None = None,
@@ -1595,7 +1595,7 @@ def first_ply_failure_load_factor(stress_local: np.ndarray, porosity: np.ndarray
         offset, and Hashin is solved branch by branch, because a
         pre-stress lets a stress change sign (and a mode switch on) as
         ``lam`` grows. ``None`` (default) is the unchanged path.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         Keyword-only, as for :func:`evaluate_failure`; pass the value the
         solve used.
     element_material_ids : np.ndarray, optional

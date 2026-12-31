@@ -61,9 +61,9 @@ def _solver(angles, Vp=0.03, nx=1, ny=1, mat=None, rule='empirical', **field):
 def _clt_path(mat, angles, Vp, direction, discount, criterion, tol=1e-7, collapse=0.5):
     """``(strain, stress)`` of each failure of a proportional in-plane load."""
     t, plane = mat.t_ply, np.ix_([0, 1, 5], [0, 1, 5])
-    S0 = np.linalg.inv(_degraded_composite_stiffness(Vp, (1.0, 1.0, 1.0), mat))[plane]
+    S0 = np.linalg.inv(_degraded_composite_stiffness(Vp, None, mat))[plane]
     Xt, Xc, Yt, Yc, S12, S23 = failure.degraded_strengths(
-        mat, (1.0, 1.0, 1.0), Vp, strength_degradation='empirical')
+        mat, None, Vp, strength_degradation='empirical')
     fibre, matrix = np.zeros(len(angles), bool), np.zeros(len(angles), bool)
     n = np.asarray(direction, float) / np.linalg.norm(direction)
     held = peak = 0.0
@@ -151,8 +151,8 @@ class TestLaminationTheory:
         assert abs(r.ply_angle[1]) == 45.0
         assert r.n_failed.tolist() == [[0, 2, 0], [0, 4, 0], [2, 0, 0]]
         assert r.ultimate_step == 2 and r.ultimate_mode == 'fiber_t'
-        assert round(r.first_ply_stress) == 423 and round(r.ultimate_stress) == 831
-        assert r.reserve == pytest.approx(831 / 423, rel=2e-3)
+        assert round(r.first_ply_stress) == 400 and round(r.ultimate_stress) == 831
+        assert r.reserve == pytest.approx(831 / 400, rel=2e-3)
         # The last fibres break near the strain of the porous ply's strength.
         ply = degraded_ply(_ply(QI), 0.03)
         assert r.ultimate_strain == pytest.approx(ply.Xt / ply.E11, rel=0.01)
@@ -365,7 +365,7 @@ class TestPath:
                                        **kw).ultimate_stress
 
         full, some = ultimate(1e-3, loading='tension'), ultimate(0.2, loading='tension')
-        assert full == pytest.approx(703.0, rel=0.02) and some > 1.15 * full
+        assert full == pytest.approx(664.0, rel=0.02) and some > 1.15 * full
         gripped = ultimate(1e-3, resultants=(1, 0, 0))
         assert gripped > 1.15 * full
         assert ultimate(0.2, resultants=(1, 0, 0)) == pytest.approx(gripped, rel=0.04)

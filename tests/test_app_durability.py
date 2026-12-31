@@ -15,7 +15,7 @@ from porosity_fe import MATERIALS, FatigueModel, build_empirical_pipeline
 def result():
     cfg = {"material_name": "T800_epoxy", "angles": [0.0, 90.0, 90.0, 0.0],
            "n_plies": 4, "t_ply": 0.183, "Vp": 3.0, "distribution": "uniform",
-           "cluster_location": "midplane", "void_shape": "spherical",
+           "cluster_location": "midplane", "void_shape": "flat",
            "loading_mode": "compression", "nx": 8, "ny": 4, "nz": 4}
     return app_runners.run_analysis(cfg)
 

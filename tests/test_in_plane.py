@@ -31,7 +31,8 @@ from porosity_fe.fe.in_plane import ENVELOPE_PLANES, IN_PLANE_RESULTANTS
 from porosity_fe.homogenization import _clt_abd_full, _degraded_composite_stiffness
 
 T800 = MATERIALS['T800_epoxy']
-SPHERE = (1.0, 1.0, 1.0)
+#: No shape given: the stiffness rule's own.
+SHAPE = None
 QI = [0.0, 45.0, -45.0, 90.0, 90.0, -45.0, 45.0, 0.0]
 
 
@@ -105,7 +106,7 @@ class TestStiffness:
         mat, _, _, fe = _model(layup, Vp, formulation=formulation)
         response = fe.in_plane()
         C = mat.get_stiffness_matrix() if Vp == 0.0 else \
-            _degraded_composite_stiffness(Vp, SPHERE, mat)
+            _degraded_composite_stiffness(Vp, SHAPE, mat)
         A, _, _ = _clt_abd_full(C, layup, mat.t_ply)
         np.testing.assert_allclose(response.stiffness, A, rtol=1e-10,
                                    atol=1e-10 * np.abs(A).max())
@@ -231,7 +232,7 @@ class TestResults:
         mat, pf, mesh, fe = _model(layup, 0.02)
         e = np.array([0.003, -0.0012, 0.0021])
         r = fe.in_plane().results(strain=e)
-        C = _degraded_composite_stiffness(0.02, SPHERE, mat)
+        C = _degraded_composite_stiffness(0.02, SHAPE, mat)
         for ply, angle in enumerate(layup):
             A_ply, _, _ = _clt_abd_full(C, [angle], mat.t_ply)
             expected = A_ply @ e / mat.t_ply                 # sigma_x, sigma_y, tau_xy
@@ -278,7 +279,7 @@ class TestResults:
         mat, pf, mesh, fe, response = qi
         for criterion in ('tsai_wu', 'hashin', 'max_stress'):
             r = response.results(resultants=(300.0, 80.0, 40.0), failure_criterion=criterion)
-            args = (r.stress_local, mesh.porosity, mesh.elements, mat, SPHERE, criterion)
+            args = (r.stress_local, mesh.porosity, mesh.elements, mat, SHAPE, criterion)
             fi, per, _ = failure.evaluate_failure(*args, void_elements=mesh.void_elements)
             assert r.failure_criterion == criterion
             assert r.max_failure_index == fi
@@ -455,7 +456,7 @@ class TestEnvelope:
         np.testing.assert_array_equal(env.governing_ply_angle,
                                       mesh.ply_angles[env.governing_element])
         assert env.criterion == 'tsai_wu' and env.strength_degradation == 'empirical'
-        assert env.porosity_degradation == 'diluted' and env.thickness == mesh.L_z
+        assert env.porosity_degradation == 'long_voids' and env.thickness == mesh.L_z
         assert response.failure_envelope(('Nx', 'Nxy'), 24).resultants.tolist() == \
             env.resultants.tolist()
         via_solver = fe.failure_envelope('Nx-Nxy', 24)
@@ -481,9 +482,8 @@ class TestEnvelope:
 
     def test_retention_under_each_strength_rule(self):
         """Porosity shrinks the envelope under the calibrated rule. Under
-        the stiffness heuristic the strengths hardly fall while the matrix
-        softens, so under load control the first ply can even fail later:
-        the retention sits near 1 and passes it in tension. The load is the
+        the stiffness heuristic the strengths hardly fall, so the
+        retention sits near 1. The load is the
         stress on the porous laminate's own thickness."""
         layup = QI
         mat, pf, mesh, fe = _model(layup, 0.03)
@@ -494,7 +494,7 @@ class TestEnvelope:
         np.testing.assert_array_equal(heuristic.pristine_resultants, rule.pristine_resultants)
         assert np.all(rule.retention < 0.95) and np.all(rule.retention > 0.6)
         assert np.all(np.abs(heuristic.retention - 1.0) < 0.04)
-        assert heuristic.axes['+Nx']['retention'] > 1.0
+        assert 0.97 < heuristic.axes['+Nx']['retention'] < 1.0
         assert rule.strength_degradation == 'empirical'
         lowest, angle = rule.min_retention()
         assert lowest == pytest.approx(np.nanmin(rule.retention))

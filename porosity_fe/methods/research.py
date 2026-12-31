@@ -35,14 +35,14 @@ RESEARCH: tuple[Method, ...] = (
         evidence=(
             "The load path agrees with an independent lamination-theory calculation. Against "
             "seven sets of tension tests on porous laminates the ultimate load is 9.0 % off, "
-            "where first-ply failure is 10.4 % off, but only three of those laminates crack "
+            "where first-ply failure is 12.5 % off, but only three of those laminates crack "
             "before they break and the strength coefficients were fitted to tests among them. "
             "It does not improve compression or shear, and ultimate loads under combined "
             "loading or with unevenly spread voids have not been compared with tests."),
         limits=(
             "What a cracked ply keeps of its stiffness is an assumption, a thousandth by "
             "default. With gripped edges it hardly matters; for a coupon with free edges it "
-            "moves the documented example from 703 to 825 MPa, and the answer there also "
+            "moves the documented example from 664 to 826 MPa, and the answer there also "
             "depends on the element size. No delamination and no buckling."),
         entry_points=('FESolver.progressive_failure', 'FESolver.ultimate_envelope',
                       'PlyDiscount'),
@@ -62,7 +62,7 @@ RESEARCH: tuple[Method, ...] = (
             "off, given the cracking strength of each laminate, and the modulus of a cracked "
             "glass/epoxy laminate is 8 % too high. No crack density of a porous laminate is "
             "in the database, and the tension tests on porous laminates do not tell this "
-            "method from the assumed fraction (both 9.0 % off)."),
+            "method from the assumed fraction (8.8 and 9.0 % off)."),
         limits=(
             "At a free edge or a hole the load still depends on the element size. A thin ply "
             "cracks too early unless in-situ strengths are given, and no delamination grows "
@@ -129,11 +129,11 @@ RESEARCH: tuple[Method, ...] = (
             "compressive strength of a porous ply follows from its shear strength and shear "
             "stiffness."),
         evidence=(
-            "Against four sets of compression tests on porous laminates it is 13.0 % off with "
+            "Against four sets of compression tests on porous laminates it is 12.8 % off with "
             "no coefficient fitted to compression tests; the empirical law, which has one, is "
             "14.1 % off, and assuming that voids do nothing 22.1 %. On three of the four, "
-            "whose coupons lost little for their void content, it is only a point closer "
-            "than assuming nothing. No "
+            "whose coupons lost little for their void content, it is only two or three points "
+            "closer than assuming nothing. No "
             "test of a porous laminate in transverse compression or under combined loading is "
             "in the database."),
         limits=(
@@ -173,9 +173,9 @@ RESEARCH: tuple[Method, ...] = (
             "Gives the flexural modulus of a porous laminate, from laminate theory or from the "
             "three- and four-point flexure specimens of ASTM D7264."),
         evidence=(
-            "Against seven sets of flexure tests on porous laminates it is 11.8 % off, where "
+            "Against seven sets of flexure tests on porous laminates it is 11.9 % off, where "
             "assuming that voids do nothing is 14.8 %, and it is the closer in each set. But the "
-            "tests lost 12.1 % on average and the model loses 2.6 %, less than a quarter. None "
+            "tests lost 12.1 % on average and the model loses 2.5 %, less than a quarter. None "
             "of the studies here records how much thicker the porous coupons were, which would "
             "tell part of the rest."),
         limits=(
@@ -281,14 +281,14 @@ RESEARCH: tuple[Method, ...] = (
         summary=(
             "Gives the finite-element model voids that are not spread evenly (clustered in some "
             "plies, by a void content measured ply by ply, or by a measured or random map in the "
-            "plane) or not round, and the spread "
+            "plane) or of another shape than the default, and the spread "
             "of its results over many random maps."),
         evidence=(
-            "Every comparison with tests here takes round voids, spread evenly. The random maps "
+            "Every comparison with tests here takes the default shape, spread evenly. The random maps "
             "have the average, scatter and correlation asked for. That the strength follows the "
             "void content at each point is an assumption no test here checks: the strength laws "
             "were fitted to coupon averages, and the datasets report only averages. In the "
-            "documented example 30 random maps give a compression load 20 % below that of evenly "
+            "documented example 30 random maps give a compression load 19 % below that of evenly "
             "spread voids."),
         limits=(
             "Local void contents soon pass the 5 % the strength laws were fitted to, and some "
@@ -402,11 +402,11 @@ RESEARCH: tuple[Method, ...] = (
             "the ply more through its thickness than in its plane, and strengths that read "
             "the void content of the whole ply instead of each element's own."),
         evidence=(
-            "The stiffness-based strengths are 21.3 % off over 39 sets of strength tests on "
-            "porous laminates, against 12.8 % for the default and 25.2 % for assuming that voids "
-            "do nothing: they fall too little. The directional option is about as close as the "
-            "default to the through-thickness stiffness measured in two studies, and both "
-            "lose too little. Together the two keep 0.87 of the through-thickness strength "
+            "The stiffness-based strengths are 21.2 % off over 39 sets of strength tests on "
+            "porous laminates, against 13.0 % for the default and 25.2 % for assuming that voids "
+            "do nothing: they fall too little. The directional option is further off than the "
+            "default from the through-thickness stiffness measured in two studies: it "
+            "loses too little. Together the two keep 0.87 of the through-thickness strength "
             "at 6 % voids, where tests kept 0.50. No test here can tell whole-ply strengths "
             "from the default."),
         limits=(

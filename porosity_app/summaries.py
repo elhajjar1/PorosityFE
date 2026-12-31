@@ -230,7 +230,7 @@ def fe_flexure_summary(result: dict) -> tuple[list[tuple[str, str, str]], str] |
     one, and their ratio; FE values read ``n/a`` when the FE solve was
     skipped. The caption describes the specimen, gives the CLT knockdown
     and says when the CLT and FE porosity models differ (the CLT value
-    always uses spherical voids spread uniformly through the thickness).
+    always spreads the voids uniformly through the thickness).
     """
     flex = result.get("fe_flexure")
     if flex is None:
@@ -252,8 +252,8 @@ def fe_flexure_summary(result: dict) -> tuple[list[tuple[str, str, str]], str] |
          "(Timoshenko). Uses the selected void shape and distribution."),
         ("CLT E_f (D matrix)", f"{clt / 1000.0:.1f} GPa",
          "Classical lamination theory, E_f = 12 / (h³ d₁₁) with d = D⁻¹, "
-         "every ply degraded by Mori-Tanaka spherical voids at the "
-         "specimen-average Vp, uniform through the thickness. The D-matrix "
+         "every ply as in the FE solve but at the specimen-average Vp, "
+         "uniform through the thickness. The D-matrix "
          "flexural modulus is part of the validation set (README, "
          "Validation)."),
         ("FE / CLT E_f", _fmt_value(ratio),
@@ -275,9 +275,6 @@ def fe_flexure_summary(result: dict) -> tuple[list[tuple[str, str, str]], str] |
             f"{spec['mesh'].replace('x', ' × ')}.")
     parts.append(f"CLT knockdown of E_f: {flex['clt_knockdown']:.3f}.")
     differ = []
-    if cfg["void_shape"] != flex["clt_void_shape"]:
-        differ.append(f"{flex['clt_void_shape']} voids in CLT, {cfg['void_shape']} "
-                      f"voids in FE")
     if cfg["distribution"] != "uniform":
         differ.append(f"uniform porosity in CLT, the {_distribution_text(cfg)} "
                       f"distribution in FE (in bending, voids near the surfaces "

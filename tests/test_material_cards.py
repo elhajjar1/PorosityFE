@@ -77,9 +77,13 @@ class TestDegradedPly:
     def test_matrix_constants_lose_more_than_the_fibre_one(self, material):
         ply = degraded_ply(material, 0.05)
         # The voids thicken the ply: its fibres carry what they did.
-        assert ply.retention['E11'] == pytest.approx(0.95, abs=1e-3)
-        assert ply.retention['E22'] < 0.93 * 0.95
-        assert ply.retention['G12'] < 0.93 * 0.95
+        assert ply.retention['E11'] == pytest.approx(0.95, rel=1e-12)
+        assert ply.retention['E22'] < 0.93 and ply.retention['G12'] < 0.94
+        assert ply.retention['E33'] < 0.75 and ply.retention['G13'] < 0.85
+        in_the_resin = degraded_ply(material, 0.05, porosity_degradation='diluted')
+        assert in_the_resin.retention['E11'] == pytest.approx(0.95, abs=1e-3)
+        assert in_the_resin.retention['E22'] < 0.93 * 0.95
+        assert in_the_resin.retention['G12'] < 0.93 * 0.95
         assert ply.E22 < material.E22 and ply.G12 < material.G12
         replacing_resin = degraded_ply(material, 0.05, porosity_degradation='isotropic')
         assert replacing_resin.retention['E11'] > 0.999
@@ -120,7 +124,7 @@ class TestDegradedPly:
         assert ply.Zt is not None and ply.S13 is None
 
     def test_directional_weakens_the_thickness_direction_more(self, material):
-        iso = degraded_ply(material, 0.04, void_shape='penny')
+        iso = degraded_ply(material, 0.04, void_shape='penny', porosity_degradation='isotropic')
         direc = degraded_ply(material, 0.04, void_shape='penny',
                              porosity_degradation='directional')
         assert iso.E33 == pytest.approx(iso.E22)
@@ -351,7 +355,7 @@ class TestAbaqus:
         for phrase in ('clustered profile', 'specimen average Vp = 0.02',
                        'clustered at the surface', 'in-plane map averaged',
                        '1 discrete void(s) not included', 'void shape penny',
-                       'diluted degradation', 'thickness of the porous laminate',
+                       'long_voids degradation', 'thickness of the porous laminate',
                        'Units: MPa, mm'):
             assert phrase in header
         assert 'at (x, y) = (50, 5) mm' in _comments(

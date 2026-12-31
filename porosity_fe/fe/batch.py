@@ -91,9 +91,9 @@ class ElementBatch:
     Kaa : np.ndarray or None
         ``(E, 9, 9)`` internal-mode stiffness ``sum G^T C G det(J) w`` for
         ``'hex8i'`` (``None`` for ``'hex8'``).
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         Porosity degradation mapping ``C`` was built with (default
-        ``'diluted'``; see :data:`porosity_fe.PorosityDegradation`).
+        ``'long_voids'``; see :data:`porosity_fe.PorosityDegradation`).
     """
 
     dofs: np.ndarray
@@ -332,7 +332,7 @@ def discounted_stiffness(C: np.ndarray, retention: np.ndarray) -> np.ndarray:
 
 
 def build_element_batch(mesh: CompositeMesh, material: MaterialProperties | PlyStack,
-                        void_shape_radii: tuple, *,
+                        void_shape_radii: tuple | None, *,
                         formulation: FEFormulation = _DEFAULT_FORMULATION,
                         porosity_degradation: PorosityDegradation =
                         _DEFAULT_POROSITY_DEGRADATION,
@@ -351,9 +351,9 @@ def build_element_batch(mesh: CompositeMesh, material: MaterialProperties | PlyS
         Element formulation (see :class:`Hex8Element`), default
         ``'hex8i'``. For ``'hex8i'`` the incompatible modes are condensed
         into ``ElementBatch.B``.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}, optional
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}, optional
         Porosity degradation mapping of the Gauss-point stiffness (see
-        :class:`Hex8Element`), default ``'diluted'``.
+        :class:`Hex8Element`), default ``'long_voids'``.
     ply_retention : np.ndarray, optional
         ``(n_elem, 6)`` fractions in (0, 1] of the ply-frame moduli
         ``(E11, E22, E33, G23, G13, G12)`` each element keeps, on top of

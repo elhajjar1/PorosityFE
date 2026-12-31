@@ -412,8 +412,10 @@ class TestFiberConstituentFields:
         from porosity_fe.homogenization import _degraded_composite_stiffness
         mat = MATERIALS['T800_epoxy']
         aniso = dataclasses.replace(mat, fiber_shear_modulus=20000.0)
-        C_iso = _degraded_composite_stiffness(0.05, (1, 1, 1), mat)
-        C_aniso = _degraded_composite_stiffness(0.05, (1, 1, 1), aniso)
+        C_iso = _degraded_composite_stiffness(
+            0.05, (1, 1, 1), mat, porosity_degradation='diluted')
+        C_aniso = _degraded_composite_stiffness(
+            0.05, (1, 1, 1), aniso, porosity_degradation='diluted')
         assert C_aniso[5, 5] != pytest.approx(C_iso[5, 5], rel=1e-6)
         # G23 and G12 share the Halpin-Tsai ratio by construction.
         assert C_aniso[3, 3] / mat.G23 == pytest.approx(C_aniso[5, 5] / mat.G12, rel=1e-12)

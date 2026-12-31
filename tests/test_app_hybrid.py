@@ -19,7 +19,7 @@ pytestmark = pytest.mark.filterwarnings("ignore:Mesh has .* highly distorted")
 def _cfg(**overrides):
     cfg = {"material_name": "T700_epoxy", "angles": [0.0, 90.0, 90.0, 0.0], "n_plies": 4,
            "t_ply": 0.2, "Vp": 3.0, "distribution": "uniform",
-           "cluster_location": "midplane", "void_shape": "spherical",
+           "cluster_location": "midplane", "void_shape": "flat",
            "loading_mode": "tension", "nx": 8, "ny": 4, "nz": 4}
     cfg.update(overrides)
     return cfg

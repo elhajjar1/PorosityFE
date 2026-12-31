@@ -18,7 +18,7 @@ pytestmark = pytest.mark.filterwarnings("ignore:Mesh has .* highly distorted")
 def _cfg(**overrides):
     cfg = {"material_name": "T800_epoxy", "angles": [0.0, 90.0, 90.0, 0.0], "n_plies": 4,
            "t_ply": 0.25, "Vp": 3.0, "distribution": "uniform",
-           "cluster_location": "midplane", "void_shape": "spherical",
+           "cluster_location": "midplane", "void_shape": "flat",
            "loading_mode": "tension", "nx": 10, "ny": 4, "nz": 4,
            "strength_degradation": "empirical"}
     cfg.update(overrides)
@@ -84,7 +84,7 @@ class TestPanel:
             _build_progressive_expander(run_analysis({
                 "material_name": "T800_epoxy", "angles": [0.0, 90.0, 90.0, 0.0],
                 "n_plies": 4, "t_ply": 0.25, "Vp": 3.0, "distribution": "uniform",
-                "cluster_location": "midplane", "void_shape": "spherical",
+                "cluster_location": "midplane", "void_shape": "flat",
                 "loading_mode": "tension", "nx": 6, "ny": 3, "nz": 4}))
         return AppTest.from_function(script, default_timeout=60).run()
 
@@ -115,7 +115,7 @@ def test_uncertainty_panel_takes_the_scatter_between_studies():
         _build_uq_expander(run_analysis({
             "material_name": "T800_epoxy", "angles": [0.0, 90.0, 90.0, 0.0],
             "n_plies": 4, "t_ply": 0.25, "Vp": 3.0, "distribution": "uniform",
-            "cluster_location": "midplane", "void_shape": "spherical",
+            "cluster_location": "midplane", "void_shape": "flat",
             "loading_mode": "ilss", "nx": 6, "ny": 3, "nz": 4}))
     panel = AppTest.from_function(script, default_timeout=60).run()
     panel.selectbox(key="uq_mode").set_value("ilss").run()

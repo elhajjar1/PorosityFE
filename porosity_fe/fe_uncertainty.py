@@ -322,7 +322,7 @@ def fe_porosity_uncertainty(
         (:func:`~porosity_fe.open_hole_analysis`). Not with ``mesh_res`` or
         ``delaminations``.
     porosity_degradation : str
-        Of :class:`~porosity_fe.FESolver` (default ``'diluted'``).
+        Of :class:`~porosity_fe.FESolver` (default ``'long_voids'``).
     **solve_kwargs
         Other arguments of :meth:`FESolver.solve <porosity_fe.FESolver.solve>`
         (``applied_strain``, ``failure_criterion``, ``toughness_knockdown``,

@@ -43,22 +43,22 @@ ESTABLISHED: tuple[Method, ...] = (
             "made of it."),
         evidence=(
             "Against tests on porous laminates, with nothing fitted, the tensile modulus is 2.3 % "
-            "off, the compressive one 1.8 %, the transverse modulus 7.3 % and the shear modulus "
-            "9.7 %; assuming no effect of voids is 3.5, 9.1, 4.2 and 11.3 % off. Cells with every "
+            "off, the compressive one 2.6 %, the transverse modulus 1.7 % and the shear modulus "
+            "9.5 %; assuming no effect of voids is 3.5, 9.1, 4.2 and 11.3 % off. Cells with every "
             "fibre meshed and voids wider than the fibres agree within 0.02 on the fibre and "
             "transverse moduli up to 6 % voids."),
         limits=(
             "The voids are taken to thicken the plies, so give the thickness of the porous "
-            "laminate; for that of a void-free one use the isotropic option. The transverse "
-            "modulus does not meet the rule of this section: the model takes too much off it "
-            "and is further off than assuming no effect. The flexural modulus is a research "
-            "method. Shear is uncertain: one of the three sets lost 21 % at 3.4 % voids, "
-            "against 9 % here. Through the thickness, ultrasonic tests show 1.4 to 1.8 times "
-            "the predicted loss."),
+            "laminate; for that of a void-free one use the isotropic option. They are taken to be "
+            "long and three times as wide as high unless you give their shape, which hardly "
+            "moves the in-plane moduli but sets the loss through the thickness. The flexural "
+            "modulus is a research method. The shear modulus does not meet the rule of this "
+            "section: the tests lost 9.6 % on average and the model takes 2.6 % off. One of the "
+            "three sets lost 21 % at 3.4 % voids, against 4 % here."),
         entry_points=('compute_degraded_clt_moduli', 'compute_clt_effective_modulus',
                       'degraded_ply'),
-        options=('--porosity-degradation',),
-        docs='theory/micromechanics#ply-degradation-ratios',
+        options=('--porosity-degradation', '--void-aspect'),
+        docs='theory/micromechanics#long-voids-in-the-ply-the-default',
     ),
     Method(
         key='fe_coupon',
@@ -70,8 +70,8 @@ ESTABLISHED: tuple[Method, ...] = (
             "fails."),
         evidence=(
             "Run on the published tests behind the empirical knockdowns and the ply stiffness, "
-            "with the voids spread evenly and the Tsai-Wu criterion, it is 7.6 % off on the "
-            "moduli (20 sets of tests) and 12.8 % on the strengths (39 sets). Its ply strengths "
+            "with the voids spread evenly and the Tsai-Wu criterion, it is 6.6 % off on the "
+            "moduli (20 sets of tests) and 13.0 % on the strengths (39 sets). Its ply strengths "
             "use the coefficients of the empirical knockdowns, so this shows that it reproduces "
             "that fit; it is not an independent check."),
         limits=(
@@ -242,6 +242,6 @@ ESTABLISHED: tuple[Method, ...] = (
             "written as that of the void-free ply."),
         entry_points=('material_cards', 'write_material_cards', 'degraded_ply', 'ply_porosities'),
         options=('--material-cards', '--card-element'),
-        docs='theory/micromechanics#ply-degradation-ratios',
+        docs='theory/micromechanics#long-voids-in-the-ply-the-default',
     ),
 )

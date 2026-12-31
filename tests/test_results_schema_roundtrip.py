@@ -537,11 +537,11 @@ def test_fe_json_records_the_porosity_degradation(fe_tsai_wu, tmp_path):
     import jsonschema
 
     r = fe_tsai_wu["tsai_wu"]
-    assert r.porosity_degradation == "diluted"
+    assert r.porosity_degradation == "long_voids"
     doc = _export_fe(r, tmp_path / "fe.json")
     jsonschema.validate(instance=doc, schema=_load_schema())
     assert doc["schema_version"] == JSON_SCHEMA_VERSION == "1.3"
-    assert doc["solver"] == {"formulation": "hex8i", "porosity_degradation": "diluted",
+    assert doc["solver"] == {"formulation": "hex8i", "porosity_degradation": "long_voids",
                              "strength_degradation": "empirical"}
     directional = dataclasses.replace(r, porosity_degradation="directional")
     doc = _export_fe(directional, tmp_path / "dir.json")

@@ -73,7 +73,7 @@ class TestPredictFe:
         ('flexural_modulus', 5e-3),
     ])
     def test_a_modulus_follows_the_laminate_theory_prediction(self, prop, tol):
-        """Both use the Mori-Tanaka ply stiffness; a uniform field leaves the
+        """Both use the stiffness of the porous ply; a uniform field leaves the
         FE structure nothing else to add."""
         ds = _dataset()
         assert predict_fe(ds, prop, VP) == pytest.approx(
@@ -472,18 +472,18 @@ class TestEmpiricalStrengthRule:
                "bundled dataset (about a minute)")
     def test_headline_pinned(self):
         """The numbers the failure theory page and the README quote for the
-        default rule: the FE strengths at 12.75 % against 21.27 % under the
+        default rule: the FE strengths at 13.04 % against 21.16 % under the
         stiffness heuristic and 12.81 % for the empirical solver."""
         results = run_all_datasets(DATASETS)
         fe_results = run_all_datasets_fe(DATASETS)
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
         assert (overall['n_entries'], overall['n_points']) == (59, 439)
-        assert overall['property_weighted_mae'] == pytest.approx(11.024, abs=0.005)
-        assert overall['point_weighted_mae'] == pytest.approx(13.980, abs=0.005)
-        assert summary['modulus']['fe_mae'] == pytest.approx(7.649, abs=0.005)
+        assert overall['property_weighted_mae'] == pytest.approx(10.848, abs=0.005)
+        assert overall['point_weighted_mae'] == pytest.approx(13.751, abs=0.005)
+        assert summary['modulus']['fe_mae'] == pytest.approx(6.577, abs=0.005)
         assert summary['strength']['n_entries'] == 39
-        assert summary['strength']['fe_mae'] == pytest.approx(12.755, abs=0.005)
+        assert summary['strength']['fe_mae'] == pytest.approx(13.038, abs=0.005)
         assert summary['strength']['reference_mae'] == pytest.approx(12.812, abs=0.005)
         per_property: dict = {}
         for entries in fe_results.values():
@@ -491,8 +491,8 @@ class TestEmpiricalStrengthRule:
                 per_property.setdefault(prop, []).append(entry['mae'])
         assert {prop: round(sum(v) / len(v), 1) for prop, v in per_property.items()
                 if prop not in _MODULUS_PROPS} == {
-            'compression_strength': 14.2, 'ilss': 15.3, 'shear_strength': 7.8,
-            'tensile_strength': 10.4, 'transverse_tensile_strength': 9.1}
+            'compression_strength': 14.1, 'ilss': 15.2, 'shear_strength': 7.8,
+            'tensile_strength': 12.5, 'transverse_tensile_strength': 9.1}
         assert not any('error' in entry for ds in fe_results.values()
                        for entry in ds.values())
 
@@ -508,7 +508,7 @@ class TestLarc04Criterion:
         ds = _dataset()
         before = predict_fe(ds, 'compression_strength', VP, 'empirical', 'larc04')
         tsai_wu = predict_fe(ds, 'compression_strength', VP, 'empirical')
-        assert before[0] == 1.0 and 1.0 < before[2] / tsai_wu[2] < 1.06
+        assert before[0] == 1.0 and 1.0 < before[2] / tsai_wu[2] < 1.08
         monkeypatch.setitem(Calibration.JUDD_WRIGHT_ALPHA_QI, 'compression', 1.0)
         assert predict_fe(ds, 'compression_strength', VP, 'empirical', 'larc04') == \
             pytest.approx(before, rel=1e-9)
@@ -551,9 +551,9 @@ class TestLarc04Criterion:
         reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over the "
                "bundled compression datasets")
     def test_compression_datasets_pinned(self):
-        """The number the docs quote: 13.0 % over the four compression
+        """The number the docs quote: 12.8 % over the four compression
         datasets with no coefficient fitted to compression data, where the
-        compression one gives 14.2 % in the FE path (Tsai-Wu) and 14.1 % in the
+        compression one gives 14.1 % in the FE path (Tsai-Wu) and 14.1 % in the
         empirical solver."""
         errors = {}
         for name in ('cinquin_2007_qi', 'elhajjar_2025', 'nettles_2013', 'uhl_1988'):
@@ -561,9 +561,9 @@ class TestLarc04Criterion:
                 os.path.join(DATASETS, f'{name}.json'), 'empirical', 'larc04')
             errors[name] = entries['compression_strength']['mae']
         assert {k: round(v, 1) for k, v in errors.items()} == {
-            'cinquin_2007_qi': 17.6, 'elhajjar_2025': 13.0, 'nettles_2013': 15.0,
-            'uhl_1988': 6.2}
-        assert round(sum(errors.values()) / 4, 1) == 13.0
+            'cinquin_2007_qi': 16.1, 'elhajjar_2025': 11.4, 'nettles_2013': 19.3,
+            'uhl_1988': 4.5}
+        assert round(sum(errors.values()) / 4, 1) == 12.8
 
 
 class TestUltimateLoad:
@@ -615,7 +615,7 @@ class TestUltimateLoad:
         reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over the "
                "bundled tension datasets")
     def test_tension_datasets_pinned(self):
-        """The numbers the docs quote: 10.4 % at first-ply failure, 9.0 % at
+        """The numbers the docs quote: 12.5 % at first-ply failure, 9.0 % at
         the ultimate load, from the three laminates that crack early."""
         errors = {}
         for name in ('elhajjar_2025', 'liu_2018', 'liu_2018_md', 'olivier_1995_r922',
@@ -638,7 +638,7 @@ class TestBundledDatasets:
         assert {k: v['mae'] for k, v in fe.items()} == pytest.approx({
             'tensile_strength': 7.368, 'tensile_modulus': 3.722,
             'transverse_tensile_strength': 4.456,
-            'transverse_tensile_modulus': 6.215}, abs=0.005)
+            'transverse_tensile_modulus': 0.273}, abs=0.005)
         data = load_dataset(path)
         clt = predict_modulus(data, 'tensile_modulus',
                               data['properties']['tensile_modulus']['void_content_pct'])
@@ -656,13 +656,13 @@ class TestBundledDatasets:
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
         assert (overall['n_entries'], overall['n_points']) == (59, 439)
-        assert overall['property_weighted_mae'] == pytest.approx(16.653, abs=0.005)
-        assert overall['point_weighted_mae'] == pytest.approx(23.895, abs=0.005)
+        assert overall['property_weighted_mae'] == pytest.approx(16.218, abs=0.005)
+        assert overall['point_weighted_mae'] == pytest.approx(23.980, abs=0.005)
         assert summary['modulus']['n_entries'] == 20
-        assert summary['modulus']['fe_mae'] == pytest.approx(7.649, abs=0.005)
-        assert summary['modulus']['reference_mae'] == pytest.approx(7.709, abs=0.005)
+        assert summary['modulus']['fe_mae'] == pytest.approx(6.577, abs=0.005)
+        assert summary['modulus']['reference_mae'] == pytest.approx(6.641, abs=0.005)
         assert summary['strength']['n_entries'] == 39
-        assert summary['strength']['fe_mae'] == pytest.approx(21.270, abs=0.005)
+        assert summary['strength']['fe_mae'] == pytest.approx(21.162, abs=0.005)
         assert summary['strength']['reference_mae'] == pytest.approx(12.812, abs=0.005)
         # Toughness-only datasets have no FE entry and no error.
         assert fe_results['hakim_2017'] == {}

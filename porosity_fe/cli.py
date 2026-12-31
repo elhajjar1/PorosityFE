@@ -47,7 +47,7 @@ _DEFAULT_MATERIAL = "T800_epoxy"
 #: applied only when it is given, so the options can tell "not given".
 _DELAM_LOADINGS = ('compression', 'tension', 'shear')
 _DELAM_DEFAULT_LOADING = 'compression'
-_DELAM_DEFAULT_CONFIG = 'uniform_spherical'
+_DELAM_DEFAULT_CONFIG = 'uniform_flat'
 _DELAM_DEFAULT_LAW = 'exponential'
 _DELAM_DEFAULT_DEGRADATION = _DEFAULT_POROSITY_DEGRADATION
 
@@ -702,7 +702,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     delam.add_argument(
         "--delam-config", default=None, metavar="NAME",
         help=(f"Porosity configuration of the screening, a key of "
-              f"POROSITY_CONFIGS (default {_DELAM_DEFAULT_CONFIG})."))
+              f"POROSITY_CONFIGS (default {_DELAM_DEFAULT_CONFIG}, or the first of "
+              "--configs without it)."))
     delam.add_argument(
         "--toughness", type=float, nargs="+", default=None,
         metavar="G",
@@ -746,14 +747,46 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--porosity-degradation", choices=POROSITY_DEGRADATIONS, default=None,
         help=("How the porosity degrades the ply stiffness in "
               "the FE solves (FESolver(porosity_degradation=...)): "
-              f"'{_DELAM_DEFAULT_DEGRADATION}' (default: the voids thicken the "
-              "plies, so the moduli are those of the porous laminate at its own "
-              "thickness, and --t-ply is the ply's thickness with its voids), "
-              "'isotropic' (the voids replace resin; the default before 1.3) or "
-              "'directional' (uncalibrated: as isotropic, but flat voids weaken "
+              f"'{_DELAM_DEFAULT_DEGRADATION}' (default: long voids along the fibres, "
+              "wider than high, that thicken the plies, so the moduli are those of "
+              "the porous laminate at its own thickness, and --t-ply is the ply's "
+              "thickness with its voids), 'diluted' (voids in the resin that thicken "
+              "the plies), 'isotropic' (voids that replace resin; the default "
+              "before 1.3) or 'directional' (uncalibrated: as isotropic, but flat voids weaken "
               "E33, G13, G23, Z_t and S_13 more than the in-plane properties). "
               "Recorded in the JSON."))
+    delam.add_argument(
+        "--void-aspect", type=float, default=None, metavar="RATIO",
+        help=("Width over height of the voids for the FE solves, in every "
+              "configuration that does not name another shape (uniform_flat and the "
+              "clustered ones; default 3): about 1 for round voids, more for flat "
+              "ones. From micrographs or X-ray scans of your laminate. Recorded in "
+              "the JSON."))
     return parser
+
+
+def _configs_with_aspect(args, configs: dict) -> dict:
+    """``configs`` with the voids of ``--void-aspect`` where a configuration names
+    no shape or the flat one; ``ValueError`` when the option cannot act."""
+    ratio = args.void_aspect
+    if ratio is None:
+        return configs
+    if not (math.isfinite(ratio) and ratio > 0.0):
+        raise ValueError(f"--void-aspect must be a finite ratio > 0, got {ratio!r}.")
+    if (args.fe is None and args.fe_uq is None and args.envelope is None
+            and args.progressive is None and args.buckling is None
+            and args.material_cards is None and args.delamination is None):
+        raise ValueError("--void-aspect acts on the FE path: give --fe, --fe-uq, "
+                         "--envelope, --progressive, --buckling, --material-cards "
+                         "or --delamination.")
+    shape = (max(10.0, ratio), float(ratio), 1.0)
+    changed = {name: {**config, 'void_shape': shape}
+               if config.get('void_shape') in (None, 'flat') else config
+               for name, config in configs.items()}
+    if changed == configs:
+        raise ValueError("--void-aspect: every configuration of this run names "
+                         "another void shape.")
+    return changed
 
 
 def _strength_option(args) -> str | None:
@@ -984,7 +1017,7 @@ def _delamination_options(args) -> dict:
         **growth,
         'delamination': args.delamination,
         'loading': args.delam_loading or _DELAM_DEFAULT_LOADING,
-        'config': args.delam_config or _DELAM_DEFAULT_CONFIG,
+        'config': args.delam_config,
         'toughness': toughness,
         'toughness_knockdown': knockdown,
         'porosity_degradation': args.porosity_degradation or _DELAM_DEFAULT_DEGRADATION,
@@ -1558,6 +1591,10 @@ def _delamination_screening(options: dict, material, porosity_configs: dict,
     from .porosity_field import PorosityField
 
     config = options['config']
+    if config is None:
+        # The default, or the run's first configuration when it is not among them.
+        config = _DELAM_DEFAULT_CONFIG if _DELAM_DEFAULT_CONFIG in porosity_configs \
+            else next(iter(porosity_configs))
     if config not in porosity_configs:
         raise ValueError(f"Unknown --delam-config {config!r}; use one of "
                          f"{sorted(porosity_configs)}.")
@@ -1957,6 +1994,10 @@ def main(argv: list[str] | None = None) -> int:
                 f"{', '.join(porosity_configs)}.")
         porosity_configs = {name: porosity_configs[name]
                             for name in dict.fromkeys(args.configs)}
+    try:
+        porosity_configs = _configs_with_aspect(args, porosity_configs)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     # With several workers and several porosity levels, send every
     # (Vp, config) pair to one process pool (IMPROVEMENT_PLAN 4.6) instead

@@ -1,24 +1,164 @@
-# Micromechanics: Mori-Tanaka with Eshelby voids
+# Micromechanics: how voids soften a ply
 
-The FE solver turns a local porosity $V_p$ into a degraded orthotropic ply
-stiffness in three steps. The matrix is degraded by Mori-Tanaka
-homogenization with voids as zero-stiffness Eshelby inclusions. The
-degraded matrix is pushed through rule-of-mixtures and Halpin-Tsai
-estimates to get a degradation *ratio* for each ply constant. The ratios
-multiply the measured ply constants of the
-{class}`~porosity_fe.MaterialProperties`. Implementation:
-`porosity_fe.homogenization._degraded_composite_stiffness`.
+The FE solver and lamination theory turn a local porosity $V_p$ into a degraded
+orthotropic ply stiffness. Each measured constant of the
+{class}`~porosity_fe.MaterialProperties` is multiplied by the share of it that the voids
+leave. Implementation: `porosity_fe.homogenization._degraded_composite_stiffness`.
 
-Two choices are `porosity_degradation=`:
+How that share is worked out is `porosity_degradation=`:
 
-| Value | Voids | Mori-Tanaka tensor |
-|---|---|---|
-| `'diluted'` (default since 1.3.0) | thicken the ply: the same fibres fill less of it ([below](#diluted-fibres-the-default)) | projected onto an isotropic one |
-| `'isotropic'` (the default before) | replace resin | projected onto an isotropic one |
-| `'directional'` (opt-in, uncalibrated) | replace resin | kept, each ply constant from its own direction ([below](#directional-degradation-opt-in)) |
+| Value | Voids |
+|---|---|
+| `'long_voids'` (default) | long voids along the fibres, wider than high, in a ply that is one material across its fibres; they thicken the ply ([below](#long-voids-in-the-ply-the-default)) |
+| `'diluted'` | in the resin between the fibres; they thicken the ply ([below](#diluted-fibres)) |
+| `'isotropic'` (the default before 1.3.0) | in the resin; they replace some of it |
+| `'directional'` (uncalibrated) | as `'isotropic'`, with the direction of flat voids kept ([below](#directional-degradation-opt-in)) |
 
-With the projection a void's shape sets *how much* the matrix is degraded but
-not *in which direction*.
+## Long voids in the ply (the default)
+
+Voids in a cured laminate are long bubbles between or inside the plies. They run along
+the fibres, are tens of micrometres across and wider than high. A carbon fibre is 5 to
+7 µm across, so a void sees the ply around it as one material. That leaves two things to
+know: the void content, and the width of the voids over their height, $w$.
+
+**The rule.** Take a long elliptical void with its axis along the fibres, width $w$
+times its height, in a ply that is elastic and transversely isotropic. The exact
+solution for one void gives the compliance it adds; Mori-Tanaka carries that to a finite
+void content. With $x = V_p / (1 - V_p)$ each constant keeps $1 / (1 + k\,x)$:
+
+| Ply constant | $k$ | $w = 1$ | $w = 3$ |
+|---|---|---|---|
+| $E_{11}$ | 1 | 1 | 1 |
+| $E_{22}$ | $1 + 2/w$ | 3 | 1.67 |
+| $E_{33}$ | $1 + 2w$ | 3 | 7 |
+| $G_{12}$ | $1 + 1/w$ | 2 | 1.33 |
+| $G_{13}$ | $1 + w$ | 2 | 4 |
+| $G_{23}$ | $2 G_{23} (w + 1/w + 2) / E_{22}$ | 2.8 | 3.7 |
+
+($G_{23}$ for T800/epoxy.) $\nu_{12}$ and $\nu_{13}$ stay, and $\nu_{23}/E_{22}$ grows by
+$x / E_{22}$. No constant of the fibre or the resin enters, and nothing is fitted. For few
+voids the loss is $k$ per cent per 1 % voids. Along the fibres that is the section the
+voids take. Across them a flat void costs little in the plane and a lot through the
+thickness.
+
+**Which $w$.** `PorosityField(void_shape=...)` sets it: the rule reads the width over the
+height of the shape and takes every void as long. Without a shape it is 3 (`'flat'`).
+`(10, 2, 1)` is a void twice as wide as high; `'spherical'` and `'cylindrical'` are as
+wide as high; `porosity-analyze --void-aspect 2` and the app's "Void width over height"
+do the same. If you have micrographs across the fibres or a CT scan, use what they show.
+
+Three is a judgement, not a fit. What the papers with moduli say of their voids:
+
+| Study | Width over height |
+|---|---|
+| Olivier et al. 1995, two prepregs | 100 by 30 µm and 80 by 20 µm: 3.3 and 4 (the paper gives a length and a height, and sketches them across the fibres) |
+| Liu et al. 2018 | "between 1 and 3" for most, small voids inside the tows |
+| Ishii et al. 2016 (UTS50/135) | 1.9 on average by CT, by number; the larger voids are flatter |
+| Stamopoulos et al. 2016 | "large cross-sectional area and very small thickness" at the highest void content |
+
+The moduli do not hang on it: across the fibres the mean error is 2.6 % with $w = 2$,
+1.7 % with 3 and with 10.
+
+**It is a question of which thickness you use.** The voids add to the volume of the ply:
+a laminate cured at too low a pressure keeps its fibres, and usually its resin, and gets
+thicker. The constants are those of the
+porous laminate at its own thickness, which is what a coupon test divides by. Give
+the plies that thickness (`t_ply`). With the thickness of the void-free laminate the
+stiffness would come out about 1 % too low per 1 % voids; `'isotropic'` is meant for
+that case. The strength laws ask for the porous thickness too: they were fitted to
+stresses, a load over the coupon's own section. A part does not lose the stiffness that
+the modulus loses: stretched, it keeps it, and bent it even gains a little, because its
+fibres are further apart.
+
+The knockdowns and retentions of the package compare a porous laminate with a
+pristine one of the *same* thickness. To compare a part with the thinner one it
+would have been without voids, compare loads per width, not stresses.
+
+**Thermal expansion.** A homogeneous body with holes expands as it does without them, so the
+ply keeps its void-free coefficients under this rule.
+
+**Results from before.** A results file, or a scenario saved by the app, that does not
+record its mapping was written when `'isotropic'` was the only one, and is read as
+that. `porosity_degradation='diluted'` gives the numbers of the development versions of
+December 2026 exactly: without a void shape each of the older rules takes a sphere, as it did.
+
+**Against one void in a homogeneous ply.** A finite-element model of it
+gives every constant to within 0.3 % at 1 % voids and 1.3 % at 4 %, for $w = 1$ and 3
+(`tests/test_long_voids.py`).
+
+**Against a cell with every fibre in it.** A periodic cell of 40 fibres placed at random,
+resin and one void, meshed one by one, with fibres of 230 GPa along and 15 GPa
+across (T700/epoxy, $V_f = 0.58$). Share of each constant kept, averages of 30 cells, with a standard error
+below 0.01:
+
+| Voids, width over height | | $E_{11}$ | $E_{22}$ | $E_{33}$ | $G_{12}$ | $G_{13}$ | $G_{23}$ |
+|---|---|---|---|---|---|---|---|
+| 3 %, 1 | Cells | 0.97 | 0.91 | 0.91 | 0.95 | 0.94 | 0.91 |
+| | Rule | 0.97 | 0.92 | 0.92 | 0.94 | 0.94 | 0.92 |
+| 6 %, 1 | Cells | 0.94 | 0.84 | 0.84 | 0.89 | 0.89 | 0.82 |
+| | Rule | 0.94 | 0.84 | 0.84 | 0.89 | 0.89 | 0.85 |
+| 3 %, 3 | Cells | 0.97 | 0.94 | 0.83 | 0.96 | 0.91 | 0.88 |
+| | Rule | 0.97 | 0.95 | 0.82 | 0.96 | 0.89 | 0.90 |
+| 6 %, 3 | Cells | 0.94 | 0.89 | 0.70 | 0.90 | 0.83 | 0.77 |
+| | Rule | 0.94 | 0.90 | 0.69 | 0.92 | 0.80 | 0.81 |
+
+**Against measured moduli.** Mean error over the validation database
+(`run_all_datasets(porosity_degradation=...)`):
+
+| Modulus | Sets | `'long_voids'` | `'diluted'` | `'isotropic'` | Assuming no effect |
+|---|---|---|---|---|---|
+| Tensile | 5 | 2.32 % | 2.31 % | 3.06 % | 3.47 % |
+| Compressive | 1 | 2.65 % | 1.77 % | 7.65 % | 9.10 % |
+| Flexural | 7 | 11.91 % | 11.79 % | 14.61 % | 14.78 % |
+| Transverse tensile | 4 | 1.71 % | 7.31 % | 2.11 % | 4.20 % |
+| Shear | 3 | 9.45 % | 9.69 % | 9.13 % | 11.34 % |
+| All | 20 | 6.64 % | 7.71 % | 8.05 % | 9.04 % |
+
+Each of the two older rules is close in one direction: `'diluted'` along the fibres and
+`'isotropic'` across them. The default is about as good as the better of the two in both: 7.5 %
+over the thirteen sets of moduli that the fibres carry (7.4 and 9.6 %), and 5.0 % over the seven that the matrix
+carries (8.3 and 5.1 %).
+
+Across the fibres, study by study, it is 0.7 % off for Aratama et al. 2019, 0.3 % for Liu et al.
+2018, 4.1 % for Olivier et al. 1995 and 1.7 % for Stamopoulos et al. 2016. The last two lost less than
+the section the voids would take. In Olivier's laminates the modulus along the fibres hardly
+fell either, so they had probably not thickened, or the stresses were taken on a nominal
+thickness; the paper does not say.
+
+In shear the studies disagree with each other more than with any rule: Stamopoulos et al. 2016 lost 21 % at 3.4 %
+voids, where the default gives 4 %, and Cinquin et al. 2007 7 % at 5.9 %, where it gives 8 %. On average the three
+lost 9.6 %. The default takes 2.6 % off, `'diluted'` 6.2 % and `'isotropic'` 3.3 %: closer in the mean loss, `'diluted'` is no
+closer point by point, because what the first two studies lost was mostly gone by 1.6 % voids.
+
+**Through the thickness** it gives 0.63 of the
+stiffness $C_{33}$ at 7.1 % voids where Ishii et al. measured 0.65. With the shape their CT scans
+show, 1.9 times as wide as high, it gives 0.72
+([below](#comparison-with-measured-out-of-plane-data)).
+
+**Is the added volume real?** Di Landro et al. (2017)[^dilandro] cured the same six plies at four
+pressures: with 7.2 % voids the laminate was about 18 % thicker than without, more
+than the voids alone, because less resin bled out. Its failure *load* in tension fell
+by about 4 %, and they advise comparing fibre-dominated properties by the number of
+plies instead of the thickness. Two other papers in the validation database give the
+thicknesses: 8.4 % more at 4 to 5 % voids (Nettles 2013, sixteen plies cured at
+atmospheric pressure instead of 0.55 MPa) and 2.3 % more at about 5 % (Rojek et al.
+2019). So laminates have thickened by 0.5 to 2.5 % per 1 % voids, on both sides of the
+1 % taken here. In the coupons of Rojek et al. the tensile modulus fell by 5.9 %, which
+the default gives (5.2 %) and `'isotropic'` does not (0.7 %).
+
+## Voids in the resin (the older rules)
+
+`'diluted'`, `'isotropic'` and `'directional'` degrade the matrix by Mori-Tanaka
+homogenization, with the voids as zero-stiffness Eshelby inclusions in it. The degraded
+matrix goes through rule-of-mixtures and Halpin-Tsai estimates, which give a *ratio* for each ply
+constant, and the ratios multiply the measured constants. That is the picture of voids
+smaller than the fibres. The estimates across the fibres
+also take the fibre to be as stiff there as along itself (230 GPa for T700, where a carbon fibre
+has 14 to 18[^fibre]): that gives a void-free $E_{22}$ about 80 % above the preset's, and puts the
+loss across the fibres on the resin alone. The next four sections describe the first two rules, and
+[Directional degradation](#directional-degradation-opt-in) the third.
+
+[^fibre]: [Autodesk Composite Material Library](https://help.autodesk.com/cloudhelp/2019/ENU/ACMPAN/files/GUID-A2495083-07A8-44B4-9F19-F80E0BFC96F4.htm), default transverse moduli of the carbon fibres, 14.1 to 18.4 GPa.
 
 ## Mori-Tanaka for voids
 
@@ -82,7 +222,7 @@ With fiber volume fraction $V_f$, matrix fraction $V_m = 1 - V_f$, fiber
 modulus $E_f$, fiber Poisson's ratio $\nu_f$ (`fiber_poisson`, default 0.2)
 and fiber shear modulus $G_f$ (`fiber_shear_modulus`, default
 $E_f / (2(1 + \nu_f))$), each ratio compares the estimate with the
-degraded matrix (and, by default, the [diluted](#diluted-fibres-the-default)
+degraded matrix (and, for `'diluted'`, the [diluted](#diluted-fibres)
 $V_f$) to the estimate with the pristine matrix:
 
 | Ply constant | Estimate | Ratio applied to |
@@ -114,57 +254,24 @@ Two simplifications to keep in mind:
   $\xi$ for $G_{23}$ would need data to calibrate it.
 
 The CLT functions ({doc}`laminate`) use the same degraded ply stiffness and
-take the same `porosity_degradation=`, with spherical voids, for which
-`'directional'` is `'isotropic'`.
+take the same `porosity_degradation=` and `void_shape=`.
 
-## Diluted fibres (the default)
+## Diluted fibres
 
-`porosity_degradation='diluted'` is for voids that *add* to the volume of a ply. In
-`'isotropic'`, the default before 1.3.0, they take the place of resin: the fibres
-fill $V_f$ of the ply whatever its void content. A laminate cured at too low a
-pressure keeps its fibres, and usually its resin, and gets thicker. The same fibres
-then fill a smaller share,
+`porosity_degradation='diluted'` was the default of the development versions of December 2026.
+As in the default, the voids *add* to the volume of the ply, so its fibres fill a smaller share,
 
 $$
 V_f' = V_f\,(1 - V_p),
 $$
 
 which replaces $V_f$ in the estimates with the degraded matrix above (not in the
-pristine ones), $V_m' = 1 - V_f'$. Nothing is fitted. $E_{11}$ falls by about $V_p$,
-$E_{22}$ and $G_{12}$ by more than with `'isotropic'`, and no strength changes.
-
-**It is a question of which thickness you use.** The constants are those of the
-porous laminate at its own thickness, which is what a coupon test divides by. Give
-the plies that thickness (`t_ply`). Per unit width the fibres carry what they did,
-so with the thickness of the void-free laminate `'isotropic'` is the one to use; with
-the default the stiffness would come out about 1 % too low per 1 % voids. The
-strength laws ask for the same thickness: they were fitted to stresses, a load over
-the coupon's own section. A part does not lose the stiffness that the modulus loses:
-stretched, it keeps it, and bent it even gains a little, because its fibres are
-further apart.
-
-The knockdowns and retentions of the package compare a porous laminate with a
-pristine one of the *same* thickness. To compare a part with the thinner one it
-would have been without voids, compare loads per width, not stresses.
-
-**Results from before.** A results file, or a scenario saved by the app, that does not
-record its mapping was written when `'isotropic'` was the only one, and is read as
-that.
-
-**Is it so?** Di Landro et al. (2017)[^dilandro] cured the same six plies at four
-pressures: with 7.2 % voids the laminate was about 18 % thicker than without, more
-than the voids alone, because less resin bled out. Its failure *load* in tension fell
-by about 4 %, and they advise comparing fibre-dominated properties by the number of
-plies instead of the thickness. Two other papers in the validation database give the
-thicknesses: 8.4 % more at 4 to 5 % voids (Nettles 2013, sixteen plies cured at
-atmospheric pressure instead of 0.55 MPa) and 2.3 % more at about 5 % (Rojek et al.
-2019). So laminates have thickened by 0.5 to 2.5 % per 1 % voids, on both sides of the
-1 % taken here. In the coupons of Rojek et al. the tensile modulus fell by 5.9 %, which
-the default gives (5.8 %) and `'isotropic'` does not (0.7 %).
+pristine ones), $V_m' = 1 - V_f'$. $E_{11}$ falls by about $V_p$,
+$E_{22}$ and $G_{12}$ by more than with `'isotropic'`.
 
 **Against a cell with every fibre in it.** A periodic cell of fibres, resin and voids
-meshed one by one (`tests/test_void_dilution.py`; T700/epoxy, $V_f = 0.58$, long
-voids) has no mixing rule and no assumption on where the void content goes. Share
+meshed one by one (`tests/test_void_dilution.py`; T700/epoxy, $V_f = 0.58$, long round
+voids), with fibres of 230 GPa in every direction, as the estimates assume. Share
 of each constant kept when the voids add volume:
 
 | Voids | | Cell | `'diluted'` | `'isotropic'` |
@@ -191,31 +298,13 @@ $V_p / (1 - V_f)$, about 2.5 times $V_p$, since the voids are all in it. The cel
 that gives 0.755 for $E_{22}$ at 6 % voids even without the added volume. The
 Halpin-Tsai estimates with the ply's void content come closer.
 
-**Against measured moduli.** Mean error over the validation database
-(`run_all_datasets(porosity_degradation=...)`):
+With fibres that are soft across, as carbon fibres are, a void costs less there, and a flat one less
+still ([above](#long-voids-in-the-ply-the-default)). Against measured moduli this rule takes too much off the transverse
+modulus: 7.3 % off, where assuming no effect of the voids is 4.2 % off.
 
-| Modulus | Sets | `'isotropic'` | `'diluted'` | Assuming no effect |
-|---|---|---|---|---|
-| Tensile | 5 | 3.06 % | 2.31 % | 3.47 % |
-| Compressive | 1 | 7.65 % | 1.77 % | 9.10 % |
-| Flexural | 7 | 14.61 % | 11.79 % | 14.78 % |
-| Transverse tensile | 4 | 2.11 % | 7.31 % | 4.20 % |
-| Shear | 3 | 9.13 % | 9.69 % | 11.34 % |
-| All | 20 | 8.05 % | 7.71 % | 9.04 % |
+## What is left of the flexural modulus
 
-Twelve of the twenty sets come closer than with `'isotropic'`, eleven of the thirteen of the
-moduli that the fibres carry (9.6 to 7.4 %) among them. The moduli that the matrix carries lose: over
-those seven sets the error is 8.3 % against 5.1 %, and across the fibres `'diluted'` is further off than
-assuming no effect in all but one of the four sets, where `'isotropic'` is 2.1 % off on average. The eight sets
-that get worse are the tensile moduli of the unidirectional laminate of Liu et al. 2018 (0.8 to 3.7 %) and
-of the first prepreg of Olivier et al. 1995 (2.6 to 2.9 %), the
-shear moduli of Cinquin et al. 2007 (4.1 to 6.9 %) and Saenz-Castillo et al. 2019 (3.9 to
-5.2 %) and the transverse moduli of Stamopoulos et al. 2016 (2.0 to 4.2 %), Aratama et
-al. 2019 (1.2 to 6.9 %), Liu et al. 2018 (0.6 to 6.2 %) and Olivier et al. 1995 (4.7 to 11.9 %). All eight lost less than the default gives, as the shear of the
-meshed cell does above, so with this mapping the loss of the transverse and shear moduli is
-more likely too large than too small.
-
-**What is left of the flexural modulus.** Share kept at the highest void content of
+Share kept at the highest void content of
 each study, and what each explanation could give at most:
 
 | Study | Measured | Softer resin and shear | Very flat voids | Added volume | Thickness as in Di Landro et al. |
@@ -257,7 +346,7 @@ each coupon's thickness cannot settle the question.
 
 ## Directional degradation (opt-in)
 
-The projection above averages away what a flat void does. A penny void
+The projection of `'isotropic'` and `'diluted'` averages away what a flat void does. A penny void
 lying in the ply plane (radii $(3, 3, 0.3)$) barely softens the matrix in
 the plane but strongly through the thickness, yet after the projection
 $E_{22}$ and $E_{33}$ drop by the same factor. With
@@ -324,7 +413,7 @@ interlaminar strengths follow the same tensor ({doc}`failure`).
 
 The mapping of a solve is recorded on the results,
 {attr}`FieldResults.porosity_degradation
-<porosity_fe.FieldResults.porosity_degradation>` (`'diluted'` for a
+<porosity_fe.FieldResults.porosity_degradation>` (`'long_voids'` for a
 `FieldResults` built directly), in `summary().details` and in the `solver`
 block of the JSON export, next to the element formulation (schema 1.3,
 additive: {func}`~porosity_fe.load_results_from_json` gives a file written
@@ -369,14 +458,14 @@ ratios below are against each study's lowest-void specimen. The
 predictions use the void shape the study reports, or the assumption
 marked, with the preset closest to the material:
 
-| Study | Property | Void content | Measured | Diluted (default) | Isotropic | Directional |
-|---|---|---|---|---|---|---|
-| Ishii et al. 2016[^ishii] (UTS50/135 UD) | $C_{33}$ (2.25 MHz) | 0 to 7.1 % | 0.648 at 7.1 % | 0.752 | 0.852 | 0.751 |
-| Jeong 1990[^jeong] (carbon/epoxy UD, QI) | $C_{33}$ (2 and 5 MHz) | 0.2 to 6.5 % | 0.56 to 0.63 at 6.5 % (UD) | 0.76 | 0.855 | 0.712 |
-| Aratama et al. 2017[^aratama] (UTS50/135 UD) | $Z_t$, curved beam | 0 to 6.0 % | 0.50 at 6.0 % | 0.933 | 0.933 | 0.872 |
-| Patlolla et al. 2012[^patlolla] (carbon/epoxy tape, 30 plies, four angles) | $Z_t$, curved beam | 0.5 to 5.8 % | 0.52 at 5.8 % | 0.929 | 0.929 | 0.929 |
-| Aratama et al. 2017 | $Y_t$, D3039 | 0 to 7.1 % | 0.76 at 7.1 % | 0.922 | 0.922 | 0.922 |
-| Ancelotti et al. 2010[^ancelotti] (F584 8HS fabric) | $S_{13}$, V-notch | 0.3 to 8.8 % | 0.838 at 8.8 % | 0.901 | 0.901 | 0.876 |
+| Study | Property | Void content | Measured | Default | Diluted | Isotropic | Directional |
+|---|---|---|---|---|---|---|---|
+| Ishii et al. 2016[^ishii] (UTS50/135 UD) | $C_{33}$ (2.25 MHz) | 0 to 7.1 % | 0.648 at 7.1 % | 0.715 | 0.752 | 0.852 | 0.751 |
+| Jeong 1990[^jeong] (carbon/epoxy UD, QI) | $C_{33}$ (2 and 5 MHz) | 0.2 to 6.5 % | 0.56 to 0.63 at 6.5 % (UD) | 0.66 | 0.76 | 0.855 | 0.712 |
+| Aratama et al. 2017[^aratama] (UTS50/135 UD) | $Z_t$, curved beam | 0 to 6.0 % | 0.50 at 6.0 % | 0.933 | 0.933 | 0.933 | 0.872 |
+| Patlolla et al. 2012[^patlolla] (carbon/epoxy tape, 30 plies, four angles) | $Z_t$, curved beam | 0.5 to 5.8 % | 0.52 at 5.8 % | 0.929 | 0.929 | 0.929 | 0.929 |
+| Aratama et al. 2017 | $Y_t$, D3039 | 0 to 7.1 % | 0.76 at 7.1 % | 0.922 | 0.922 | 0.922 | 0.922 |
+| Ancelotti et al. 2010[^ancelotti] (F584 8HS fabric) | $S_{13}$, V-notch | 0.3 to 8.8 % | 0.838 at 8.8 % | 0.901 | 0.901 | 0.901 | 0.876 |
 
 Shapes, as radii (along the fibres, across them, through the thickness):
 
@@ -388,9 +477,10 @@ Shapes, as radii (along the fibres, across them, through the thickness):
 The predictions are the library's own ratios, `T700_epoxy` standing in for
 UTS50.
 
-- **Stiffness.** Of the two mappings for voids that replace resin the directional
-  one is closer; the default comes as close, because its thicker plies are softer in
-  every direction. The mean absolute error over each $C_{33}$ series is:
+- **Stiffness.** The default is the closest of the four in both studies, and still loses a little too
+  little. With its own shape instead of the CT one, three times as wide as high, it gives 0.63 for
+  Ishii et al. Of the two mappings for voids that replace resin the directional
+  one is closer. Their mean absolute error over each $C_{33}$ series is:
   - Ishii: 0.054 directional against 0.109 isotropic;
   - Jeong: 0.011 to 0.095 against 0.087 to 0.170.
 
@@ -398,13 +488,14 @@ UTS50.
   laminates $E_{22}$ stays at 0.88 or more at 7.1 % voids while $C_{33}$
   falls to 0.65.
 
-  Both options under-predict the loss with the measured shape. An
+  Both of these under-predict the loss with the measured shape. An
   effective penny about 5 to 6 times as wide as it is thick, radii about
   (1, 1, 0.17), fits the $C_{33}$ of both studies with the directional
   option to an rms error of 0.03 to 0.05. That is a fit to dynamic
   velocities and absorbs effects the smeared model leaves out, such as
   interply resin layers that thicken with porosity. It is not adopted.
-- **Strength.** No mapping comes near with the square-root rule, which gives
+- **Strength.** No mapping comes near with the square-root rule, which reads the softening of the
+  resin whatever the mapping, and gives
   about 1 to 2 % of $Y_t$ per 1 % voids against 3.8 % measured. Curved-beam
   $Z_t$ falls 8.3 % per 1 % voids (Aratama) and 9 to 11 % (Patlolla), against about 1 % predicted. The
   calibrated rule gives $Z_t$ a coefficient of its own, 10.0, which takes a little too
@@ -516,7 +607,7 @@ slightly underestimated.
 
 ### Conclusions
 
-- **Spherical voids** (the default shape of the FE path): Mori-Tanaka is
+- **Spherical voids** (the shape the older rules take unless given one): Mori-Tanaka is
   trustworthy over the calibrated range and beyond. The normal
   stiffnesses agree within 0.2 % up to $V_p = 0.10$, and the bulk and shear
   moduli within 1 %. At $V_p = 0.05$ the $C_{11}$ knockdown is 12.5 % from
@@ -542,8 +633,8 @@ slightly underestimated.
   micromechanics: Mori-Tanaka is not a reliable estimate for oblate voids
   at a local $V_p$ near 0.1, which clustered porosity reaches at a modest
   mean (the `'clustered'` profile peaks at 2.4 times the mean at the
-  mid-plane and 4.8 times at the surface). The isotropic projection the FE
-  path uses by default softens the error but keeps it: 5.5 % in $K$ and
+  mid-plane and 4.8 times at the surface). The isotropic projection of
+  `'isotropic'` and `'diluted'` softens the error but keeps it: 5.5 % in $K$ and
   3.7 % in $\mu$ at 0.08, 12 % and 7.5 % at 0.10. With
   `porosity_degradation='directional'` nothing softens it: the out-of-plane
   constants come straight from $C^*_{33}$ and $C^*_{44}$, which are 7 to

@@ -167,12 +167,13 @@ class Hex8Element:
         laminate thickness. ``'hex8'``: the standard trilinear brick, full
         2x2x2 Gauss integration. See :meth:`G_matrix` and
         :meth:`strain_operator`.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}, optional
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}, optional
         Keyword-only. How the local porosity degrades the ply stiffness
         (:func:`~porosity_fe.homogenization._degraded_composite_stiffness`,
-        :data:`porosity_fe.PorosityDegradation`): ``'diluted'`` (default)
-        projects the Mori-Tanaka tensor onto an isotropic one and lets the
-        voids thicken the ply; ``'isotropic'`` lets them replace resin;
+        :data:`porosity_fe.PorosityDegradation`): ``'long_voids'`` (default)
+        takes long voids in a ply that is one material across its fibres;
+        ``'diluted'`` projects the Mori-Tanaka tensor of the porous matrix onto
+        an isotropic one and lets the voids thicken the ply; ``'isotropic'`` lets them replace resin;
         ``'directional'`` keeps it transversely isotropic, so penny and
         cylindrical voids degrade the out-of-plane constants more. Needs
         ``material``; the scalar fallback without one ignores it.
@@ -192,7 +193,7 @@ class Hex8Element:
 
     def __init__(self, node_coords: np.ndarray, C_base: np.ndarray,
                  ply_angle_deg: float, node_porosities: np.ndarray,
-                 void_shape_radii: tuple, nu_m: float,
+                 void_shape_radii: tuple | None, nu_m: float,
                  C_m: np.ndarray, is_void: bool = False,
                  material: MaterialProperties = None, *,
                  formulation: FEFormulation = _DEFAULT_FORMULATION,

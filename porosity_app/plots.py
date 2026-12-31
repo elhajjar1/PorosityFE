@@ -20,7 +20,7 @@ from porosity_fe import (
     LABEL_Z_MM,
 )
 
-from .config import _FLEXURE_MODES, _FRACTURE_MODES, calibration_note
+from .config import _FLEXURE_MODES, _FRACTURE_MODES, _void_shape_text, calibration_note
 from .sections import panel_tab
 from .summaries import _crack_front, _distribution_text, _growth_level, front_order
 
@@ -356,8 +356,8 @@ def plot_profile(result: dict):
 def plot_mesh(result: dict):
     """Mid-y cross-section coloured by the solid fraction ``1 - Vp`` (the
     mesh's ``stiffness_reduction``), with void overlays. It is not a
-    stiffness ratio: the FE degrades the stiffness by Mori-Tanaka, which
-    depends on the void shape."""
+    stiffness ratio: what the voids cost the FE stiffness
+    depends on their shape and on the direction."""
     mesh = result["mesh"]
     section = mesh.mid_y_section_indices()   # (nz + 1, nx + 1)
     X = mesh.nodes[section, 0]
@@ -507,7 +507,7 @@ def plot_results(result: dict, layup_str: str):
     ax.set_ylabel(LABEL_KNOCKDOWN)
     _set_titles(
         ax, "Knockdown factor by loading mode",
-        f"Vp = {cfg['Vp']:.1f} %, {cfg['void_shape']} voids, "
+        f"Vp = {cfg['Vp']:.1f} %, {_void_shape_text(cfg)} voids, "
         f"{_distribution_text(cfg)} distribution, {layup_str}")
     ax.set_ylim(0, 1.1)
     # Outside the axes, right of the bars, so it never covers one.

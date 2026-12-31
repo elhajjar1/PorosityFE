@@ -27,6 +27,7 @@ from .._types import (
     _UNRECORDED_POROSITY_DEGRADATION,
     _UNRECORDED_STRENGTH_DEGRADATION,
     recorded_strength_porosity,
+    recorded_void_shape,
 )
 from ..io import FORMAT_FE_FIELDS, _dumps_json, _finite_or_none, _wrap_envelope
 from ..mesh import CompositeMesh
@@ -688,6 +689,8 @@ def export_results(field_results: FieldResults,
         # Schema 1.3, additive: only when it is not the element's own.
         **recorded_strength_porosity(getattr(field_results, 'strength_porosity',
                                              _DEFAULT_STRENGTH_POROSITY)),
+        # Schema 1.3, additive: only when the field was given one.
+        **recorded_void_shape(getattr(field_results, 'void_shape_radii', None)),
     }
     if field_results.reaction_forces is not None:
         results_data['stiffness'] = {
