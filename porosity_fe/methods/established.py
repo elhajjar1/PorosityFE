@@ -15,19 +15,17 @@ ESTABLISHED: tuple[Method, ...] = (
             "transverse tension."),
         evidence=(
             "Against 39 sets of published strength tests on porous carbon-fibre laminates the "
-            "default law (Judd-Wright) is 14.3 % off on average, where assuming no effect of "
-            "voids is 25.2 %: 8.9 % in tension, 14.1 % in compression, 10.6 % in in-plane "
-            "shear, 16.0 % in interlaminar shear and 18.4 % in transverse tension. Over the "
-            "points up to 5 % voids it is 9.0 % off. On the 36 sets whose numbers were read from "
-            "the papers it is 14.9 % off, and 9.1 % up to 5 % voids."),
+            "default law (Judd-Wright) is 12.8 % off on average, where assuming no effect of "
+            "voids is 25.2 %: 8.9 % in tension, 14.1 % in compression, 7.8 % in in-plane "
+            "shear, 16.0 % in interlaminar shear and 9.1 % in transverse tension. Over the "
+            "points up to 5 % voids it is 8.0 % off. On the 36 sets whose numbers were read from "
+            "the papers it is 13.3 % off, and 8.0 % up to 5 % voids."),
         limits=(
             "Use it up to 5 % voids; beyond that it extrapolates, warns and is far less "
-            "accurate. The law in transverse tension does not meet the rule of this section: it "
-            "is further off than assuming no effect (15.8 %), because it takes too much off. In "
-            "tension it is no closer than assuming no effect (8.9 % both). The tension and "
+            "accurate. The law in tension does not meet the rule of this section: it is no closer "
+            "than assuming no effect (8.9 % both), because it takes too much off. The tension and "
             "compression coefficients were fitted to an old data file whose points are not in "
-            "its paper, and are above what the paper's coupons support. In "
-            "in-plane shear too the coefficient is above that of every study. The power law, "
+            "its paper, and are above what the paper's coupons support. The power law, "
             "10.5 % off, loses less with its built-in exponents. No test here has glass fibres "
             "or measures transverse compression, and all compare the share of strength kept, "
             "not MPa."),
@@ -73,7 +71,7 @@ ESTABLISHED: tuple[Method, ...] = (
         evidence=(
             "Run on the published tests behind the empirical knockdowns and the ply stiffness, "
             "with the voids spread evenly and the Tsai-Wu criterion, it is 7.6 % off on the "
-            "moduli (20 sets of tests) and 15.1 % on the strengths (39 sets). Its ply strengths "
+            "moduli (20 sets of tests) and 12.8 % on the strengths (39 sets). Its ply strengths "
             "use the coefficients of the empirical knockdowns, so this shows that it reproduces "
             "that fit; it is not an independent check."),
         limits=(

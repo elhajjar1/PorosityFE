@@ -939,8 +939,8 @@ the pristine laminate's is:
 | Void field, strength rule | $+N_x$ | $-N_x$ | $+N_{xy}$ |
 |---|---|---|---|
 | Uniform, `strength_degradation='stiffness'` | 1.024 | 0.990 | 1.008 |
-| Uniform | 0.795 | 0.805 | 0.796 |
-| Clustered at the midplane | 0.641 | 0.948 | 0.741 |
+| Uniform | 0.865 | 0.805 | 0.835 |
+| Clustered at the midplane | 0.764 | 0.948 | 0.788 |
 
 The first row is the stiffness heuristic, the default before 1.3.0
 ({doc}`failure`): the matrix softens more than its strengths fall, so
@@ -976,11 +976,11 @@ maximum stress, $\Delta T = -125$ K:
 
 | | No voids, N/mm | 3 % voids, N/mm | Retention |
 |---|---|---|---|
-| Load alone | 338 | 268 | 0.793 |
-| With the residual stress | 153 | 89 | 0.582 |
+| Load alone | 338 | 297 | 0.878 |
+| With the residual stress | 153 | 118 | 0.771 |
 
 The residual stress across the fibres is 31 MPa without voids and 28 MPa with
-them, against strengths of 57 and 42 MPa.
+them, against strengths of 57 and 47 MPa.
 
 **Limits.**
 

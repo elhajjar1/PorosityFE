@@ -424,7 +424,7 @@ class TestFreeEdges:
             'tension', reference=False, discount=PlyDiscount(matrix=keep)).ultimate_stress
             for keep in (1e-3, 0.2))
         r = solver.progressive_failure('tension', reference=False, matrix_cracking='density')
-        assert low < 0.85 * high
+        assert low < 0.9 * high
         assert high < r.ultimate_stress < 1.08 * high
         gripped = solver.progressive_failure(resultants=(1, 0, 0), reference=False,
                                              matrix_cracking='density')

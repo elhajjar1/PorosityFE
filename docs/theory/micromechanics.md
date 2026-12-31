@@ -407,10 +407,9 @@ UTS50.
 - **Strength.** No mapping comes near with the square-root rule, which gives
   about 1 to 2 % of $Y_t$ per 1 % voids against 3.8 % measured. Curved-beam
   $Z_t$ falls 8.3 % per 1 % voids (Aratama) and 9 to 11 % (Patlolla), against about 1 % predicted. The
-  calibrated rule, which gives $Z_t$ the transverse-tension coefficient of 10.0, takes a little too
+  calibrated rule gives $Z_t$ a coefficient of its own, 10.0, which takes a little too
   little: the two series support 11.6 and 12 to 14. That is the opposite of transverse tension
-  in the plane, where the studies average 4.2 ({doc}`empirical`), so the two should not share a
-  coefficient if that one is ever lowered. The
+  in the plane, where the studies average 4.2 and 6.6 is in use ({doc}`empirical`). The
   directional option's extra $Z_t$ penalty goes the right way: with the
   `penny` preset it matches the measured $Z_t / Y_t$ at 3 % voids, 0.855
   against 0.848, but not at 6 %.

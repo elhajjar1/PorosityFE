@@ -64,7 +64,7 @@ class TestSplit:
         assert [s['n_entries'] for s in sides] == [57, 40]
         assert [s['n_points'] for s in sides] == [275, 164]
         assert sum(s['n_points'] for s in sides) == va.summarize_mae(results)['n_points']
-        assert [round(s['property_weighted_mae'], 1) for s in sides] == [8.1, 21.1]
+        assert [round(s['property_weighted_mae'], 1) for s in sides] == [7.5, 18.9]
         rows = re.findall(r'^\| (?:Up to 5 % voids|Beyond) \((\d+)\) \| \*\*([\d.]+)%\*\* \| (\d+)'
                           r' \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|',
                           (ROOT / 'README.md').read_text(encoding='utf-8'), re.M)
@@ -111,7 +111,7 @@ class TestSplit:
                 np.nanmean(np.array(found[False][prop])[:, 1:], axis=0), abs=0.051), prop
 
     def test_points_above_the_law(self, results):
-        """'130 of the 143 measured strengths are above the law', and how far the
+        """'129 of the 143 measured strengths are above the law', and how far the
         others are below it."""
         above, below = 0, []
         for name, entries in results.items():
@@ -122,14 +122,14 @@ class TestSplit:
                         above += m > p
                         if m <= p:
                             below.append((round(p - m, 2), name))
-        assert (above, len(below)) == (130, 13)
+        assert (above, len(below)) == (129, 14)
         assert max(below) == (0.15, 'goodwin_1997_5h')
         others = [b for b in below if b[1] != 'goodwin_1997_5h']
-        assert max(others)[0] == 0.03
+        assert max(others)[0] == 0.05
 
     def test_report(self, results):
         lines = '\n'.join(va._range_report_lines(results))
-        assert '- Up to 5 % voids: **8.15%** (n=57 entries, 275 points)' in lines
+        assert '- Up to 5 % voids: **7.50%** (n=57 entries, 275 points)' in lines
         assert '| ilss | 9.12% (17) | 25.33% (16) |' in lines
 
 
@@ -181,6 +181,29 @@ class TestCoefficients:
         assert {mode: m['calibrated'] for mode, m in studies.items()} == \
             Calibration.JUDD_WRIGHT_ALPHA_QI
 
+    def test_two_modes_take_the_highest_study(self, studies):
+        """The owner's decision of 2026-12-30: in-plane shear and transverse
+        tension are the highest coefficient that a study read from its paper
+        supports, in both laws. If this fails a dataset has moved one of them: the
+        coefficients are not refitted to new data without the owner's word."""
+        register = {e['dataset']: e['source'] for e in va.load_dataset_register()}
+        for mode, alpha, beta in (('shear', 6.0, 5.3), ('transverse_tension', 6.6, 5.7)):
+            fitted = studies[mode]['studies']
+            assert {register[name] for name in fitted}.isdisjoint(
+                {'not checked', 'does not match'})
+            name = max(fitted, key=lambda k: fitted[k]['coefficient'])
+            assert name == 'stamopoulos_2016'
+            assert alpha == Calibration.JUDD_WRIGHT_ALPHA_QI[mode] == \
+                round(fitted[name]['coefficient'], 1)
+            assert beta == Calibration.LINEAR_BETA_QI[mode]
+        assert Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION == 10.0
+
+    def test_linear_law_of_the_two(self, results):
+        linear = va.study_coefficients(results, 'linear')
+        for mode in ('shear', 'transverse_tension'):
+            assert round(linear[mode]['studies']['stamopoulos_2016']['coefficient'], 1) == \
+                Calibration.LINEAR_BETA_QI[mode]
+
     def test_documented_table(self, studies):
         """The table of the empirical theory page."""
         page = (ROOT / 'docs' / 'theory' / 'empirical.md').read_text(encoding='utf-8')
@@ -230,7 +253,7 @@ class TestCoefficients:
 
     def test_report(self, results):
         lines = '\n'.join(va._coefficient_report_lines(results))
-        assert '| consolidation pressure | 22 | -0.13 to 1.52 | 0.50 | 0.37 |' in lines
+        assert '| consolidation pressure | 22 | -0.13 to 1.52 | 0.55 | 0.39 |' in lines
         assert '| compression | 6.9 | 5.9 | 3.6 | elhajjar_2025 2.5 ± 0.8, uhl_1988 3.1 ± 0.1, ' in lines
         assert 'nettles_2013 8.8 (two points)' in lines
 
@@ -244,9 +267,9 @@ class TestBand:
         kw = dict(material='T800_epoxy', mode='shear', vp_cov=0.1, n_samples=60, method='lhs',
                   seed=3)
         a = propagate_uncertainty(0.03, coef_cov='studies', **kw)
-        b = propagate_uncertainty(0.03, coef_cov=0.72, **kw)
+        b = propagate_uncertainty(0.03, coef_cov=0.67, **kw)
         assert a['knockdown'] == b['knockdown'] and a['nominal'] == b['nominal']
-        assert (a['coef_cov'], a['coef_cov_source']) == (0.72, 'studies')
+        assert (a['coef_cov'], a['coef_cov_source']) == (0.67, 'studies')
         assert 'coef_cov_source' not in b
 
     @pytest.mark.parametrize('kw, words', [
@@ -305,7 +328,7 @@ class TestBand:
         total = np.sum(list(coverage.values()), axis=0)
         share = total[1:] / total[0]
         assert total[0] == 196
-        assert share == pytest.approx([0.21, 0.61, 0.52, 0.74], abs=0.015)
+        assert share == pytest.approx([0.24, 0.63, 0.54, 0.75], abs=0.015)
 
     def test_documented_table(self, coverage):
         """The table of docs/research.md, to a point or so of sampling."""

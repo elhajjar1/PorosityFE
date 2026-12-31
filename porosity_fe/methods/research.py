@@ -34,15 +34,15 @@ RESEARCH: tuple[Method, ...] = (
             "stiffness each failure costs, up to the highest load it carries."),
         evidence=(
             "The load path agrees with an independent lamination-theory calculation. Against "
-            "seven sets of tension tests on porous laminates the ultimate load is 8.0 % off, "
-            "where first-ply failure is 14.4 % off, but only three of those laminates crack "
+            "seven sets of tension tests on porous laminates the ultimate load is 9.0 % off, "
+            "where first-ply failure is 10.4 % off, but only three of those laminates crack "
             "before they break and the strength coefficients were fitted to tests among them. "
             "It does not improve compression or shear, and ultimate loads under combined "
             "loading or with unevenly spread voids have not been compared with tests."),
         limits=(
             "What a cracked ply keeps of its stiffness is an assumption, a thousandth by "
             "default. With gripped edges it hardly matters; for a coupon with free edges it "
-            "moves the documented example from 639 to 825 MPa, and the answer there also "
+            "moves the documented example from 703 to 825 MPa, and the answer there also "
             "depends on the element size. No delamination and no buckling."),
         entry_points=('FESolver.progressive_failure', 'FESolver.ultimate_envelope',
                       'PlyDiscount'),
@@ -62,7 +62,7 @@ RESEARCH: tuple[Method, ...] = (
             "off, given the cracking strength of each laminate, and the modulus of a cracked "
             "glass/epoxy laminate is 8 % too high. No crack density of a porous laminate is "
             "in the database, and the tension tests on porous laminates do not tell this "
-            "method from the assumed fraction (7.8 and 8.0 % off)."),
+            "method from the assumed fraction (both 9.0 % off)."),
         limits=(
             "At a free edge or a hole the load still depends on the element size. A thin ply "
             "cracks too early unless in-situ strengths are given, and no delamination grows "
@@ -129,16 +129,17 @@ RESEARCH: tuple[Method, ...] = (
             "compressive strength of a porous ply follows from its shear strength and shear "
             "stiffness."),
         evidence=(
-            "Against four sets of compression tests on porous laminates it is 14.3 % off with "
+            "Against four sets of compression tests on porous laminates it is 13.0 % off with "
             "no coefficient fitted to compression tests; the empirical law, which has one, is "
             "14.1 % off, and assuming that voids do nothing 22.1 %. On three of the four, "
-            "whose coupons lost little for their void content, assuming nothing is closer. No "
+            "whose coupons lost little for their void content, it is only a point closer "
+            "than assuming nothing. No "
             "test of a porous laminate in transverse compression or under combined loading is "
             "in the database."),
         limits=(
             "Shear is taken as linear, which matters most when compression and shear act "
-            "together. The shear coefficient it rests on was fitted to laminate tests up to "
-            "5 % voids. A ply whose compressive strength is not below its shear modulus is "
+            "together. The shear coefficient it rests on is that of one study, up to "
+            "3.4 % voids. A ply whose compressive strength is not below its shear modulus is "
             "refused."),
         entry_points=('FESolver', 'FESolver.failure_envelope'),
         options=('--fe-criterion', '--envelope-criterion', '--progressive-criterion'),
@@ -331,9 +332,9 @@ RESEARCH: tuple[Method, ...] = (
             "through the empirical knockdown, and ranks which of them matters most."),
         evidence=(
             "The band is too narrow with the default scatters: the range meant to hold 90 % of "
-            "the results holds 21 % of the 196 strengths measured on laminates with up to 5 % "
-            "voids, and 61 % with the scatter of the strength added. With the scatter of the "
-            "coefficient between published studies ('studies') it holds 52 and 74 %, each study "
+            "the results holds 24 % of the 196 strengths measured on laminates with up to 5 % "
+            "voids, and 63 % with the scatter of the strength added. With the scatter of the "
+            "coefficient between published studies ('studies') it holds 54 and 75 %, each study "
             "left out of the scatter it is compared with, but 26 and 68 % in compression. The "
             "sampling itself is standard and matches a case with a known answer."),
         limits=(
@@ -377,13 +378,13 @@ RESEARCH: tuple[Method, ...] = (
         title='Layup scaling above the quasi-isotropic calibration',
         section='research',
         summary=(
-            "Raises the loss of tensile and compressive strength for layups that load the "
+            "Raises the loss of tensile strength for layups that load the "
             "matrix more than a quasi-isotropic one does, such as [±45] or [90]."),
         evidence=(
             "None of the 32 strength and modulus datasets is modelled with such a layup, so "
             "the scale rests on lamination theory and the coefficients of the other modes. It "
-            "reaches 2.56 in tension and 1.16 in compression. Unidirectional, cross-ply and "
-            "quasi-isotropic layups have a scale of 1 and are not affected."),
+            "reaches 1.69 in tension; in compression it is 1 on every layup. Unidirectional, "
+            "cross-ply and quasi-isotropic layups have a scale of 1 and are not affected."),
         limits=(
             "The empirical path applies it without being asked, with a warning. Where you "
             "have coupons of the layup, fit the coefficient to them instead."),
@@ -402,7 +403,7 @@ RESEARCH: tuple[Method, ...] = (
             "the void content of the whole ply instead of each element's own."),
         evidence=(
             "The stiffness-based strengths are 21.3 % off over 39 sets of strength tests on "
-            "porous laminates, against 15.1 % for the default and 25.2 % for assuming that voids "
+            "porous laminates, against 12.8 % for the default and 25.2 % for assuming that voids "
             "do nothing: they fall too little. The directional option is about as close as the "
             "default to the through-thickness stiffness measured in two studies, and both "
             "lose too little. Together the two keep 0.87 of the through-thickness strength "

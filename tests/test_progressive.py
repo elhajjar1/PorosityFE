@@ -151,8 +151,8 @@ class TestLaminationTheory:
         assert abs(r.ply_angle[1]) == 45.0
         assert r.n_failed.tolist() == [[0, 2, 0], [0, 4, 0], [2, 0, 0]]
         assert r.ultimate_step == 2 and r.ultimate_mode == 'fiber_t'
-        assert round(r.first_ply_stress) == 382 and round(r.ultimate_stress) == 831
-        assert r.reserve == pytest.approx(831 / 382, rel=2e-3)
+        assert round(r.first_ply_stress) == 423 and round(r.ultimate_stress) == 831
+        assert r.reserve == pytest.approx(831 / 423, rel=2e-3)
         # The last fibres break near the strain of the porous ply's strength.
         ply = degraded_ply(_ply(QI), 0.03)
         assert r.ultimate_strain == pytest.approx(ply.Xt / ply.E11, rel=0.01)
@@ -365,9 +365,9 @@ class TestPath:
                                        **kw).ultimate_stress
 
         full, some = ultimate(1e-3, loading='tension'), ultimate(0.2, loading='tension')
-        assert full == pytest.approx(632.0, rel=0.02) and some > 1.25 * full
+        assert full == pytest.approx(703.0, rel=0.02) and some > 1.15 * full
         gripped = ultimate(1e-3, resultants=(1, 0, 0))
-        assert gripped > 1.25 * full
+        assert gripped > 1.15 * full
         assert ultimate(0.2, resultants=(1, 0, 0)) == pytest.approx(gripped, rel=0.04)
 
     def test_open_hole(self):
@@ -525,7 +525,7 @@ class TestEnvelope:
             assert point['first_ply_load'] == pytest.approx(first.axes[name]['load'],
                                                             rel=1e-9)
             assert point['load'] >= point['first_ply_load']
-        assert np.all(envelope.reserve >= 1.0) and envelope.reserve.max() > 2.0
+        assert np.all(envelope.reserve >= 1.0) and envelope.reserve.max() > 1.9
         lowest, angle = envelope.min_retention()
         assert lowest == envelope.retention.min() and 0.0 <= angle < 360.0
 

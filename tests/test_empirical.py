@@ -53,15 +53,16 @@ class TestEmpiricalSolver:
     # ----- issue #35: dedicated 'transverse_tension' mode -----------------
     def test_transverse_tension_mode_registered(self):
         """Issue #35: 'transverse_tension' must be a first-class mode keyed
-        off sigma_2t with alpha = 10.0 (matrix-dominated, same as ILSS)."""
+        off sigma_2t with a coefficient of its own, 6.6 (the highest a checked
+        study supports; 10.0, the ILSS value, until December 2026)."""
         assert 'transverse_tension' in EmpiricalSolver.PRISTINE_STRENGTH_KEY
         assert EmpiricalSolver.PRISTINE_STRENGTH_KEY['transverse_tension'] == 'sigma_2t'
-        assert EmpiricalSolver._JUDD_WRIGHT_ALPHA_QI['transverse_tension'] == 10.0
+        assert EmpiricalSolver._JUDD_WRIGHT_ALPHA_QI['transverse_tension'] == 6.6
 
     def test_transverse_tension_distinct_from_longitudinal_tension(self):
         """At the same Vp, transverse_tension knockdown must NOT equal
         longitudinal-tension knockdown (the bug routed sigma_2t through
-        alpha=3.9 instead of the matrix-dominated alpha=10.0)."""
+        alpha=3.9 instead of the matrix-dominated one)."""
         Vp = 0.03
         kd_t = self.solver._judd_wright(Vp, 'tension')
         kd_tt = self.solver._judd_wright(Vp, 'transverse_tension')
@@ -70,13 +71,15 @@ class TestEmpiricalSolver:
             f"than longitudinal tension ({kd_t}) at the same Vp"
         )
 
-    def test_transverse_tension_matches_ilss_alpha_at_qi(self):
-        """transverse_tension and ilss share the same matrix-dominated alpha
-        at the QI reference layup (scale = 1.0)."""
+    def test_transverse_tension_loses_less_than_ilss(self):
+        """The two shared one coefficient until December 2026. No study of
+        transverse tension supports the interlaminar-shear one, so it has its
+        own at the QI reference layup (scale = 1.0)."""
         Vp = 0.04
         kd_ilss = self.solver._judd_wright(Vp, 'ilss')
         kd_tt = self.solver._judd_wright(Vp, 'transverse_tension')
-        assert abs(kd_ilss - kd_tt) < 1e-12
+        assert kd_tt == pytest.approx(np.exp(-6.6 * Vp), rel=1e-12)
+        assert kd_ilss == pytest.approx(np.exp(-10.0 * Vp), rel=1e-12)
 
     def test_transverse_tension_uses_sigma_2t(self):
         """get_failure_load(mode='transverse_tension') must use sigma_2t as
@@ -91,7 +94,7 @@ class TestEmpiricalSolver:
         like ILSS, it keeps the QI alpha (scale 1, IMPROVEMENT_PLAN 2.7)."""
         ud = [0.0] * 8
         solver = EmpiricalSolver(self.mesh, self.material, ply_angles=ud)
-        assert solver.JUDD_WRIGHT_ALPHA['transverse_tension'] == 10.0
+        assert solver.JUDD_WRIGHT_ALPHA['transverse_tension'] == 6.6
         assert solver.JUDD_WRIGHT_ALPHA['ilss'] == 10.0
 
     def test_get_failure_load_returns_dict(self):
@@ -118,7 +121,7 @@ class TestEmpiricalSolver:
         # Other modes match the QI baseline
         assert abs(solver.JUDD_WRIGHT_ALPHA['compression'] - 6.9) < 1e-12
         assert abs(solver.JUDD_WRIGHT_ALPHA['tension'] - 3.9) < 1e-12
-        assert abs(solver.JUDD_WRIGHT_ALPHA['shear'] - 8.0) < 1e-12
+        assert abs(solver.JUDD_WRIGHT_ALPHA['shear'] - 6.0) < 1e-12
 
     def test_override_layup_scaling_applied(self):
         """Override values are scaled by layup the same way as the QI baseline:
@@ -131,7 +134,7 @@ class TestEmpiricalSolver:
 
     def test_override_amplified_like_default_on_90_layup(self):
         """A [90]_8 tension override is multiplied by the same layup scale as
-        the default (alpha_tt / alpha_t = 10 / 3.9); the scale is computed
+        the default (alpha_tt / alpha_t = 6.6 / 3.9); the scale is computed
         from the QI tables, not from the override, and is shared by n and
         beta."""
         ninety = [90.0] * 8
@@ -140,7 +143,7 @@ class TestEmpiricalSolver:
                                   judd_wright_alpha={'tension': 5.0},
                                   power_law_n={'tension': 2.0},
                                   linear_beta={'tension': 4.0})
-        scale = 10.0 / 3.9
+        scale = 6.6 / 3.9
         assert solver.layup_scale['tension'] == pytest.approx(scale, rel=1e-12)
         assert solver.JUDD_WRIGHT_ALPHA['tension'] == pytest.approx(5.0 * scale, rel=1e-12)
         assert solver.POWER_LAW_N['tension'] == pytest.approx(2.0 * scale, rel=1e-12)
@@ -385,18 +388,28 @@ class TestEmpiricalLayupScaling:
             assert solver.layup_scale[mode] == 1.0, mode
             assert solver.JUDD_WRIGHT_ALPHA[mode] == alpha_qi, mode
 
+    def test_compression_reaches_a_higher_shear_anchor(self, monkeypatch):
+        """With a shear coefficient above the compression one (8.0 until
+        December 2026) the compression scale rises to it on a pure 90."""
+        from porosity_fe import Calibration
+        monkeypatch.setitem(Calibration.JUDD_WRIGHT_ALPHA_QI, 'shear', 8.0)
+        solver = self._solver_with_layup([90] * 8)
+        assert solver.layup_scale['compression'] == pytest.approx(8.0 / 6.9, abs=1e-9)
+        assert solver.JUDD_WRIGHT_ALPHA['compression'] == pytest.approx(8.0, rel=1e-9)
+        between = self._solver_with_layup([45, -45, -45, 45]).layup_scale['compression']
+        assert between == pytest.approx(1.142, abs=5e-4)
+
     def test_layup_scale_above_reference(self):
-        # Pure 90 under an x load is a transverse-tension (tension) /
-        # matrix-dominated (compression) test: the blend reaches its matrix
-        # anchors, alpha_tt / alpha_t and alpha_shear / alpha_c.
+        # Pure 90 under an x load is a transverse-tension test: the blend
+        # reaches its matrix anchor, alpha_tt / alpha_t. In compression the
+        # anchor (shear, 6.0) is below the coefficient (6.9): the scale stays 1.
         solver = self._solver_with_layup([90] * 8)
         alpha = EmpiricalSolver._JUDD_WRIGHT_ALPHA_QI
-        assert solver.layup_scale['tension'] == pytest.approx(10.0 / 3.9, abs=1e-9)
-        assert solver.layup_scale['compression'] == pytest.approx(8.0 / 6.9, abs=1e-9)
+        assert solver.layup_scale['tension'] == pytest.approx(6.6 / 3.9, abs=1e-9)
+        assert solver.layup_scale['compression'] == 1.0
         assert solver.JUDD_WRIGHT_ALPHA['tension'] == pytest.approx(
             alpha['transverse_tension'], rel=1e-9)
-        assert solver.JUDD_WRIGHT_ALPHA['compression'] == pytest.approx(
-            alpha['shear'], rel=1e-9)
+        assert solver.JUDD_WRIGHT_ALPHA['compression'] == alpha['compression']
         for mode in ('shear', 'ilss', 'transverse_tension'):
             assert solver.layup_scale[mode] == 1.0, mode
 
@@ -406,8 +419,12 @@ class TestEmpiricalLayupScaling:
             for mode in ('shear', 'ilss', 'transverse_tension'):
                 assert solver.layup_scale[mode] == 1.0, (layup, mode)
 
-    def test_layup_scale_continuous_in_angle(self):
-        # No jumps at the old 10 / 80 degree binning thresholds.
+    def test_layup_scale_continuous_in_angle(self, monkeypatch):
+        # No jumps at the old 10 / 80 degree binning thresholds. The shear
+        # coefficient of before December 2026 is above the compression one, so
+        # that the compression scale moves too (with 6.0 it is 1 throughout).
+        from porosity_fe import Calibration
+        monkeypatch.setitem(Calibration.JUDD_WRIGHT_ALPHA_QI, 'shear', 8.0)
         thetas = np.linspace(0.0, 90.0, 181)
         for mode in ('tension', 'compression'):
             scales = np.array([
@@ -514,9 +531,9 @@ class TestLayupScaleRegressionPin:
             'ud_heavy': (0.3333, 1.000, 1.000, 1.000, 1.000, 1.000),
             'off_axis': (0.3333, 1.000, 1.000, 1.000, 1.000, 1.000),
             'ud':       (0.0000, 1.000, 1.000, 1.000, 1.000, 1.000),
-            'pm30':     (0.5000, 1.076, 1.550, 1.000, 1.000, 1.000),
-            'pm45':     (0.5000, 1.142, 1.939, 1.000, 1.000, 1.000),
-            'ninety':   (1.0000, 1.159, 2.564, 1.000, 1.000, 1.000),
+            'pm30':     (0.5000, 1.000, 1.272, 1.000, 1.000, 1.000),
+            'pm45':     (0.5000, 1.000, 1.481, 1.000, 1.000, 1.000),
+            'ninety':   (1.0000, 1.000, 1.692, 1.000, 1.000, 1.000),
         }
         for name, ply in layups.items():
             solver = self._solver_with_layup(ply)
@@ -537,7 +554,9 @@ class TestQIBitIdentical:
     evaluated on the same platform (libm ``exp``/``pow`` may differ in the
     last bit between platforms). ``_QI_SNAPSHOT``, frozen from the pre-R1
     code (T800_epoxy, Vp = 0.03, ``build_empirical_pipeline`` default QI)
-    as ``(knockdown, failure_stress)``, guards the values to 1e-12."""
+    as ``(knockdown, failure_stress)``, guards the values to 1e-12. The
+    Judd-Wright and linear values of shear and transverse tension are those of
+    the coefficients of December 2026."""
 
     _QI_SNAPSHOT = {
         'compression': {'judd_wright': (0.813019649987571, 1219.5294749813565),
@@ -546,15 +565,15 @@ class TestQIBitIdentical:
         'tension': {'judd_wright': (0.8895851931634113, 2490.838540857552),
                     'power_law': (0.9466493078204734, 2650.6180618973253),
                     'linear': (0.895, 2506.0)},
-        'shear': {'judd_wright': (0.7866278610665534, 78.66278610665533),
+        'shear': {'judd_wright': (0.835270211411272, 83.5270211411272),
                   'power_law': (0.8988786596538656, 89.88786596538657),
-                  'linear': (0.79, 79.0)},
+                  'linear': (0.841, 84.1)},
         'ilss': {'judd_wright': (0.7408182206817179, 66.67363986135462),
                  'power_law': (0.8719122998642496, 78.47210698778247),
                  'linear': (0.73, 65.7)},
-        'transverse_tension': {'judd_wright': (0.7408182206817179, 59.26545765453743),
+        'transverse_tension': {'judd_wright': (0.8203698531378311, 65.62958825102649),
                                'power_law': (0.8719122998642496, 69.75298398913996),
-                               'linear': (0.73, 58.4)},
+                               'linear': (0.829, 66.32)},
     }
 
     @pytest.mark.parametrize("layup", [
@@ -877,7 +896,7 @@ class TestLocalSensitivities:
                     mode='tension', model=model)
             if name == '90':
                 alpha = solver.JUDD_WRIGHT_ALPHA['tension']
-                assert alpha == pytest.approx(10.0, rel=1e-12)
+                assert alpha == pytest.approx(6.6, rel=1e-12)
                 np.testing.assert_allclose(
                     sens['90', 'judd_wright']['dKD_dVp'],
                     -alpha * sens['90', 'judd_wright']['KD'], rtol=1e-12)
@@ -1053,15 +1072,16 @@ class TestDiscreteVoidScfCache:
         np.testing.assert_array_equal(solver.nodal_knockdown, first)
 
     def test_failure_loads_match_reference_values(self):
-        """Hardcoded reference failure loads captured on the pre-cache code.
-        Pins numerical identity for a two-void clustered config."""
+        """Hardcoded reference failure loads captured on the pre-cache code
+        (shear: with its coefficient of December 2026). Pins numerical identity
+        for a two-void clustered config."""
         solver, _ = self._build_solver()
         # (failure_stress, knockdown) per (mode, model), captured on the
         # unmodified pre-#179 implementation.
         expected = {
             ('compression', 'judd_wright'): (1219.5294749813565, 0.813019649987571),
             ('tension', 'judd_wright'): (2490.838540857552, 0.8895851931634113),
-            ('shear', 'judd_wright'): (78.66278610665533, 0.7866278610665534),
+            ('shear', 'judd_wright'): (83.5270211411272, 0.835270211411272),
             ('ilss', 'power_law'): (78.47210698778247, 0.8719122998642496),
         }
         for (mode, model), (fs, kd) in expected.items():
@@ -1228,8 +1248,8 @@ class TestExtrapolationWarning:
 
 
 class TestLayupAmplificationWarning:
-    """IMPROVEMENT_PLAN 2.7 (R1): a tension / compression layup scale above 1
-    is outside the validated range. It is recorded in
+    """IMPROVEMENT_PLAN 2.7 (R1): a layup scale above 1 (tension only, with
+    the coefficients in use) is outside the validated range. It is recorded in
     ``FailureResult.details`` and flagged with one ``UserWarning`` per public
     call; the numbers themselves are unaffected by the warning."""
 
@@ -1257,11 +1277,11 @@ class TestLayupAmplificationWarning:
                                          'judd_wright')
         assert len(hits) == 1
         msg = str(hits[0].message)
-        assert 'tension x1.94' in msg
+        assert 'tension x1.48' in msg
         assert 'beyond the validated layup range' in msg
         assert 'extrapolated' in msg
         assert hits[0].filename == __file__
-        assert res.details['layup_scale'] == pytest.approx(1.939, abs=5e-4)
+        assert res.details['layup_scale'] == pytest.approx(1.481, abs=5e-4)
         assert res.details['layup_extrapolated'] is True
         assert res.knockdown == pytest.approx(
             np.exp(-3.9 * res.details['layup_scale'] * 0.03), rel=1e-12)
@@ -1288,22 +1308,23 @@ class TestLayupAmplificationWarning:
         results, hits = self._layup_warnings(solver.get_all_failure_loads)
         assert len(hits) == 1
         msg = str(hits[0].message)
-        assert 'compression x1.14' in msg and 'tension x1.94' in msg
+        assert 'tension x1.48' in msg and 'compression' not in msg
         assert hits[0].filename == __file__
-        for mode in ('tension', 'compression'):
-            for model in ('judd_wright', 'power_law', 'linear'):
-                assert results[mode][model].details['layup_extrapolated'] is True
+        for model in ('judd_wright', 'power_law', 'linear'):
+            assert results['tension'][model].details['layup_extrapolated'] is True
+            assert 'layup_extrapolated' not in results['compression'][model].details
         # The deferral flag is reset afterwards.
         _res, hits = self._layup_warnings(solver.get_failure_load, 'tension')
         assert len(hits) == 1
 
     def test_apply_loading_warns_once(self):
         solver = self._solver([90] * 4)
-        _out, hits = self._layup_warnings(solver.apply_loading, 'compression',
+        _out, hits = self._layup_warnings(solver.apply_loading, 'tension',
                                           'power_law')
         assert len(hits) == 1
-        assert 'compression x1.16' in str(hits[0].message)
+        assert 'tension x1.69' in str(hits[0].message)
         assert hits[0].filename == __file__
+        assert self._layup_warnings(solver.apply_loading, 'compression', 'power_law')[1] == []
 
     def test_user_callable_is_exempt(self):
         """User callables bypass the layup scaling, so nothing to flag."""

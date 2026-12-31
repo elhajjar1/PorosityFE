@@ -403,20 +403,22 @@ and the parity figures `validation_parity_*.png` (`generate_parity_plots`:
 predicted against measured per property; each result entry's `baseline` mask
 marks the normalization anchors the MAE and the figures leave out; the README
 copy in `screenshots/` is rendered at `savefig.dpi` 110).
-The headline (12.07 %) counts every point; `summarize_mae_by_range` splits it at the
-5 % voids the laws are calibrated to (8.15 % within, 21.08 % beyond), and
+The headline (11.08 %) counts every point; `summarize_mae_by_range` splits it at the
+5 % voids the laws are calibrated to (7.50 % within, 18.91 % beyond), and
 `study_coefficients` fits each study's own Judd-Wright `alpha`; its `cov` is
 `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV` (`propagate_uncertainty(coef_cov='studies')`),
 which a new dataset moves (`tests/test_study_coefficients.py`). New data never refits
 the coefficients: that is the owner's decision. Those of tension and compression were fitted to an old file for E whose points are not in its
-paper (`docs/theory/empirical.md`). Of one import (May 2026) two files are still
+paper; those of in-plane shear and transverse tension are the highest checked study's (6.0 and 6.6,
+owner's decision of 2026-12-30), and interlaminar tension (`sigma_3t`, FE only) has its own
+(`Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION`): see `docs/theory/empirical.md`. Of one import (May 2026) two files are still
 not checked (H, W), and ten of the eleven that
 were compared did not: enter a dataset only from the paper's own tables or
 figures, with how each value was read in `data_source` and how the voids were made in `void_origin`
 (`coefficients_by_void_origin` groups the studies by it).
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
 against the strength and modulus datasets, one solve per data point, and
-reports its MAE apart from the headline: 7.65 % on the moduli and 15.09 % on
+reports its MAE apart from the headline: 7.65 % on the moduli and 12.75 % on
 the first-ply-failure strengths (which take the empirical coefficients).
 `--fe-strength stiffness` runs the old heuristic (21.27 %), and
 `--fe-ultimate` the ultimate loads. The full-database numbers of both are pinned by tests behind

@@ -193,15 +193,15 @@ class TestBuildEmpiricalPipeline:
 
     def test_explicit_ply_list(self):
         """An explicit all-90 layup reaches the solver: tension is amplified to
-        the transverse-tension alpha (scale 10 / 3.9)."""
+        the transverse-tension alpha (scale 6.6 / 3.9)."""
         _, mesh, emp = build_empirical_pipeline(T800, 0.02, ply_angles=[90, 90], mesh_res=TINY)
         assert emp.f_md == 1.0
         assert set(np.unique(mesh.ply_angles)) == {90.0}
         with pytest.warns(UserWarning, match="unvalidated layup amplification"):
             r = emp.get_failure_load('tension', 'judd_wright')
-        alpha = Calibration.JUDD_WRIGHT_ALPHA_QI['tension'] * (10.0 / 3.9)
+        alpha = Calibration.JUDD_WRIGHT_ALPHA_QI['tension'] * (6.6 / 3.9)
         assert r.knockdown == pytest.approx(math.exp(-alpha * 0.02), rel=1e-12)
-        assert r.details['layup_scale'] == pytest.approx(10.0 / 3.9, rel=1e-12)
+        assert r.details['layup_scale'] == pytest.approx(6.6 / 3.9, rel=1e-12)
 
     def test_porosity_config_forwarded(self):
         """``porosity_config`` keys reach the ``PorosityField`` constructor."""
@@ -257,11 +257,12 @@ class TestSolverKwargs:
 
     def test_override_is_layup_scaled(self):
         """Overrides are scaled by the layup like the defaults (all-90
-        compression -> x alpha_shear / alpha_compression = 8 / 6.9)."""
+        tension -> x alpha_transverse_tension / alpha_tension = 6.6 / 3.9)."""
         _, _, emp = build_empirical_pipeline(
             T800, 0.02, ply_angles=[90], mesh_res=TINY,
-            solver_kwargs={'judd_wright_alpha': {'compression': 2.0}})
-        assert emp.JUDD_WRIGHT_ALPHA['compression'] == pytest.approx(2.0 * 8.0 / 6.9)
+            solver_kwargs={'judd_wright_alpha': {'tension': 2.0, 'compression': 2.0}})
+        assert emp.JUDD_WRIGHT_ALPHA['tension'] == pytest.approx(2.0 * 6.6 / 3.9)
+        assert emp.JUDD_WRIGHT_ALPHA['compression'] == 2.0
 
     def test_none_and_empty_are_equivalent_to_defaults(self):
         """``None`` and ``{}`` both leave the default coefficients in place."""
