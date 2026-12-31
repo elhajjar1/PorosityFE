@@ -57,7 +57,7 @@ The effect of voids rests on an assumption that no test here checks, or the test
 - **Interface onset and free-edge delamination**: stress-based onset at the ply interfaces and O'Brien's free-edge energy release rate (`delamination_onset`, `obrien_edge_delamination`)
 - **Where the voids are, and their shape**: voids clustered through the thickness, a C-scan or CT grid of void content, seeded random fields of it and the scatter of the FE result over them, and long or flat voids (`PorosityMap`, `fe_porosity_uncertainty`, `--fe-uq`)
 - **Discrete voids and their stress concentration**: single ellipsoidal voids placed in the laminate, with their elastic stress concentration (`VoidGeometry`)
-- **Uncertainty of the empirical knockdown**: Latin hypercube sampling of the inputs' scatter through the empirical knockdown, and a ranking of which input drives it; the default scatters are assumed and give too narrow a band (`propagate_uncertainty`, `--uq`)
+- **Uncertainty of the empirical knockdown**: Latin hypercube sampling of the inputs' scatter through the empirical knockdown, and a ranking of which input drives it; the band is still too narrow, though its default takes the scatter between published studies (`propagate_uncertainty`, `--uq`)
 - **Fatigue and environment**: screening factors for load cycles, temperature and moisture on top of the porosity knockdown (`FatigueModel`, `--cycles`, `--service-temperature`)
 - **Layup scaling above the quasi-isotropic calibration**: how the fibre-dominated knockdowns change away from the quasi-isotropic laminates they were fitted to
 - **Directional and stiffness-based degradation options**: void-shape-dependent stiffness by direction, strengths that follow the stiffness, and strengths that read the void content of the whole ply (`porosity_degradation='directional'`, `strength_degradation='stiffness'`, `strength_porosity='ply'`)
@@ -279,15 +279,18 @@ porosity-analyze --vp 0.02 0.04 --uq --uq-samples 500 --seed 1
 `--uq` propagates input scatter through the empirical Judd-Wright knockdown
 for every loading mode and writes `porosity_uq_<Vp>.json` with the mean, std
 and p5/p50/p95 of the knockdown and failure stress. The sampled inputs are:
-- the law's calibration coefficient (`--uq-coef-cov`, default 0.10), usually
-  the dominant term. `--uq-coef-cov studies` takes its scatter between published
-  studies (0.45 to 0.68 by mode), for a laminate you have no tests of;
+- the law's calibration coefficient (`--uq-coef-cov`), usually the dominant
+  term. By default it scatters as it does between the published studies (0.45 to
+  0.68 by mode), for a laminate you have no tests of. With tests, give the scatter
+  of your own fit (`fit_knockdown(...).cov`);
 - the measured mean porosity (`--uq-vp-cov`, default 0.10);
 - each mode's pristine strength (`--uq-strength-cov`, default 0.05).
 
-The default CoVs are assumptions; replace them with values from your own
-data. The 5 to 95 % band holds 24 % of the 196 strengths measured up to 5 % voids with
-them, and 54 % with `studies` (each study left out of the scatter it is compared with).
+The last two CoVs are assumptions; replace them with values from your own
+data. The 5 to 95 % band is still too narrow: it holds 54 % of the 196 strengths
+measured up to 5 % voids (75 % with the scatter of the strength), each study left out of
+the scatter it is compared with. With an assumed 10 % (`--uq-coef-cov 0.10`) it holds
+24 % (63 %).
 Each result also ranks the scattered inputs by their share of the
 scatter (`sensitivity`, Spearman and standardized rank regression), and the
 summary line names the input that drives each mode's failure stress. The
@@ -296,10 +299,12 @@ with a knockdown histogram and the ranking. From Python:
 
 ```python
 from porosity_fe import propagate_uncertainty
-r = propagate_uncertainty(0.03, 'T800_epoxy', 'compression', coef_cov=0.1,
+r = propagate_uncertainty(0.03, 'T800_epoxy', 'compression', coef_cov='studies',
                           vp_cov=0.1, n_samples=1000, method='lhs', seed=0)
 print(r['knockdown']['percentiles'])   # {'p5': ..., 'p50': ..., 'p95': ...}
 ```
+
+In Python nothing scatters unless you name it: `coef_cov` is 0 by default.
 
 The FE path sees where the voids are. `--fe-uq LOADING` solves the coupon
 once per draw of a seeded random in-plane map of void content of the same

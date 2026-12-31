@@ -2593,6 +2593,14 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   `porosity_fe/__init__.py` as the only literal to bump at release.
 
 ### Changed
+- **A wider uncertainty band by default.** `porosity-analyze --uq` and the app's Uncertainty panel scatter the
+  coefficient of the law as it scatters between the published studies (0.45 to 0.68 by mode), not by an
+  assumed 10 %. The 5 to 95 % band then holds 54 % of the 196 strengths measured up to 5 % voids, was 24 % (75 %
+  with the scatter of the strength, was 63 %). At 3 % voids in compression it runs from 0.64 to 0.91, was 0.77 to 0.85;
+  the middle does not move. The coefficient is then the input that drives every mode.
+  - `--uq-coef-cov 0.10`, or clearing the box in the app, gives the old band. With tests of your own give the scatter
+    of your fit. The command line prints which scatter it used, and the file records it (`coef_cov_source`).
+  - `propagate_uncertainty` itself is unchanged: nothing scatters unless you name it.
 - **Voids cost less in in-plane shear and transverse tension.** The Judd-Wright coefficients go from 8.0 to
   **6.0** (`shear`) and from 10.0 to **6.6** (`transverse_tension`), the linear ones from 7.0 to 5.3 and from 9.0
   to 5.7. The old values were above every study in the database. The new ones are the highest that a study read

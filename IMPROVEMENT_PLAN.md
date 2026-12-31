@@ -98,9 +98,10 @@ Still open:
 - **Flexural modulus** (data): the thickness and the fibre content of the porous
   coupons of Tang 1987 and Ghiorse 1993, if the papers give them
   (Olivier 1995, Liu 2006 and Stamopoulos 2016 do not, coupon by coupon); the three cross-ply sets lose more than anything explains.
-- **The default `--uq` band** (decision): it leaves out the error of the law, and holds
-  24 % of the measured strengths where it says 90. `coef_cov='studies'` (opt-in) holds 54 %;
-  whether it becomes the default is open.
+- **The `--uq` band** (data): it scatters the coefficient as the published studies do by default since
+  your decision of 2026-12-31, and holds 54 % of the measured strengths (75 % with the strength's scatter) where
+  it says 90; with the assumed 10 % it was 24 %. More studies in in-plane shear and compression, or a
+  coefficient nearer their mean, would close more of the gap.
 - **The coefficients themselves** (owner, #221): those of compression and tension were fitted to
   points that are not in the paper; its coupons, digitized from Fig. 5a, support 2.6 and 1.1. The
   studies average 5.9 in compression (6.9 used), 2.0 in tension (3.9) and 7.2 in interlaminar shear (10.0).

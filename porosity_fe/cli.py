@@ -665,12 +665,12 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--uq-samples", type=int, default=500, metavar="N",
         help="Latin-hypercube draws per loading mode.")
     uq.add_argument(
-        "--uq-coef-cov", type=_parse_coef_cov, default=0.10, metavar="COV",
-        help=("CoV of the knockdown law's calibration coefficient, as a "
-              "fraction (0.10 = 10%%), or 'studies' for the scatter between "
-              "the published studies of the validation database (0.45 to 0.68 "
-              "by mode), for a laminate without tests of its own. The default "
-              "is an assumed value; this is usually the dominant term."))
+        "--uq-coef-cov", type=_parse_coef_cov, default='studies', metavar="COV",
+        help=("CoV of the knockdown law's calibration coefficient, usually "
+              "the dominant term. 'studies' is the scatter between the "
+              "published studies of the validation database (0.45 to 0.68 by "
+              "mode), for a laminate without tests of its own. With tests, "
+              "give the scatter of your own fit as a fraction (0.10 = 10%%)."))
     uq.add_argument(
         "--uq-vp-cov", type=float, default=0.10, metavar="COV",
         help=("CoV of the measured mean porosity, as a fraction of it "
@@ -2030,7 +2030,10 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         for Vp in args.vp:
             Vp_label = _vp_label(Vp)
-            logger.info("\nUncertainty propagation: Vp = %.2f%%", Vp * 100)
+            logger.info("\nUncertainty propagation: Vp = %.2f%% (scatter of the "
+                        "coefficient: %s)", Vp * 100,
+                        "between the published studies" if args.uq_coef_cov == 'studies'
+                        else f"{args.uq_coef_cov:g}, as given")
             try:
                 if laminate:
                     # The laminate's material; the default layup is 'QI'.
