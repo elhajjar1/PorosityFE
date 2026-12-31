@@ -758,8 +758,7 @@ interface is a node layer and each ply is cut into $n_z/n$ element layers of
 its own thickness. An element layer that would span plies of two materials is
 refused. `elem_material_ids` gives each element's material.
 
-**What each element takes.** Its own ply's stiffness and porosity
-micromechanics (the Mori-Tanaka degradation of its constituents), its
+**What each element takes.** Its own ply's stiffness, degraded by the voids ({doc}`micromechanics`), its
 strengths (every failure criterion and the first-ply failure load factor),
 and its CTEs for a thermal load; a thermal solve needs the CTEs of every
 material. The porosity field is the laminate's: `Vp` is the average over the

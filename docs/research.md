@@ -229,7 +229,11 @@ or `porosity-analyze --fe compression --fe-criterion larc04`.
   plane with friction, and combined loads: no dataset has either. With in-situ
   strengths a ply kinks above its own compressive strength, which has not been
   compared with tests.
-- **What would move it.** For fibre compression, more laminates: the figure rests
+- **Taken for granted.** That voids shrink the whole shear curve as they lower the shear
+  strength. If they left its curved part alone, IM7/8552 would lose 1 % of its compressive
+  strength at 3 % voids, not 13 %.
+- **What would move it.** For fibre compression, shear curves of porous $[\pm45]$ coupons up to failure,
+  and more laminates: the figure rests
   on four datasets. For the rest, off-axis
   and transverse compression tests on porous unidirectional plies.
 

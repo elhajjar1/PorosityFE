@@ -84,11 +84,21 @@ point at that tree). What has landed since, by pull request:
 | #261 | Established and research methods in two sections across the documentation, README, app and command line, from one list (`porosity_fe.METHODS`) that tests keep in step |
 | #262 | Voids that thicken the plies (`porosity_degradation='diluted'`, opt-in): measured moduli 7.3 to 5.8 % off, flexural 10.8 to 7.9 %, nothing fitted; checked against a cell with every fibre meshed |
 | #263 | That mapping as the default (your decision of 2026-12-23): enter the porous laminate's own ply thickness; validation headline 6.44 to 5.96 %, FE moduli 7.20 to 5.71 %; `'isotropic'` gives the old numbers exactly |
+| #264, #268, #270, #271, #273 | Validation data: eleven of the thirteen files of May 2026 compared with their papers, seven of them entered again and four removed; more sets on compression, shear, interlaminar shear and bending read from papers (32 on strength and modulus now); every file says how its voids were made and how its numbers were read |
+| #264, #275 | An uncertainty band from the scatter between published studies (`coef_cov='studies'`), the default of `--uq` and the app since your decision of 2026-12-31 |
+| #265, #267, #272 | Plies of unequal thickness and short-beam output for stacks, a worked example, discrete voids mapped by volume, measured void profiles (`from_profile`), whole-ply strengths, several panel readings in the NCR summary |
+| #269 | Fixed letters for the validation datasets (`validation/DATASETS.md`) |
+| #274 | In-plane shear and transverse tension coefficients lowered to 6.0 and 6.6 (your decision of 2026-12-30): all strengths 14.3 to 12.8 % off |
+| #276 | Long, flat voids as the default stiffness rule (your decision of 2026-12-31), their width over height an input: transverse modulus 7.3 to 1.7 % off, all moduli 7.7 to 6.6 % |
+| #277 | `validate_porosity --fe` compares coupon strengths with the ultimate load (your decision of 2026-12-31): tension 12.5 to 9.0 % off |
 
 Still open:
 
-- **Smaller FE follow-ups** (work): non-linear shear in LaRC04; the free-edge
+- **Smaller FE follow-ups** (work): the free-edge
   coupon's dependence on the element size; in-situ strengths in the app.
+- **Non-linear shear in LaRC04** (data): worked out and not built. The predicted loss in compression
+  runs from an equivalent coefficient of 4.5 to 0.4 with what voids do to the curved part of the shear
+  curve, which no test here tells; it needs shear curves of porous coupons up to failure.
 - **Validation data of the May 2026 import** (data): two files are left, H (Ghiorse
   1993) and W (Tang 1987), which need the PDFs.
 - **The shape of the voids** (data): the default stiffness takes them three times as wide as high (your

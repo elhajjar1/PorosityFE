@@ -374,6 +374,42 @@ class TestPorosity:
         assert 4.5 < alpha < 5.6
         assert Calibration.JUDD_WRIGHT_ALPHA_QI['compression'] == 6.9
 
+    def test_what_a_curved_shear_law_would_change(self):
+        """The theory page's table: with ``gamma = tau / G + beta tau^3`` the predicted
+        loss of IM7/8552 depends on what voids do to the curved part. If it shrinks
+        with the shear strength the result is the linear law's, whatever ``beta``."""
+        mat, beta, Vp = MATERIALS['IM7_8552_epoxy'], 2.98e-8, 0.03
+        c = larc.larc04_constants(mat)
+        ply = _ply(mat, Vp, 'empirical')
+        rs, rg = ply.SL / mat.tau_12, ply.G12 / mat.G12
+        tau = np.linspace(1e-3, 300.0, 60_001)
+
+        def strength(phi_0, G, b, SL):
+            """The load at the matrix's failure (eq. 88) or the highest one with an
+            equilibrium (eq. 97), whichever comes first, and whether it is the first."""
+            phi = phi_0 + tau / G + b * tau ** 3
+            t, phi = tau[phi < 0.7], phi[phi < 0.7]
+            load = 2.0 * t / np.sin(2.0 * phi)
+            failed = load * (np.sin(phi) * np.cos(phi) - c.eta_L * np.sin(phi) ** 2) >= SL
+            first = int(np.argmax(failed)) if failed.any() else t.size
+            last = int(np.argmax(load))
+            return (load[first], True) if first <= last else (load[last], False)
+
+        def kept(b, porous_b):
+            lo, hi = 1e-6, 0.2            # phi_0 from the pristine strength
+            for _ in range(40):
+                mid = 0.5 * (lo + hi)
+                lo, hi = (mid, hi) if strength(mid, mat.G12, b, mat.tau_12)[0] > mat.sigma_1c \
+                    else (lo, mid)
+            return strength(lo, ply.G12, porous_b, ply.SL)[0] / mat.sigma_1c
+
+        linear = larc.kinking_strength(c, ply.SL, ply.G12) / mat.sigma_1c
+        assert kept(0.0, 0.0) == pytest.approx(linear, abs=1e-3)
+        for b in (3e-9, 1e-8, beta):
+            assert kept(b, b / rs ** 3) == pytest.approx(linear, abs=2e-3)
+        assert [round(kept(beta, b), 2) for b in (beta / rs ** 3, beta / rg ** 3, beta)] == \
+            [0.87, 0.96, 0.99]
+
     def test_no_compression_coefficient_enters(self, monkeypatch):
         """Changing the coefficient fitted to compression data changes no
         load factor (it does change the Hashin one)."""

@@ -12,6 +12,10 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **What the fibre-kinking prediction takes for granted, on record.** With the measured, curved shear law of
+  IM7/8552 the loss `'larc04'` predicts in compression depends on what voids do to the curved part: 13 % at 3 % voids if it shrinks
+  with the shear strength, which is what the linear law amounts to, 4 % if only the stress in it rises, 1 % if it stays. No test tells which,
+  so a non-linear law is not built in; the theory and research pages say so, and a test keeps the numbers.
 - **The coupons of Elhajjar (2025), digitized from Fig. 5a** (dataset **E**: 22 in compression, 29 in tension, up
   to 11.5 % voids), in place of a file whose points are not in the paper and to which the tension and
   compression coefficients were fitted. The coupons support 2.6 ± 0.4 in compression (6.9 is in use) and 1.1 ± 0.4
