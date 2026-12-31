@@ -423,11 +423,13 @@ were compared did not: enter a dataset only from the paper's own tables or
 figures, with how each value was read in `data_source` and how the voids were made in `void_origin`
 (`coefficients_by_void_origin` groups the studies by it).
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
-against the strength and modulus datasets, one solve per data point, and
-reports its MAE apart from the headline: 6.58 % on the moduli and 13.04 % on
-the first-ply-failure strengths (which take the empirical coefficients).
-`--fe-strength stiffness` runs the old heuristic (21.16 %), and
-`--fe-ultimate` the ultimate loads. The full-database numbers of both are pinned by tests behind
+against the strength and modulus datasets, one analysis per data point, and
+reports its MAE apart from the headline: 6.58 % on the moduli and 12.40 % on
+the strengths (which take the empirical coefficients). A coupon strength is the ultimate load by default
+(progressive failure, maximum stress), as the tests measure it; the short beam has only its first-ply failure
+(Tsai-Wu). `--fe-first-ply` (`ultimate=False`) compares first-ply loads, 13.04 %: quote that number for the
+established FE coupon solve, since progressive failure is a research method. Each entry records its `quantity` and criterion.
+`--fe-strength stiffness` runs the old heuristic (21.37 %, 21.16 % at the first ply). The full-database numbers are pinned by tests behind
 `POROSITY_FE_VALIDATION=1` (about a minute each).
 
 ### Streamlit app bootstrap

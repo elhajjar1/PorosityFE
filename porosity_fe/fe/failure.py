@@ -528,7 +528,7 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple | N
     ``porosity_degradation`` do not enter. On the validation database it
     brings the FE first-ply-failure strengths from a 21.2 % mean absolute
     error to 13.0 %, about the empirical solver's
-    (``validate_porosity --fe --fe-strength empirical``). The coefficients
+    (``validate_porosity --fe --fe-first-ply``). The coefficients
     are fitted to laminate coupons up to 5 % voids and applied here to a
     ply at the local void content, an assumption; and a first-ply failure
     is not a laminate's strength.

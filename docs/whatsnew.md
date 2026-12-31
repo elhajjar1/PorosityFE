@@ -170,7 +170,7 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   ply failures after the first one to the ultimate load of the laminate, and
   `FESolver.ultimate_envelope` does it around a plane of in-plane loads. Over
   the seven tension datasets the FE error falls from 10.4 to 9.0 %. `porosity-analyze
-  --progressive`, `validate_porosity --fe-ultimate` and a Results-tab panel run
+  --progressive`, `validate_porosity --fe` and a Results-tab panel run
   it. `delta_T=` puts the cure residual stress under the load, here and in the
   first-ply envelopes. By default the stiffness a cracked ply keeps is an
   assumption;
@@ -206,9 +206,9 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   specification governs.
 - **`validate_porosity --fe`** runs the FE solver against the strength
   and modulus datasets. The FE moduli are off by 6.6 % on average and the FE
-  first-ply-failure strengths by 13.0 %, about what the empirical laws are
+  strengths, at the ultimate load of each coupon, by 12.4 %, about what the empirical laws are
   whose coefficients they use. The 1.2
-  strength rule is off by 21.2 % (`--fe-strength stiffness`). See
+  strength rule is off by 21.4 % (`--fe-strength stiffness`). See
   {doc}`theory/failure`, "Calibrated strengths", for the limits.
 - **More validation data, and what it says.** Eight strength and modulus datasets
   were added, and those of Bowles 1992, Elhajjar 2025, Jeong 1997, Liu 2006, Liu 2018, Olivier 1995 and Stamopoulos

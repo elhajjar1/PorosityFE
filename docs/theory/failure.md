@@ -95,17 +95,18 @@ interface onset depend on the rule. The stiffness, the stresses, the
 knockdown and the fracture results do not, so changing it on a solver
 reuses the factorization.
 
-Against the validation datasets (`validate_porosity --fe`), mean absolute error of the FE first-ply-failure strength,
-averaged by dataset:
+Against the validation datasets, mean absolute error of the FE strength, averaged by dataset: at the
+ultimate load, which is what a coupon test measures (`validate_porosity --fe`; [below](#progressive-failure-ultimate-load)),
+and at the first ply failure (`--fe-first-ply`):
 
-| Property | Datasets | Stiffness heuristic | Calibrated rule | Empirical solver |
-|---|---|---|---|---|
-| Compression | 4 | 21.8 % | 14.1 % | 14.1 % |
-| Tension | 7 | 7.7 % | 12.5 % | 8.9 % |
-| In-plane shear | 4 | 13.1 % | 7.8 % | 7.8 % |
-| Interlaminar shear | 19 | 30.7 % | 15.2 % | 16.0 % |
-| Transverse tension | 5 | 9.9 % | 9.1 % | 9.1 % |
-| All strengths | 39 | 21.2 % | 13.0 % | 12.8 % |
+| Property | Datasets | Calibrated rule, ultimate load | first ply | Stiffness heuristic, ultimate load | first ply | Empirical solver |
+|---|---|---|---|---|---|---|
+| Compression | 4 | 14.1 % | 14.1 % | 21.8 % | 21.8 % | 14.1 % |
+| Tension | 7 | 9.0 % | 12.5 % | 8.9 % | 7.7 % | 8.9 % |
+| In-plane shear | 4 | 7.8 % | 7.8 % | 13.1 % | 13.1 % | 7.8 % |
+| Interlaminar shear (first ply in both) | 19 | 15.2 % | 15.2 % | 30.7 % | 30.7 % | 16.0 % |
+| Transverse tension | 5 | 9.1 % | 9.1 % | 9.9 % | 9.9 % | 9.1 % |
+| All strengths | 39 | 12.4 % | 13.0 % | 21.4 % | 21.2 % | 12.8 % |
 
 Read these numbers with three limits in mind:
 
@@ -204,12 +205,12 @@ The square-root rule is not derived from a published model or fitted to
 degraded-strength data; it is loosely motivated by Puck-style
 strength–stiffness coupling. Checked against the validation datasets
 (`validate_porosity --fe --fe-strength stiffness`), it loses too little
-strength: the FE first-ply-failure load is off by 21.2 % on average over the
-39 strength entries. For the first unidirectional laminate of Olivier et al.
+strength: the FE strengths are off by 21.4 % on average over the
+39 entries, and by 21.2 % at the first ply failure. For the first unidirectional laminate of Olivier et al.
 1995 at 10 % voids, $r_f$ is 0.9987 where the coupons have lost 6 % of
 their tensile strength, and $r_m$ is 0.87, which leaves the short beam
 0.91 of its failure load where the coupons have lost a quarter. Only in
-tension is it closer than the calibrated rule, whose first ply failure there is not the strength. Use it to
+tension is it as close as the calibrated rule. Use it to
 see where and in which mode a laminate fails first, not for how much
 strength the porosity costs.
 ```
@@ -424,7 +425,7 @@ $\alpha = 6.0$), at 3 % voids:
 
 Most of the loss comes from $S_{12}$ (0.835 kept); the softer $G_{12}$
 alone would cost about 1 %. The compression coefficient in use
-is 6.9, which keeps 0.813. Over the four compression datasets (`validate_porosity --fe
+is 6.9, which keeps 0.813. Over the four compression datasets (`validate_porosity --fe --fe-first-ply
 --fe-criterion larc04`), where kinking governs the
 first failure in all four, the mean absolute error is:
 
@@ -444,7 +445,7 @@ That is a prediction across failure modes, unlike the other comparisons on
 this page. It still rests on four datasets and on a shear coefficient that one
 study sets. The other large error is
 `cinquin_2007_qi` (16.1 %), whose three high-void points lose less strength
-than every calibrated model predicts.
+than every calibrated model predicts. At the ultimate load the first figure is 12.9 %.
 
 **The other modes**, reported under the same names as Hashin's:
 
@@ -637,8 +638,8 @@ ply's fibre strength, not with its transverse strength. Where the first
 failure is a fibre failure, or the laminate has no fibres along the load, it
 is also the last.
 
-Over the seven tension datasets (`validate_porosity --fe
---fe-ultimate`) the error falls from 12.5 % at first-ply failure to
+Over the seven tension datasets (`validate_porosity --fe`,
+against `--fe-first-ply`) the error falls from 12.5 % at first-ply failure to
 9.0 %, the empirical solver's. All of it comes from the three laminates that
 crack early (`rojek_2019` 20.5 to 11.6 %, `liu_2018_md` 18.2 to 6.4 %, `elhajjar_2025` 12.6
 to 8.3 %).

@@ -402,8 +402,8 @@ RESEARCH: tuple[Method, ...] = (
             "the ply more through its thickness than in its plane, and strengths that read "
             "the void content of the whole ply instead of each element's own."),
         evidence=(
-            "The stiffness-based strengths are 21.2 % off over 39 sets of strength tests on "
-            "porous laminates, against 13.0 % for the default and 25.2 % for assuming that voids "
+            "The stiffness-based strengths are 21.4 % off over 39 sets of strength tests on "
+            "porous laminates, against 12.4 % for the default and 25.2 % for assuming that voids "
             "do nothing: they fall too little. The directional option is further off than the "
             "default from the through-thickness stiffness measured in two studies: it "
             "loses too little. Together the two keep 0.87 of the through-thickness strength "

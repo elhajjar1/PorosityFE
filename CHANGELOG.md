@@ -2593,6 +2593,17 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   `porosity_fe/__init__.py` as the only literal to bump at release.
 
 ### Changed
+- **`validate_porosity --fe` compares coupon strengths with the ultimate load by default**, which is what the tests
+  measured, not with the load at which the first ply fails: tension 12.5 to 9.0 %, all FE strengths 13.0 to 12.4 %, all entries
+  10.85 to 10.43 %. Compression, shear and transverse tension hardly move, and the interlaminar shear strength stays the
+  first-ply-failure load of the short beam. In tension that is still no closer than assuming no effect of voids (8.9 %).
+  - `--fe-first-ply` (`run_all_datasets_fe(ultimate=False)`) gives the old comparison. The numbers of the established FE coupon solve
+    are still those, since progressive failure is a research method. `--fe-ultimate` is accepted and names the default.
+  - The criterion is maximum stress for the ultimate loads and Tsai-Wu for the first-ply failures unless you name one.
+    Tsai-Wu does not say which mode fails, so asking for it with ultimate loads is refused; it used to be replaced silently.
+  - Each entry records what its strength is (`quantity`: `'ultimate_load'` or `'first_ply_failure'`) and the criterion it used, in place
+    of `ultimate`; the short beam of an ultimate run was labelled maximum stress though it used Tsai-Wu. The solver and
+    its results are unchanged.
 - **Voids are long, flat and lie along the fibres by default.** `porosity_degradation='long_voids'` is the new
   default of `FESolver`, `compute_degraded_clt_moduli`, `compute_degraded_clt_flexural_modulus`, the material cards,
   the validation run, the command line and the app, in place of `'diluted'` (which only development versions had).

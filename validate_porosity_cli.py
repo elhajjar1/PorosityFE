@@ -145,7 +145,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         '--fe', action='store_true',
         help='Also run the FE solver against the strength and modulus '
-             'datasets (one FE solve per data point; about a minute) and '
+             'datasets (one FE analysis per data point; about a minute) and '
              'add an "FE path" section to the detail report. Its MAE is '
              'reported apart from the overall MAE.',
     )
@@ -161,17 +161,25 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         '--fe-criterion', choices=('tsai_wu', 'hashin', 'max_stress', 'larc04'),
         default=None, metavar='CRITERION',
-        help='With --fe: the FE failure criterion, tsai_wu (default), hashin, '
-             'max_stress or larc04. With larc04 the compressive strength of '
+        help='With --fe: the FE failure criterion, hashin, max_stress, larc04 or, '
+             'with --fe-first-ply, tsai_wu. By default max_stress for the '
+             'ultimate loads and tsai_wu for the first-ply failures. With larc04 '
+             'the compressive strength of '
              'a porous ply is a fibre-kinking prediction from its shear '
              'strength and stiffness.',
     )
-    parser.add_argument(
+    strength = parser.add_mutually_exclusive_group()
+    strength.add_argument(
         '--fe-ultimate', action='store_true',
         help='With --fe: compare the tension, compression and shear strengths '
-             'with the ultimate load of the laminate (progressive failure '
-             'after the first ply, maximum stress unless --fe-criterion '
-             'says otherwise) instead of its first-ply-failure load.',
+             'with the ultimate load of the laminate, as the tests do '
+             '(progressive failure after the first ply). This is the default.',
+    )
+    strength.add_argument(
+        '--fe-first-ply', action='store_true',
+        help='With --fe: compare them with the first-ply-failure load instead, '
+             'as the interlaminar shear strength always is. In a laminate with '
+             'plies across the load that is below what the test measures.',
     )
     parser.add_argument(
         '--no-parity-plots', action='store_true',
@@ -194,8 +202,13 @@ def main(argv=None) -> int:
         parser.error("--fe-strength sets the strength rule of the FE run: give --fe.")
     if args.fe_criterion is not None and not args.fe:
         parser.error("--fe-criterion sets the failure criterion of the FE run: give --fe.")
-    if args.fe_ultimate and not args.fe:
-        parser.error("--fe-ultimate sets the strengths of the FE run: give --fe.")
+    for given, option in ((args.fe_ultimate, '--fe-ultimate'),
+                          (args.fe_first_ply, '--fe-first-ply')):
+        if given and not args.fe:
+            parser.error(f"{option} sets the strengths of the FE run: give --fe.")
+    if args.fe_criterion == 'tsai_wu' and not args.fe_first_ply:
+        parser.error("--fe-criterion tsai_wu does not say which mode fails, so it has no "
+                     "ultimate load: add --fe-first-ply.")
     # Resolved here, not as the argparse default, so the help text (and the
     # docs built from it) does not embed whatever directory built them.
     if args.output_dir is None:
@@ -213,6 +226,7 @@ def main(argv=None) -> int:
             PARITY_PNG_EMPIRICAL,
             PARITY_PNG_FE,
             PARITY_PNG_TOUGHNESS,
+            fe_path_title,
             generate_master_report,
             run_all_datasets,
             run_all_datasets_fe,
@@ -250,7 +264,7 @@ def main(argv=None) -> int:
                else {'strength_degradation': args.fe_strength}),
             **({} if args.fe_criterion is None
                else {'failure_criterion': args.fe_criterion}),
-            **({'ultimate': True} if args.fe_ultimate else {}))
+            **({'ultimate': False} if args.fe_first_ply else {}))
 
     if not args.quiet:
         print(f"Loaded {len(results)} datasets. Generating report...")
@@ -349,14 +363,12 @@ def main(argv=None) -> int:
         fe = summarize_fe_mae(fe_results, results)
         if fe['overall']['n_entries']:
             print()
-            print("FE path (stiffness and "
-                  + ("ultimate load" if args.fe_ultimate else "first-ply failure")
-                  + "; not in the "
+            print(f"FE path ({fe_path_title(fe_results)}; not in the "
                   "overall MAE" + (
                       "; ply strengths by the stiffness heuristic"
                       if args.fe_strength == 'stiffness' else "")
                   + (f"; criterion {args.fe_criterion}"
-                     if args.fe_criterion not in (None, 'tsai_wu') else "") + "):")
+                     if args.fe_criterion is not None else "") + "):")
             print(
                 f"  FE MAE (property-weighted): "
                 f"{fe['overall']['property_weighted_mae']:.2f}%  "

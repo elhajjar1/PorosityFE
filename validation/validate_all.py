@@ -491,40 +491,55 @@ _ULTIMATE_DIRECTIONS = {'tension': (1.0, 0.0, 0.0), 'compression': (-1.0, 0.0, 0
                         'shear': (0.0, 0.0, 1.0)}
 
 
-def _progressive_criterion(failure_criterion: str) -> str:
-    """The criterion of an ultimate load: Tsai-Wu, the default of the
-    first-ply-failure runs, does not say which mode fails; maximum stress
-    does."""
-    return 'max_stress' if failure_criterion == 'tsai_wu' else failure_criterion
+def _strength_quantity(loading: str, failure_criterion: str | None,
+                       ultimate: bool) -> tuple[str, str]:
+    """What stands for the strength of a test, ``'ultimate_load'`` or
+    ``'first_ply_failure'``, and its failure criterion.
+
+    The short beam has no ultimate load (progressive failure takes the coupons
+    only). Without a ``failure_criterion`` an ultimate load takes maximum stress and
+    a first-ply failure Tsai-Wu, the solver's default, which does not say which mode
+    fails and so cannot follow the failures; asking for the two together raises
+    ``ValueError``.
+    """
+    if ultimate and failure_criterion == 'tsai_wu':
+        raise ValueError(
+            "failure_criterion='tsai_wu' does not say which mode fails, so it has no "
+            "ultimate load. Use another criterion, or the first-ply-failure loads "
+            "(ultimate=False).")
+    if ultimate and loading in _ULTIMATE_DIRECTIONS:
+        return 'ultimate_load', failure_criterion or 'max_stress'
+    return 'first_ply_failure', failure_criterion or 'tsai_wu'
 
 
 def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
               loading: str, strength: bool,
               strength_degradation: str = _DEFAULT_FE_STRENGTH,
-              failure_criterion: str = 'tsai_wu', ultimate: bool = False) -> float:
-    """One FE solve of a validation test: its stiffness, or its strength.
+              failure_criterion: str | None = None, ultimate: bool = True) -> float:
+    """One FE analysis of a validation test: its stiffness, or its strength.
 
     The stiffness is the structural stiffness over the pristine one
-    (``FieldResults.knockdown``). The strength is the first-ply-failure
-    load of the interior elements (by ``failure_criterion``): the load factor itself for the
+    (``FieldResults.knockdown``). The strength of a coupon is its ultimate load, as
+    in the test: the failures are followed after the first ply
+    (:meth:`FESolver.progressive_failure` with gripped edges). The short beam, and
+    with ``ultimate=False`` every test, takes the first-ply-failure
+    load of the interior elements: the load factor itself for the
     force-controlled short-beam test, the factor times the effective
     modulus for the strain-controlled coupons, whose factor multiplies the
     applied strain. Only ratios of two values of one test are meaningful.
-
-    With ``ultimate`` a coupon strength is the load after the first ply
-    failure instead (:meth:`FESolver.progressive_failure` with gripped
-    edges); the short-beam test keeps its first failure.
+    The criterion is that of :func:`_strength_quantity`.
     """
+    quantity, criterion = _strength_quantity(loading, failure_criterion, ultimate)
     pf = PorosityField(mat, vp_frac, distribution='uniform')
     nz = mat.n_plies
-    if ultimate and strength and loading in _ULTIMATE_DIRECTIONS:
+    if strength and quantity == 'ultimate_load':
         # Uniform porosity: one column of elements is exact.
         column = CompositeMesh(pf, mat, nx=1, ny=1, nz=nz, ply_angles=ply_angles)
         return FESolver(
             column, mat, pf, ply_angles=ply_angles,
             strength_degradation=strength_degradation).progressive_failure(
             resultants=_ULTIMATE_DIRECTIONS[loading], reference=False,
-            failure_criterion=_progressive_criterion(failure_criterion)).ultimate_stress
+            failure_criterion=criterion).ultimate_stress
     if loading == 'ilss':
         nx, ny = _FE_VALIDATION_MESH['ilss']
         mesh = CompositeMesh.for_ilss(pf, mat, nx=nx, ny=ny, nz=nz,
@@ -543,7 +558,7 @@ def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
         warnings.simplefilter('ignore', UserWarning)
         fe = FESolver(mesh, mat, pf, ply_angles=ply_angles,
                       strength_degradation=strength_degradation).solve(
-            loading, failure_criterion=failure_criterion)  # type: ignore[arg-type]
+            loading, failure_criterion=criterion)  # type: ignore[arg-type]
     if not strength:
         return float(fe.knockdown)
     factor = fe.interior_first_ply_failure_load_factor
@@ -556,36 +571,39 @@ def _fe_value(mat: MaterialProperties, ply_angles, vp_frac: float,
 
 def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts,
                strength_degradation: str = _DEFAULT_FE_STRENGTH,
-               failure_criterion: str = 'tsai_wu', ultimate: bool = False) -> list:
+               failure_criterion: str | None = None, ultimate: bool = True) -> list:
     """Predict a normalized property at each porosity level with the FE solver.
 
-    Each level is one :class:`~porosity_fe.FESolver` solve of the test the
+    Each level is one :class:`~porosity_fe.FESolver` analysis of the test the
     property comes from (:data:`_FE_PROPERTY_LOADING`) on a uniform
     porosity field, normalized like every prediction by the same
     solve at the dataset's ``baseline_porosity_pct``.
 
     - A modulus is the FE structural stiffness (the porous ply's
       stiffness at the local porosity).
-    - A strength is the FE first-ply-failure load (Tsai-Wu by default, interior
-      elements). ``strength_degradation`` is the solver's: by default each
+    - A tensile, compressive or in-plane shear strength is the ultimate load of
+      :meth:`FESolver.progressive_failure`, which follows the ply failures until the
+      laminate collapses, as the test does. The interlaminar shear strength is the
+      first-ply-failure load of the short beam (interior elements), and with
+      ``ultimate=False`` so is every strength.
+    - ``strength_degradation`` is the solver's: by default each
       ply strength follows the calibrated Judd-Wright law of its mode,
       whose coefficients were fitted to these data, so the comparison shows
       how well the FE path reproduces them. ``'stiffness'`` runs the
       heuristic ``sqrt(stiffness retention)`` instead, which is not fitted
       to coupon data; the moduli do not depend on the rule.
-      ``failure_criterion`` is the solver's; with
+    - ``failure_criterion`` is the solver's: by default maximum stress for the
+      ultimate loads and Tsai-Wu, which has none, for the first-ply failures. With
       ``'larc04'`` a compressive strength follows from the porous ply's
       shear strength and stiffness (fibre kinking), so no coefficient
-      fitted to compression data enters it. ``ultimate`` takes the
-      coupon strengths at the ultimate load of
-      :meth:`FESolver.progressive_failure` (maximum stress in place of
-      Tsai-Wu).
+      fitted to compression data enters it.
 
     Raises
     ------
     ValueError
         For a property with no FE test (the toughness properties: the FE
-        fracture path is verified against the NASA benchmarks instead).
+        fracture path is verified against the NASA benchmarks instead), and for
+        the ultimate load by Tsai-Wu.
     """
     if prop_key not in _FE_PROPERTY_LOADING:
         raise ValueError(f"No FE validation test for property {prop_key!r}.")
@@ -931,16 +949,16 @@ def _run_one_dataset(path: str, porosity_degradation: str = _DEFAULT_POROSITY_DE
 
 
 def _run_one_dataset_fe(path: str, strength_degradation: str = _DEFAULT_FE_STRENGTH,
-                        failure_criterion: str = 'tsai_wu', ultimate: bool = False):
+                        failure_criterion: str | None = None, ultimate: bool = True):
     """The FE counterpart of :func:`_run_one_dataset`, for one dataset file.
 
     ``(name, dataset_results)`` with one entry per strength or modulus
     property: the keys of the empirical entry (``vp_pcts``,
     ``experimental``, ``predicted``, ``mae``, ``n_points``,
     ``n_baseline_points``, ``baseline``) plus ``loading`` (the FE loading),
-    ``quantity`` (``'stiffness'`` or ``'first_ply_failure'``) and
-    ``strength_degradation``, ``failure_criterion`` and ``ultimate`` (as
-    passed; the criterion of an ultimate load is the one it used).
+    ``quantity`` (``'stiffness'``, ``'ultimate_load'`` or
+    ``'first_ply_failure'``), ``strength_degradation`` and the
+    ``failure_criterion`` the strength used (``None`` for a modulus).
     The toughness properties are left out. Top-level, so it can be sent to
     a worker process.
     """
@@ -957,6 +975,9 @@ def _run_one_dataset_fe(path: str, strength_degradation: str = _DEFAULT_FE_STREN
             continue
         vp = prop_data['void_content_pct']
         exp = prop_data['normalized_values']
+        loading = _FE_PROPERTY_LOADING[prop_key][0]
+        quantity, criterion = ('stiffness', None) if prop_key in _MODULUS_PROPS \
+            else _strength_quantity(loading, failure_criterion, ultimate)
         try:
             if not vp:
                 raise ValueError("no data points.")
@@ -979,13 +1000,10 @@ def _run_one_dataset_fe(path: str, strength_degradation: str = _DEFAULT_FE_STREN
                 'n_points': len(scored),
                 'n_baseline_points': len(vp) - len(scored),
                 'baseline': anchors,
-                'loading': _FE_PROPERTY_LOADING[prop_key][0],
-                'quantity': ('stiffness' if prop_key in _MODULUS_PROPS
-                             else 'first_ply_failure'),
+                'loading': loading,
+                'quantity': quantity,
                 'strength_degradation': strength_degradation,
-                'failure_criterion': _progressive_criterion(failure_criterion)
-                if ultimate else failure_criterion,
-                'ultimate': ultimate,
+                'failure_criterion': criterion,
             }
         except Exception as e:
             logger.exception("FE prediction failed for %s/%s", name, prop_key)
@@ -1071,8 +1089,8 @@ def _run_datasets(worker, datasets_dir: str | None, n_jobs: int) -> Dict[str, An
 def run_all_datasets_fe(datasets_dir: str = None,
                         n_jobs: int = 1,
                         strength_degradation: str = _DEFAULT_FE_STRENGTH,
-                        failure_criterion: str = 'tsai_wu',
-                        ultimate: bool = False) -> Dict[str, Any]:
+                        failure_criterion: str | None = None,
+                        ultimate: bool = True) -> Dict[str, Any]:
     """Run the FE solver against the strength and modulus datasets.
 
     The counterpart of :func:`run_all_datasets` for the FE path
@@ -1087,23 +1105,27 @@ def run_all_datasets_fe(datasets_dir: str = None,
     (``FESolver(strength_degradation=...)``): ``'empirical'`` (the
     solver's default), or the heuristic ``'stiffness'``. It is recorded on
     every entry; the moduli do not depend on it.
-    ``failure_criterion`` is the solver's criterion (default Tsai-Wu),
-    recorded too. ``ultimate`` compares the coupon strengths with the
-    ultimate load of :meth:`FESolver.progressive_failure` instead of the
-    first-ply-failure load.
+    The tension, compression and shear strengths are compared with the ultimate
+    load of the laminate, which is what the tests measured
+    (:meth:`FESolver.progressive_failure`); ``ultimate=False`` takes the load at the
+    first ply failure instead, as the interlaminar shear strength does either way.
+    ``failure_criterion`` is the solver's: by default maximum stress for the ultimate
+    loads and Tsai-Wu for the first-ply failures. Each entry records its ``quantity``
+    and its criterion.
     """
     from porosity_fe.fe.failure import SUPPORTED_FAILURE_CRITERIA, _check_strength_degradation
     _check_strength_degradation(strength_degradation)
-    if failure_criterion not in SUPPORTED_FAILURE_CRITERIA:
+    if failure_criterion is not None and failure_criterion not in SUPPORTED_FAILURE_CRITERIA:
         raise ValueError(f"Unknown failure_criterion {failure_criterion!r}. "
                          f"Use one of {list(SUPPORTED_FAILURE_CRITERIA)}.")
+    _strength_quantity('', failure_criterion, ultimate)      # refuses Tsai-Wu once, up front
     options = {}
     if strength_degradation != _DEFAULT_FE_STRENGTH:
         options['strength_degradation'] = strength_degradation
-    if failure_criterion != 'tsai_wu':
+    if failure_criterion is not None:
         options['failure_criterion'] = failure_criterion
-    if ultimate:
-        options['ultimate'] = True
+    if not ultimate:
+        options['ultimate'] = False
     worker = functools.partial(_run_one_dataset_fe, **options) if options \
         else _run_one_dataset_fe
     return _run_datasets(worker, datasets_dir, n_jobs)
@@ -1424,19 +1446,17 @@ def generate_parity_plots(results: Dict[str, Any], output_dir: str | None = None
          + normalized, 'Predicted'),
     ]
     if fe_results is not None:
-        criterion = fe_failure_criterion(fe_results)
         figures.append(
             (parity_points(fe_results, toughness=False), PARITY_PNG_FE,
              "FE model against experiment: strength and stiffness",
              "Moduli from the solve's stiffness; strengths are the "
-             + ("ultimate (ILSS: first-ply failure) " if fe_ultimate(fe_results)
-                else "first-ply failure ")
-             + ("" if criterion == 'tsai_wu' else
-                f"({FE_CRITERION_NAMES.get(criterion, criterion)}) ")
-             + ("load with each ply strength on the calibrated Judd-Wright law of its "
+             + (f"ultimate load by progressive failure ({_fe_criterion_name(fe_results)}; "
+                f"interlaminar shear: first-ply failure) " if fe_ultimate(fe_results)
+                else f"first-ply-failure load ({_fe_criterion_name(fe_results)}) ")
+             + ("with each ply strength on the calibrated Judd-Wright law of its "
                 "mode (strength_degradation='empirical').\n"
                 if fe_strength_degradation(fe_results) == 'empirical' else
-                "load of the uncalibrated sqrt(stiffness retention) heuristic.\n")
+                "by the uncalibrated sqrt(stiffness retention) heuristic.\n")
              + normalized, 'FE predicted'))
     written = []
     for points, name, title, note, label in figures:
@@ -1606,28 +1626,39 @@ def _toughness_report_lines(results: Dict[str, Any]) -> list:
 
 
 _FE_REPORT_NOTE = (
-    "_One FE solve per data point (uniform porosity, one element "
+    "_One FE analysis per data point (uniform porosity, one element "
     "layer per ply), normalized at each dataset's baseline. A modulus is "
-    "the FE structural stiffness. A strength is the FE first-ply-failure "
-    "load (Tsai-Wu, interior elements) with "
-    "`strength_degradation='stiffness'`: the ply strengths scale with the "
-    "heuristic sqrt(stiffness retention), which is not fitted to coupon "
-    "data, so the strength rows test that heuristic. Not in the overall "
+    "the FE structural stiffness. {strength} {rule} Not in the overall "
     "MAE above._"
 )
 
-_FE_REPORT_NOTE_EMPIRICAL = (
-    "_One FE solve per data point (uniform porosity, one element "
-    "layer per ply), normalized at each dataset's baseline. A modulus is "
-    "the FE structural stiffness. A strength is the FE first-ply-failure "
-    "load (Tsai-Wu, interior elements) with the solver's default strength "
-    "rule, `strength_degradation='empirical'`: each ply strength follows the "
-    "calibrated Judd-Wright law of its mode at the element's void content. "
-    "The coefficients were fitted to these laminate data, so the strength "
-    "rows show how well the FE path reproduces them, not an independent "
-    "check; a first-ply failure of a multidirectional laminate also falls "
-    "below its strength. Not in the overall MAE above._"
+#: What the strengths of a run are, for its report.
+_FE_NOTE_ULTIMATE = (
+    "A tensile, compressive or in-plane shear strength is the ultimate load, as in the "
+    "test: a failed ply loses its stiffness and the rest carry on until the laminate "
+    "collapses (progressive failure, {ultimate}, gripped edges; a research method). "
+    "The interlaminar shear strength is the first-ply-failure load of the short beam "
+    "({first}, interior elements)."
 )
+_FE_NOTE_FIRST_PLY = (
+    "A strength is the FE first-ply-failure load ({first}, interior elements), which "
+    "in a multidirectional laminate is below the load the test measures."
+)
+
+#: What the ply strengths of a run follow, for its report.
+_FE_NOTE_RULES = {
+    'empirical': (
+        "The ply strengths take the solver's default strength "
+        "rule, `strength_degradation='empirical'`: each follows the "
+        "calibrated Judd-Wright law of its mode at the element's void content. "
+        "The coefficients were fitted to these laminate data, so the strength "
+        "rows show how well the FE path reproduces them, not an independent "
+        "check."),
+    'stiffness': (
+        "With `strength_degradation='stiffness'` the ply strengths scale with the "
+        "heuristic sqrt(stiffness retention), which is not fitted to coupon "
+        "data, so the strength rows test that heuristic."),
+}
 
 
 #: Failure criteria by the name the reports print.
@@ -1639,14 +1670,6 @@ _FE_REPORT_NOTE_LARC04 = (
     "of the porous ply follows from its shear strength and shear modulus, "
     "and no coefficient fitted to compression data enters it. The "
     "compression rows are then a prediction from the shear law._"
-)
-
-
-_FE_REPORT_NOTE_ULTIMATE = (
-    "_The tension, compression and shear strengths of this run are ultimate "
-    "loads (progressive failure, gripped edges), not first-ply-failure loads: "
-    "a failed ply loses its stiffness and the rest carry on until the laminate "
-    "collapses. The interlaminar shear strength is still its first failure._"
 )
 
 
@@ -1669,28 +1692,47 @@ def fe_strength_degradation(fe_results: Dict[str, Any]) -> str:
                             _UNRECORDED_STRENGTH_DEGRADATION)
 
 
-def fe_failure_criterion(fe_results: Dict[str, Any]) -> str:
-    """The failure criterion of an FE validation run, as its entries record
-    it; ``'tsai_wu'`` for results without it."""
-    return _recorded_option(fe_results, 'failure_criterion', 'tsai_wu')
+def _fe_criteria(fe_results: Dict[str, Any]) -> Dict[str, str]:
+    """The failure criterion of each kind of strength (``quantity``) in an FE
+    validation run."""
+    return {entry['quantity']: entry['failure_criterion']
+            for ds_results in fe_results.values() if 'error' not in ds_results
+            for entry in ds_results.values() if entry.get('failure_criterion') is not None}
 
 
 def fe_ultimate(fe_results: Dict[str, Any]) -> bool:
-    """Whether the coupon strengths of an FE validation run are ultimate
-    loads, as its entries record it."""
-    return _recorded_option(fe_results, 'ultimate', 'False') == 'True'
+    """Whether an FE validation run has ultimate loads among its strengths."""
+    return 'ultimate_load' in _fe_criteria(fe_results)
+
+
+def fe_failure_criterion(fe_results: Dict[str, Any]) -> str:
+    """The failure criterion of an FE validation run: that of its ultimate loads
+    where it has any, else that of its first-ply failures (``'tsai_wu'``, the
+    default there, for results with no strength)."""
+    criteria = _fe_criteria(fe_results)
+    return criteria.get('ultimate_load', criteria.get('first_ply_failure', 'tsai_wu'))
+
+
+def _fe_criterion_name(fe_results: Dict[str, Any]) -> str:
+    return FE_CRITERION_NAMES[fe_failure_criterion(fe_results)]
+
+
+def fe_path_title(fe_results: Dict[str, Any]) -> str:
+    """What an FE validation run compares, for the headings that report it."""
+    return ('stiffness and ultimate load' if fe_ultimate(fe_results)
+            else 'stiffness and first-ply failure')
 
 
 def _fe_report_note(fe_results: Dict[str, Any]) -> str:
     """The note under the FE summary: what its strengths are."""
-    note = _FE_REPORT_NOTE_EMPIRICAL \
-        if fe_strength_degradation(fe_results) == 'empirical' else _FE_REPORT_NOTE
-    criterion = fe_failure_criterion(fe_results)
-    note = note.replace('Tsai-Wu', FE_CRITERION_NAMES.get(criterion, criterion))
-    if criterion == 'larc04':
+    criteria = _fe_criteria(fe_results)
+    strength = (_FE_NOTE_ULTIMATE if fe_ultimate(fe_results) else _FE_NOTE_FIRST_PLY).format(
+        ultimate=_fe_criterion_name(fe_results),
+        first=FE_CRITERION_NAMES[criteria.get('first_ply_failure', 'tsai_wu')])
+    note = _FE_REPORT_NOTE.format(
+        strength=strength, rule=_FE_NOTE_RULES[fe_strength_degradation(fe_results)])
+    if 'larc04' in criteria.values():
         note += f"\n\n{_FE_REPORT_NOTE_LARC04}"
-    if fe_ultimate(fe_results):
-        note += f"\n\n{_FE_REPORT_NOTE_ULTIMATE}"
     return note
 
 
@@ -1752,7 +1794,7 @@ def _fe_report_lines(fe_results: Dict[str, Any], results: Dict[str, Any]) -> lis
         return []
     lines = [
         '',
-        '## FE path (stiffness and first-ply failure)',
+        f'## FE path ({fe_path_title(fe_results)})',
         '',
         f"- Property-weighted: **{overall['property_weighted_mae']:.2f}%** "
         f"(n={overall['n_entries']} paper-property entries)",

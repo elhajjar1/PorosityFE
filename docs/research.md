@@ -674,12 +674,12 @@ FESolver(mesh, ply, field, ply_angles=angles, strength_porosity='ply')       # P
 
 or `--strength-degradation stiffness` and `--porosity-degradation directional`.
 
-- **Compared with porous laminates: the stiffness-based rule.** 21.2 % off over the 39
-  strength entries of the database, against 13.0 % for the default and 25.2 % for
+- **Compared with porous laminates: the stiffness-based rule.** 21.4 % off over the 39
+  strength entries of the database, against 12.4 % for the default (21.2 and 13.0 % at the first ply failure) and 25.2 % for
   assuming that voids do nothing. It loses too little:
   at 10 % voids it leaves a short beam 91 % of its interlaminar strength,
   where the coupons of Olivier et al. (1995) kept 74 %. Only in tension is it
-  closer than the default (7.7 against 12.5 %), whose first ply failure there is not the strength. Its error is known, and too large to rely on; it is kept
+  as close as the default (8.9 against 9.0 %). Its error is known, and too large to rely on; it is kept
   for comparison with results from before version 1.3.
 - **Compared with porous laminates: the directional option.** Against the
   through-thickness stiffness from ultrasound in two studies it is further off than

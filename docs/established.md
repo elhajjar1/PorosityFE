@@ -171,7 +171,7 @@ result.interior_first_ply_failure_load_factor          # times the applied 1 % s
 
 Command line: `porosity-analyze --vp 0.03 --fe compression`.
 
-**How far off it was.** `validate_porosity --fe` runs it on the tests of the
+**How far off it was.** `validate_porosity --fe --fe-first-ply` runs it on the tests of the
 two sections above, each on its own specimen, with the voids spread evenly and
 the Tsai-Wu criterion:
 
@@ -190,8 +190,8 @@ independent check of them.
 
 - For the strength of a multidirectional laminate. The first ply to crack does
   not break it, which is why tension is further off here than with the
-  empirical law. Following the failures to the ultimate load is a
-  {doc}`research` method.
+  empirical law. Following the failures to the ultimate load, as `validate_porosity --fe` does without that option
+  (9.0 % off in tension), is a {doc}`research` method.
 - As a tested answer to where voids do most harm, or what flat voids cost. The
   model predicts both, but the tests here report an average void content only.
 - At the edges and the grips. The stress there depends on the mesh, so read

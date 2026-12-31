@@ -1,8 +1,9 @@
 """The FE path against the validation datasets.
 
 ``validation.validate_all.run_all_datasets_fe`` is the opt-in FE
-counterpart of ``run_all_datasets``: one FE solve per data point, reported
-apart from the empirical headline. The synthetic datasets here have four
+counterpart of ``run_all_datasets``: one FE analysis per data point, reported
+apart from the empirical headline. The coupon strengths are ultimate loads by
+default, and first-ply-failure loads with ``ultimate=False``. The synthetic datasets here have four
 plies so each solve takes a few hundredths of a second; the headline over
 the bundled datasets takes about a minute and runs with
 ``POROSITY_FE_VALIDATION=1`` (CI sets it on one test cell).
@@ -101,9 +102,9 @@ class TestPredictFe:
         """A coupon mesh too coarse to have interior elements falls back to
         the first-ply-failure factor of the whole model, close to it."""
         import validation.validate_all as va
-        fine = predict_fe(_dataset(), 'compression_strength', VP)
+        fine = predict_fe(_dataset(), 'compression_strength', VP, ultimate=False)
         monkeypatch.setitem(va._FE_VALIDATION_MESH, 'coupon', (6, 4))
-        coarse = predict_fe(_dataset(), 'compression_strength', VP)
+        coarse = predict_fe(_dataset(), 'compression_strength', VP, ultimate=False)
         assert coarse != fine
         assert coarse == pytest.approx(fine, abs=5e-3)
 
@@ -132,7 +133,7 @@ class TestRunOneDatasetFe:
         assert set(ilss) == {'vp_pcts', 'experimental', 'predicted', 'mae',
                              'n_points', 'n_baseline_points', 'baseline', 'loading',
                              'quantity', 'strength_degradation',
-                             'failure_criterion', 'ultimate'}
+                             'failure_criterion'}
         assert ilss['failure_criterion'] == 'tsai_wu'
         assert ilss['strength_degradation'] == 'empirical'
         assert ilss['baseline'] == [True, False, False]
@@ -144,6 +145,33 @@ class TestRunOneDatasetFe:
         assert ilss['mae'] == pytest.approx(sum(scored) / 2)
         assert results['shear_modulus']['loading'] == 'shear'
         assert results['shear_modulus']['quantity'] == 'stiffness'
+        assert results['shear_modulus']['failure_criterion'] is None
+
+    def test_what_each_strength_is(self, tmp_path):
+        """A coupon breaks at its ultimate load; the short beam has none. Each entry
+        records what it is and the criterion it used."""
+        props = {name: [1.0, 0.9, 0.8] for name in (
+            'ilss', 'tensile_strength', 'compression_strength', 'shear_strength',
+            'transverse_tensile_strength')}
+        path = _write(tmp_path, 'all', _dataset(props, ply_angles=[0, 90, 90, 0]))
+
+        def recorded(**options):
+            return {(e['quantity'], e['failure_criterion'], name == 'ilss')
+                    for name, e in _run_one_dataset_fe(path, **options)[1].items()}
+
+        assert recorded() == {('ultimate_load', 'max_stress', False),
+                              ('first_ply_failure', 'tsai_wu', True)}
+        assert recorded(failure_criterion='larc04') == {
+            ('ultimate_load', 'larc04', False), ('first_ply_failure', 'larc04', True)}
+        assert recorded(ultimate=False) == {
+            ('first_ply_failure', 'tsai_wu', False), ('first_ply_failure', 'tsai_wu', True)}
+
+    def test_tsai_wu_has_no_ultimate_load(self, tmp_path):
+        for run in (lambda **kw: predict_fe(_dataset(), 'tensile_strength', VP, **kw),
+                    lambda **kw: run_all_datasets_fe(str(tmp_path), **kw)):
+            with pytest.raises(ValueError, match="does not say which mode fails"):
+                run(failure_criterion='tsai_wu')
+            run(failure_criterion='tsai_wu', ultimate=False)
 
     def test_toughness_properties_are_left_out(self, tmp_path):
         ds = _dataset()
@@ -257,7 +285,7 @@ class TestReport:
             results, output_dir=str(tmp_path), fe_results=fe_results)
         text = open(md_path, encoding='utf-8').read()
         head, marker, tail = text.partition(
-            '## FE path (stiffness and first-ply failure)')
+            '## FE path (stiffness and ultimate load)')
         assert marker
         assert '## Overall MAE' in head and '## FE path' not in head
         summary = summarize_fe_mae(fe_results, results)
@@ -270,6 +298,8 @@ class TestReport:
         assert "- Strengths: **" in tail and "(empirical Judd-Wright: " in tail
         assert "solver's default strength rule" in tail
         assert "Not in the overall MAE above." in tail
+        assert "is the ultimate load, as in the test" in tail and "maximum stress" in tail
+        assert "short beam (Tsai-Wu, interior elements)" in tail
         fe, emp = fe_results['alpha']['ilss'], results['alpha']['ilss']
         assert (f"| alpha | ilss | ilss | 2 | {fe['mae']:.2f} | "
                 f"{emp['mae']:.2f} |") in tail
@@ -314,13 +344,13 @@ class TestCli:
         printed = capsys.readouterr().out
         summary = summarize_fe_mae(fe_results, results)
         assert "Running the FE solver against the datasets..." in printed
-        assert "FE path (stiffness and first-ply failure; not in the overall MAE):" in printed
+        assert "FE path (stiffness and ultimate load; not in the overall MAE):" in printed
         assert (f"FE MAE (property-weighted): "
                 f"{summary['overall']['property_weighted_mae']:.2f}%  "
                 f"(n=3 paper-property entries)") in printed
         assert "Moduli:    FE " in printed and "Strengths: FE " in printed
         text = (tmp_path / 'validation_detail_report.md').read_text(encoding='utf-8')
-        assert '## FE path (stiffness and first-ply failure)' in text
+        assert '## FE path (stiffness and ultimate load)' in text
 
     def test_without_the_flag_nothing_changes(self, synthetic_runs, tmp_path, capsys):
         from validate_porosity_cli import main
@@ -352,8 +382,8 @@ class TestEmpiricalStrengthRule:
 
     @pytest.mark.parametrize("prop", sorted(set(_FE_PROPERTY_LOADING) - _MODULUS_PROPS))
     def test_a_strength_follows_the_calibrated_law(self, prop):
-        """On a UD laminate with a uniform field the FE first-ply-failure
-        load loses what the law of the governing ply strength loses: the
+        """On a UD laminate with a uniform field the FE strength, whose first
+        failure is its last, loses what the law of the governing ply strength loses: the
         coupon law itself where one stress component acts, and within 1.1 %
         of it in the short beam, whose shear comes with bending stresses.
         The heuristic is up to 36 % off."""
@@ -420,7 +450,7 @@ class TestEmpiricalStrengthRule:
         _, md_path = generate_master_report(
             results, output_dir=str(tmp_path), fe_results=rule)
         tail = open(md_path, encoding='utf-8').read().partition(
-            '## FE path (stiffness and first-ply failure)')[2]
+            '## FE path (stiffness and ultimate load)')[2]
         assert "`strength_degradation='empirical'`" in tail
         assert "not an independent check" in tail
         assert "sqrt(stiffness retention)" not in tail
@@ -444,7 +474,7 @@ class TestEmpiricalStrengthRule:
         printed = capsys.readouterr().out
         rule = run_all_datasets_fe(folder, strength_degradation='stiffness')
         summary = summarize_fe_mae(rule, results)
-        assert ("FE path (stiffness and first-ply failure; not in the overall MAE; "
+        assert ("FE path (stiffness and ultimate load; not in the overall MAE; "
                 "ply strengths by the stiffness heuristic):") in printed
         assert f"Strengths: FE {summary['strength']['fe_mae']:.2f}%" in printed
         text = (tmp_path / 'validation_detail_report.md').read_text(encoding='utf-8')
@@ -471,11 +501,30 @@ class TestEmpiricalStrengthRule:
         reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over every "
                "bundled dataset (about a minute)")
     def test_headline_pinned(self):
-        """The numbers the failure theory page and the README quote for the
-        default rule: the FE strengths at 13.04 % against 21.16 % under the
-        stiffness heuristic and 12.81 % for the empirical solver."""
+        """The numbers the README and the validation docs quote: the FE strengths at
+        the ultimate load, 12.40 % against 12.81 % for the empirical solver."""
         results = run_all_datasets(DATASETS)
         fe_results = run_all_datasets_fe(DATASETS)
+        summary = summarize_fe_mae(fe_results, results)
+        overall = summary['overall']
+        assert (overall['n_entries'], overall['n_points']) == (59, 439)
+        assert overall['property_weighted_mae'] == pytest.approx(10.428, abs=0.005)
+        assert overall['point_weighted_mae'] == pytest.approx(13.399, abs=0.005)
+        assert summary['modulus']['fe_mae'] == pytest.approx(6.577, abs=0.005)
+        assert summary['strength']['fe_mae'] == pytest.approx(12.403, abs=0.005)
+        assert not any('error' in entry for ds in fe_results.values()
+                       for entry in ds.values())
+
+    @pytest.mark.skipif(
+        os.environ.get("POROSITY_FE_VALIDATION") != "1",
+        reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over every "
+               "bundled dataset (about a minute)")
+    def test_first_ply_headline_pinned(self):
+        """The numbers the failure theory page and the Established page quote for the
+        first ply failure: the FE strengths at 13.04 % against 21.16 % under the
+        stiffness heuristic and 12.81 % for the empirical solver."""
+        results = run_all_datasets(DATASETS)
+        fe_results = run_all_datasets_fe(DATASETS, ultimate=False)
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
         assert (overall['n_entries'], overall['n_points']) == (59, 439)
@@ -507,12 +556,12 @@ class TestLarc04Criterion:
         from porosity_fe import Calibration
         ds = _dataset()
         before = predict_fe(ds, 'compression_strength', VP, 'empirical', 'larc04')
-        tsai_wu = predict_fe(ds, 'compression_strength', VP, 'empirical')
-        assert before[0] == 1.0 and 1.0 < before[2] / tsai_wu[2] < 1.08
+        fitted = predict_fe(ds, 'compression_strength', VP, 'empirical')
+        assert before[0] == 1.0 and 1.0 < before[2] / fitted[2] < 1.08
         monkeypatch.setitem(Calibration.JUDD_WRIGHT_ALPHA_QI, 'compression', 1.0)
         assert predict_fe(ds, 'compression_strength', VP, 'empirical', 'larc04') == \
             pytest.approx(before, rel=1e-9)
-        assert predict_fe(ds, 'compression_strength', VP, 'empirical')[2] > 1.1 * tsai_wu[2]
+        assert predict_fe(ds, 'compression_strength', VP, 'empirical')[2] > 1.1 * fitted[2]
 
     def test_runner_records_it(self, synthetic_runs):
         folder, _, default = synthetic_runs
@@ -520,7 +569,8 @@ class TestLarc04Criterion:
                                   failure_criterion='larc04')
         assert fe_failure_criterion(run) == 'larc04'
         assert fe_strength_degradation(run) == 'empirical'
-        assert fe_failure_criterion(default) == 'tsai_wu'
+        assert fe_failure_criterion(default) == 'max_stress'
+        assert fe_failure_criterion(run_all_datasets_fe(folder, ultimate=False)) == 'tsai_wu'
         assert fe_failure_criterion({}) == 'tsai_wu'
         assert run['alpha']['shear_modulus']['predicted'] == \
             default['alpha']['shear_modulus']['predicted']
@@ -551,24 +601,27 @@ class TestLarc04Criterion:
         reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over the "
                "bundled compression datasets")
     def test_compression_datasets_pinned(self):
-        """The number the docs quote: 12.8 % over the four compression
+        """The numbers the docs quote: 12.8 % over the four compression
         datasets with no coefficient fitted to compression data, where the
         compression one gives 14.1 % in the FE path (Tsai-Wu) and 14.1 % in the
         empirical solver."""
-        errors = {}
-        for name in ('cinquin_2007_qi', 'elhajjar_2025', 'nettles_2013', 'uhl_1988'):
-            _, entries = _run_one_dataset_fe(
-                os.path.join(DATASETS, f'{name}.json'), 'empirical', 'larc04')
-            errors[name] = entries['compression_strength']['mae']
-        assert {k: round(v, 1) for k, v in errors.items()} == {
+        def errors(ultimate):
+            return {name: _run_one_dataset_fe(
+                os.path.join(DATASETS, f'{name}.json'), 'empirical', 'larc04',
+                ultimate)[1]['compression_strength']['mae']
+                for name in ('cinquin_2007_qi', 'elhajjar_2025', 'nettles_2013', 'uhl_1988')}
+
+        first, last = errors(False), errors(True)
+        assert {k: round(v, 1) for k, v in first.items()} == {
             'cinquin_2007_qi': 16.1, 'elhajjar_2025': 11.4, 'nettles_2013': 19.3,
             'uhl_1988': 4.5}
-        assert round(sum(errors.values()) / 4, 1) == 12.8
+        assert round(sum(first.values()) / 4, 1) == 12.8
+        assert round(sum(last.values()) / 4, 1) == 12.9
 
 
 class TestUltimateLoad:
-    """``ultimate=True`` (``validate_porosity --fe-ultimate``): the coupon
-    strengths at the load after first-ply failure."""
+    """The coupon strengths at the load the failures end at (the default), against
+    those at the first ply failure (``validate_porosity --fe-first-ply``)."""
 
     def test_only_a_laminate_that_cracks_first_changes(self, monkeypatch):
         """The unidirectional laminate breaks at its first failure; in a
@@ -597,18 +650,38 @@ class TestUltimateLoad:
     def test_runner_report_and_cli(self, synthetic_runs, tmp_path, capsys):
         from validate_porosity_cli import main
         folder, _, default = synthetic_runs
-        run = run_all_datasets_fe(folder, strength_degradation='empirical', ultimate=True)
-        assert fe_ultimate(run) and not fe_ultimate(default) and not fe_ultimate({})
-        assert fe_failure_criterion(run) == 'max_stress'          # Tsai-Wu names no mode
-        assert main(['--datasets', folder, '--output-dir', str(tmp_path), '--fe',
-                     '--fe-strength', 'empirical', '--fe-ultimate']) == 0
-        assert "FE path (stiffness and ultimate load; not in the" in capsys.readouterr().out
-        text = (tmp_path / 'validation_detail_report.md').read_text(encoding='utf-8')
-        assert "ultimate loads (progressive failure, gripped edges)" in text
+        assert run_all_datasets_fe(folder, ultimate=True) == default
+        first = run_all_datasets_fe(folder, ultimate=False)
+        assert fe_ultimate(default) and not fe_ultimate(first) and not fe_ultimate({})
+        # The interlaminar shear strength and the moduli do not depend on it.
+        assert first['alpha'] == default['alpha']
+        report = tmp_path / 'validation_detail_report.md'
+        run = ['--datasets', folder, '--output-dir', str(tmp_path), '--fe']
+        printed = {}
+        for option in ('--fe-first-ply', '--fe-ultimate'):
+            assert main([*run, option]) == 0
+            printed[option] = capsys.readouterr().out, report.read_text(encoding='utf-8')
+        out, text = printed['--fe-first-ply']
+        assert "FE path (stiffness and first-ply failure; not in the overall MAE):" in out
+        assert '## FE path (stiffness and first-ply failure)' in text
+        assert "A strength is the FE first-ply-failure load (Tsai-Wu, interior elements)" in text
+        assert "ultimate load" not in text.partition('## FE path')[2]
+        # Naming the default is the plain --fe run.
+        assert main(run) == 0
+        assert capsys.readouterr().out == printed['--fe-ultimate'][0]
+        assert report.read_text(encoding='utf-8') == printed['--fe-ultimate'][1]
+
+    @pytest.mark.parametrize('options, words', [
+        (['--fe-ultimate'], "--fe-ultimate sets the strengths of the FE run: give --fe."),
+        (['--fe-first-ply'], "--fe-first-ply sets the strengths of the FE run: give --fe."),
+        (['--fe', '--fe-first-ply', '--fe-ultimate'], "not allowed with argument"),
+        (['--fe', '--fe-criterion', 'tsai_wu'], "add --fe-first-ply")])
+    def test_options_that_do_not_go_together(self, synthetic_runs, options, words, capsys):
+        from validate_porosity_cli import main
         with pytest.raises(SystemExit) as exc:
-            main(['--datasets', folder, '--fe-ultimate'])
+            main(['--datasets', synthetic_runs[0], *options])
         assert exc.value.code == 2
-        assert "--fe-ultimate sets the strengths of the FE run" in capsys.readouterr().err
+        assert words in ' '.join(capsys.readouterr().err.split())
 
     @pytest.mark.skipif(
         os.environ.get("POROSITY_FE_VALIDATION") != "1",
@@ -621,7 +694,7 @@ class TestUltimateLoad:
         for name in ('elhajjar_2025', 'liu_2018', 'liu_2018_md', 'olivier_1995_r922',
                      'olivier_1995_t2h', 'rojek_2019', 'tang_1987'):
             _, entries = _run_one_dataset_fe(
-                os.path.join(DATASETS, f'{name}.json'), 'empirical', 'tsai_wu', True)
+                os.path.join(DATASETS, f'{name}.json'))
             errors[name] = round(entries['tensile_strength']['mae'], 1)
         assert errors == {'elhajjar_2025': 8.3, 'liu_2018': 7.4, 'liu_2018_md': 6.4,
                           'olivier_1995_r922': 8.7, 'olivier_1995_t2h': 16.1,
@@ -652,7 +725,8 @@ class TestBundledDatasets:
         """The numbers of the README and the validation docs for the
         stiffness heuristic (the default rule's are pinned above)."""
         results = run_all_datasets(DATASETS)
-        fe_results = run_all_datasets_fe(DATASETS, strength_degradation='stiffness')
+        fe_results = run_all_datasets_fe(DATASETS, strength_degradation='stiffness',
+                                         ultimate=False)
         summary = summarize_fe_mae(fe_results, results)
         overall = summary['overall']
         assert (overall['n_entries'], overall['n_points']) == (59, 439)
