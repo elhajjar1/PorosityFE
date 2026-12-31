@@ -482,7 +482,7 @@ _UNDRIVEN_FACTORS = ('fields.crack_front.lambda_c', 'export.fracture.front.lambd
 #: Front nodes of the strip delamination whose faces are pressed together: G_T is
 #: +-1e-25 there, and its sign decides whether ``psi`` and ``G_c`` are defined at all.
 #: The export holds both node by node, so the driven nodes stay compared there.
-_CLOSED_FRONT_NODES = ('fields.crack_front.G_c',) + tuple(
+_CLOSED_FRONT_NODES = ('fields.crack_front.G_c', 'fields.crack_front.parts.psi') + tuple(
     f'export.fracture.front.{name}[{node}]'
     for name in ('G_c_N_per_mm', 'psi') for node in (2, 3, 6, 7, 10, 11))
 
