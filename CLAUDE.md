@@ -406,7 +406,8 @@ copy in `screenshots/` is rendered at `savefig.dpi` 110).
 The headline (11.08 %) counts every point; `summarize_mae_by_range` splits it at the
 5 % voids the laws are calibrated to (7.50 % within, 18.91 % beyond), and
 `study_coefficients` fits each study's own Judd-Wright `alpha`; its `cov` is
-`Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV` (`propagate_uncertainty(coef_cov='studies')`),
+`Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV` (`propagate_uncertainty(coef_cov='studies')`, the default of
+`--uq` and the app, not of the function, where nothing scatters unless named),
 which a new dataset moves (`tests/test_study_coefficients.py`). New data never refits
 the coefficients: that is the owner's decision. Those of tension and compression were fitted to an old file for E whose points are not in its
 paper; those of in-plane shear and transverse tension are the highest checked study's (6.0 and 6.6,

@@ -160,7 +160,9 @@ def propagate_uncertainty(void_volume_fraction: float,
         median-preserving lognormal on the QI value; the layup scaling
         (``EmpiricalSolver.layup_scale``) is applied on top as usual. This is usually the dominant uncertainty:
         with material scatter alone the knockdown does not vary at all.
-        0.0 (default) keeps the calibrated value. ``'studies'`` takes the
+        0.0 (default) keeps the calibrated value: nothing scatters here
+        unless you name it. ``'studies'``, the default of
+        ``porosity-analyze --uq`` and of the web app, takes the
         scatter between the published studies of the validation database
         (``Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV``: 0.45 for ``'ilss'``
         to 0.68 for ``'tension'``), for a laminate you have no tests

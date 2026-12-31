@@ -331,17 +331,17 @@ RESEARCH: tuple[Method, ...] = (
             "Carries the scatter of the void content, the coefficient and the void-free strength "
             "through the empirical knockdown, and ranks which of them matters most."),
         evidence=(
-            "The band is too narrow with the default scatters: the range meant to hold 90 % of "
-            "the results holds 24 % of the 196 strengths measured on laminates with up to 5 % "
-            "voids, and 63 % with the scatter of the strength added. With the scatter of the "
-            "coefficient between published studies ('studies') it holds 54 and 75 %, each study "
-            "left out of the scatter it is compared with, but 26 and 68 % in compression. The "
-            "sampling itself is standard and matches a case with a known answer."),
+            "The band is still too narrow. The range meant to hold 90 % of the results holds "
+            "54 % of the 196 strengths measured on laminates with up to 5 % voids, and 75 % with "
+            "the scatter of the strength added (26 and 68 % in compression). That is with the "
+            "scatter of the coefficient between published studies, the default, each study left "
+            "out of the scatter it is compared with. With an assumed 10 % instead it holds 24 "
+            "and 63 %. The sampling itself is standard and matches a case with a known answer."),
         limits=(
-            "The default scatter of the inputs (10 % on the coefficient, 10 % on the void "
-            "content, 5 % on the strength) is assumed: use your own, or 'studies' for a laminate "
-            "you have no tests of. The scatter between studies rests on 4 to 17 of them per "
-            "strength and holds up to 5 % voids. It is not a design allowable."),
+            "The scatter between studies rests on 4 to 17 of them per strength and holds up to "
+            "5 % voids. For a laminate you have tested, use that of your own fit. The scatter of "
+            "the void content (10 %) and of the strength (5 %) is assumed: use your own. It is "
+            "not a design allowable."),
         entry_points=('propagate_uncertainty', 'sensitivity_ranking'),
         options=('--uq', '--uq-samples', '--uq-coef-cov', '--uq-vp-cov', '--uq-strength-cov'),
         docs='theory/uncertainty#empirical-knockdown',

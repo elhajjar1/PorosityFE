@@ -19,6 +19,7 @@ from porosity_fe_analysis import (POROSITY_CONFIGS, compare_configurations, load
                                    JSON_SCHEMA_VERSION, FORMAT_EMPIRICAL_SWEEP)
 
 import porosity_fe_analysis
+from porosity_fe import Calibration
 
 
 # Tiny single-config dict keeps the argparse-driver tests fast (#58).
@@ -824,7 +825,31 @@ class TestCLIUncertainty:
         assert data['format'] == 'porosity-fe.uq'
         assert set(data['uq']) == {'compression', 'tension', 'shear', 'ilss',
                                    'transverse_tension'}
-        assert data['uq']['ilss']['coef_cov'] == 0.10
+        # The scatter between the published studies unless the user gives one.
+        assert {m: u['coef_cov'] for m, u in data['uq'].items()} == \
+            Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV
+        assert {u['coef_cov_source'] for u in data['uq'].values()} == {'studies'}
+
+    def test_a_scatter_of_your_own(self, tmp_path, monkeypatch, capsys):
+        """A number replaces the scatter between the studies, gives a narrower
+        band about the same middle, and the line printed says which was used."""
+        monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', _TINY_CONFIGS)
+        bands, printed = [], []
+        for out, extra in (('studies', []), ('own', ['--uq-coef-cov', '0.10'])):
+            assert porosity_fe_analysis.main([
+                '--vp', '0.03', '--output-dir', str(tmp_path / out),
+                '--uq', '--uq-samples', '200', *extra]) == 0
+            printed.append(capsys.readouterr().out)
+            bands.append(load_results_from_json(
+                tmp_path / out / 'porosity_uq_3pct.json')['uq'])
+        assert 'scatter of the coefficient: between the published studies' in printed[0]
+        assert 'scatter of the coefficient: 0.1, as given' in printed[1]
+        for mode, wide in bands[0].items():
+            own = bands[1][mode]
+            assert own['coef_cov'] == 0.10 and 'coef_cov_source' not in own
+            a, b = wide['knockdown']['percentiles'], own['knockdown']['percentiles']
+            assert a['p5'] < b['p5'] and a['p95'] > b['p95']
+            assert a['p50'] == pytest.approx(b['p50'], rel=0.01)
 
     def test_uq_without_seed_is_reproducible(self, tmp_path, monkeypatch):
         """Review finding: without --seed the bands changed on every run,

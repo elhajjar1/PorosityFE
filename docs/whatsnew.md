@@ -169,7 +169,7 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
 - **Progressive failure (FE)**: `FESolver.progressive_failure` follows the
   ply failures after the first one to the ultimate load of the laminate, and
   `FESolver.ultimate_envelope` does it around a plane of in-plane loads. Over
-  the seven tension datasets the FE error falls from 14.8 to 9.0 %. `porosity-analyze
+  the seven tension datasets the FE error falls from 10.4 to 9.0 %. `porosity-analyze
   --progressive`, `validate_porosity --fe-ultimate` and a Results-tab panel run
   it. `delta_T=` puts the cure residual stress under the load, here and in the
   first-ply envelopes. By default the stiffness a cracked ply keeps is an
@@ -215,13 +215,13 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   2016 read again from the papers; Almeida 1994, Wang 2022, Wen 2023 and Zhang 2025, which have no
   such data, were removed. Bender 2020, Costa 2001, Koushyar 2011 and Liu, Guo and Zhang 2006 add six more on
   interlaminar shear, and Liu, Zhang and Wang 2004 one on bending (32 now). None was used to fit anything. The headline error rises from 6.0 to
-  12.1 %: 8.1 % up to the 5 % voids the laws are calibrated to and 21.1 % beyond. Two files
+  11.1 %: 7.5 % up to the 5 % voids the laws are calibrated to and 18.9 % beyond. Two files
   are still not checked against their papers; the README names them.
   `validate_porosity` prints both, and writes the coefficient each study supports into its
   report. See {doc}`theory/empirical`, "What each study supports".
 - **An uncertainty band for a laminate without tests**:
-  `propagate_uncertainty(coef_cov='studies')` and `--uq-coef-cov studies` scatter the
-  coefficient as the published studies do. See {doc}`theory/uncertainty`.
+  `propagate_uncertainty(coef_cov='studies')` scatters the coefficient as the published
+  studies do, and `--uq` and the app do so by default. See {doc}`theory/uncertainty`.
 - **`fit_knockdown`** fits the coefficient of a knockdown law to coupon
   strengths against void content, with a confidence interval, ready to
   pass to `EmpiricalSolver` as an override.

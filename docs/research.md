@@ -555,24 +555,24 @@ strength, and a ranking of which of them matters most.
 from porosity_fe import propagate_uncertainty
 
 band = propagate_uncertainty(0.03, ply, 'compression', vp_cov=0.1,
-                             coef_cov=0.1, method='lhs', seed=0)
-band['knockdown']['percentiles']                       # p5 0.771, p50 0.813, p95 0.849
+                             coef_cov='studies', method='lhs', seed=0)
+band['knockdown']['percentiles']                       # p5 0.642, p50 0.814, p95 0.909
 ```
 
-Command line: `porosity-analyze --vp 0.03 --uq`, and `--uq-coef-cov studies` for the
-wider band below.
+Command line: `porosity-analyze --vp 0.03 --uq`. `coef_cov='studies'` is the default there and
+in the app; `--uq-coef-cov 0.1` gives an assumed scatter of 10 % instead.
 
 **How far off it was.** It is standard random sampling of the empirical law. In
 a case with a known answer the void content and the coefficient cause 80 and
 20 % of the scatter, and it gives 82 and 18 %.
 
-The band itself is too narrow with the default scatters. The range meant to hold
-90 % of the results holds 24 % of the 196 strengths measured on laminates with up to
-5 % voids, and 63 % with the 5 % scatter of the strength added. With
-`coef_cov='studies'`, the scatter of the coefficient between published studies, it holds
-54 and 75 %, each study left out of the scatter it is compared with:
+The band itself is still too narrow. The range meant to hold
+90 % of the results holds 54 % of the 196 strengths measured on laminates with up to
+5 % voids, and 75 % with the 5 % scatter of the strength added. That is with
+`coef_cov='studies'`, the scatter of the coefficient between published studies, each study
+left out of the scatter it is compared with. With an assumed 10 % it holds 24 and 63 %:
 
-| Strength | Points | Default band | With the strength scatter | `'studies'` band | With the strength scatter |
+| Strength | Points | Assumed 10 % | With the strength scatter | `'studies'` (the default) | With the strength scatter |
 |---|---|---|---|---|---|
 | Tension | 36 | 11 % | 69 % | 33 % | 75 % |
 | Interlaminar shear | 115 | 28 % | 64 % | 63 % | 77 % |
@@ -582,12 +582,12 @@ The band itself is too narrow with the default scatters. The range meant to hold
 
 **Where not to use it.**
 
-- With the default scatter of the inputs (10 % on the coefficient, 10 % on the
-  void content, 5 % on the strength) as if it had been measured. It is assumed:
-  use your own. In one study panels made alike differed by 6 to 14 % in void content at
-  one place ({doc}`worked_example`). `fit_knockdown` gives the one of the coefficient for a laminate you
-  have tested, and `'studies'` one for a laminate you have not.
-- In compression, tension or in-plane shear, or beyond 5 % voids: even the wider band is too
+- With the default scatter of the void content (10 %) and of the strength (5 %) as if it had
+  been measured. It is assumed: use your own. In one study panels made alike differed by 6 to
+  14 % in void content at one place ({doc}`worked_example`).
+- With the scatter between studies for a laminate you have tested: `fit_knockdown` gives the one of
+  its own coefficient.
+- In compression, tension or in-plane shear, or beyond 5 % voids: the band is too
   narrow there, because the coefficient at its middle is too high.
 - As a basis for a design allowable.
 

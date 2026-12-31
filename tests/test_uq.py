@@ -291,6 +291,13 @@ class TestCoefficientUncertainty:
                                   n_samples=20, seed=1)
         assert r['knockdown']['std'] > 0.0
 
+    def test_nothing_scatters_unless_named(self):
+        """The command line and the app scatter the coefficient by default; the
+        function does not."""
+        r = propagate_uncertainty(0.03, n_samples=20, seed=1)
+        assert r['coef_cov'] == 0.0 and 'coef_cov_source' not in r
+        assert np.ptp(r['samples']['knockdown']) == 0.0
+
     def test_zero_coef_cov_leaves_sampling_unchanged(self):
         a = propagate_uncertainty(0.03, covs={'sigma_1c': 0.05}, vp_cov=0.1,
                                   n_samples=50, seed=9)

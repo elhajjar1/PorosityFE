@@ -757,8 +757,9 @@ def _build_uq_expander(result: dict):
             "Propagates scatter in the Judd-Wright calibration coefficient, "
             "the measured porosity and the pristine strength through the "
             "empirical knockdown. Each CoV is a fraction (0.10 = 10 % of the "
-            "value), not a percent of porosity. The defaults are assumptions; "
-            "set them to your own data.")
+            "value), not a percent of porosity. The scatter of the coefficient "
+            "is that between published studies unless you give your own; the "
+            "other two are assumptions, so set them to your own data.")
         modes = list(EmpiricalSolver.PRISTINE_STRENGTH_KEY)
         cfg = result["config"]
         c1, c2, c3 = st.columns(3)
@@ -772,10 +773,11 @@ def _build_uq_expander(result: dict):
                 key="uq_samples")
         with c2:
             studies = st.checkbox(
-                "Coefficient CoV from published studies", key="uq_studies",
+                "Coefficient CoV from published studies", value=True, key="uq_studies",
                 help="Takes the scatter of the coefficient between the published studies of the "
                      "validation database, for a laminate you have no tests of. The band then "
-                     "covers that the law may not fit this laminate.")
+                     "covers that the law may not fit this laminate. With tests of your own, "
+                     "clear this and enter the scatter of your fit.")
             coef_cov = st.number_input(
                 "Coefficient CoV", min_value=0.0, max_value=1.0, value=0.10,
                 step=0.01, key="uq_coef_cov", disabled=studies,

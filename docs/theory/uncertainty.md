@@ -26,7 +26,8 @@ Knockdown coefficient
 : `coef_cov` makes the calibrated coefficient for the mode ($\alpha$, $n$
   or $\beta$) a median-preserving lognormal. The layup scaling
   (`EmpiricalSolver.layup_scale`) is applied on top. `coef_cov='studies'` takes the
-  scatter between published studies, below.
+  scatter between published studies, below. It is the default of `porosity-analyze --uq`
+  and of the web app; in Python nothing scatters unless you name it.
 
 The knockdown is a function of $V_p$ and the coefficient only. Scatter in
 the material strengths therefore widens the failure-stress band but leaves
@@ -75,9 +76,11 @@ propagate_uncertainty(0.03, 'T800_epoxy', 'ilss', vp_cov=0.1, coef_cov='studies'
 
 To see whether such a band holds a laminate it has not seen, every study was left out
 of the scatter it was compared with. Of the 196 strengths measured up to 5 % voids the
-5 to 95 % band then holds 54 %, against 24 % with the default CoV of 0.1, and 75 %
+5 to 95 % band then holds 54 %, against 24 % with an assumed CoV of 0.1, and 75 %
 against 63 % with a 5 % scatter of the strength added ({doc}`../research`, "Uncertainty of
-the empirical knockdown", has the table by strength).
+the empirical knockdown", has the table by strength). That is why it has been the
+default of `--uq` and of the app since December 2026, and why it is still not enough: a band
+that says 90 % should hold 90 %.
 
 Three limits. The scatter comes from 4 to 17 studies per mode, so it is itself
 uncertain, most of all in in-plane shear, where the band still misses half of the points.

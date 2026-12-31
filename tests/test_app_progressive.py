@@ -119,17 +119,22 @@ def test_uncertainty_panel_takes_the_scatter_between_studies():
             "loading_mode": "ilss", "nx": 6, "ny": 3, "nz": 4}))
     panel = AppTest.from_function(script, default_timeout=60).run()
     panel.selectbox(key="uq_mode").set_value("ilss").run()
-    panel.button(key="uq_run").click().run()
-    assert not panel.exception
-    narrow = [float(m.value) for m in panel.metric]
-    panel.checkbox(key="uq_studies").check().run()
-    assert panel.number_input(key="uq_coef_cov").disabled and not panel.metric
+    # The scatter between the studies is the default; a number is the user's own.
+    assert panel.checkbox(key="uq_studies").value
+    assert panel.number_input(key="uq_coef_cov").disabled
     panel.button(key="uq_run").click().run()
     assert not panel.exception
     wide = [float(m.value) for m in panel.metric]
+    captions = [c.value for c in panel.caption]
+    panel.checkbox(key="uq_studies").uncheck().run()
+    assert not panel.number_input(key="uq_coef_cov").disabled and not panel.metric
+    panel.button(key="uq_run").click().run()
+    assert not panel.exception
+    narrow = [float(m.value) for m in panel.metric]
+    assert not any("between the published studies" in c.value for c in panel.caption)
     assert wide[0] < narrow[0] and wide[2] > narrow[2]
     cov = Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV["ilss"]
-    assert any(f"between the published studies: {cov:.2f}" in c.value for c in panel.caption)
+    assert any(f"between the published studies: {cov:.2f}" in c for c in captions)
 
 
 def test_a_mode_without_a_plain_coupon_says_so():
