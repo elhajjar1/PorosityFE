@@ -34,9 +34,9 @@ RESEARCH: tuple[Method, ...] = (
             "stiffness each failure costs, up to the highest load it carries."),
         evidence=(
             "The load path agrees with an independent lamination-theory calculation. Against "
-            "seven sets of tension tests on porous laminates the ultimate load is 9.0 % off, "
-            "where first-ply failure is 12.5 % off, but only three of those laminates crack "
-            "before they break and the strength coefficients were fitted to tests among them. "
+            "seven sets of tension tests on porous laminates the ultimate load is 8.9 % off, "
+            "where first-ply failure is 12.5 % off. Assuming that voids do nothing is 8.9 % off "
+            "as well, and only three of those laminates crack before they break. "
             "It does not improve compression or shear, and ultimate loads under combined "
             "loading or with unevenly spread voids have not been compared with tests."),
         limits=(
@@ -62,7 +62,7 @@ RESEARCH: tuple[Method, ...] = (
             "off, given the cracking strength of each laminate, and the modulus of a cracked "
             "glass/epoxy laminate is 8 % too high. No crack density of a porous laminate is "
             "in the database, and the tension tests on porous laminates do not tell this "
-            "method from the assumed fraction (8.8 and 9.0 % off)."),
+            "method from the assumed fraction (8.8 and 8.9 % off)."),
         limits=(
             "At a free edge or a hole the load still depends on the element size. A thin ply "
             "cracks too early unless in-situ strengths are given, and no delamination grows "
@@ -182,7 +182,7 @@ RESEARCH: tuple[Method, ...] = (
             "tell part of the rest."),
         limits=(
             "Do not use it for the flexural stiffness that voids cost: at their highest void content "
-            "six of the seven sets lost 2 to 6 times what it gives, the three cross-ply ones the "
+            "six of the seven sets lost 2 to 7 times what it gives, the three cross-ply ones the "
             "most, and the seventh two thirds of it. "
             "Do not use it for flexural strength: the strength laws were 8 to 40 % off there, and "
             "the property was taken out of the database."),
@@ -340,8 +340,8 @@ RESEARCH: tuple[Method, ...] = (
             "out of the scatter it is compared with. With an assumed 10 % instead it holds 24 "
             "and 63 %. The sampling itself is standard and matches a case with a known answer."),
         limits=(
-            "The scatter between studies rests on 4 to 17 of them per strength and holds up to "
-            "5 % voids. For a laminate you have tested, use that of your own fit. The scatter of "
+            "The scatter between studies rests on 4 to 17 sets of tests per strength and holds up "
+            "to 5 % voids. For a laminate you have tested, use that of your own fit. The scatter of "
             "the void content (10 %) and of the strength (5 %) is assumed: use your own. It is "
             "not a design allowable."),
         entry_points=('propagate_uncertainty', 'sensitivity_ranking'),
@@ -358,9 +358,10 @@ RESEARCH: tuple[Method, ...] = (
         evidence=(
             "The slope of the fatigue curve comes from published reviews of carbon-fibre "
             "laminates and the temperature and moisture factor from a published rule for the "
-            "resin. The validation database holds no fatigue tests and no hot or wet ones, so "
-            "neither factor, nor multiplying it by the effect of voids, has been compared "
-            "with tests on porous laminates. Against hot tests of one void-poor T700/epoxy the "
+            "resin. Neither factor, nor multiplying it by the effect of voids, has been compared "
+            "with tests on porous laminates: the validation database holds no fatigue tests, and "
+            "its one set of hot, wet ones (short beams at 82 °C) has not been set against the "
+            "temperature and moisture factor yet. Against hot tests of one void-poor T700/epoxy the "
             "temperature factor is unsafe in interlaminar shear (0.70 kept at 70 °C, where it "
             "gives 0.84) and in compression, and too severe in in-plane shear."),
         limits=(

@@ -199,10 +199,13 @@ def run(name: str) -> tuple[str, int, list[str], float]:
         with warnings.catch_warnings():
             warnings.simplefilter('ignore')
             quotes = list(load_cases()[name].function())
+    except Exception as exc:  # noqa: BLE001 - the other cases still run
+        return (name, 0, [f"the case failed: {type(exc).__name__}: {exc}"],
+                time.perf_counter() - start)
     finally:
         logger.setLevel(level)
     if not quotes:
-        raise ValueError(f"The case {name!r} quotes nothing.")
+        return name, 0, ["the case quotes nothing"], time.perf_counter() - start
     wrong = [line for quote in quotes for line in problems(quote)]
     return name, sum(len(q.values) for q in quotes), wrong, time.perf_counter() - start
 

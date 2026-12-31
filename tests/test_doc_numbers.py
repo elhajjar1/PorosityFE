@@ -83,6 +83,17 @@ class TestComparison:
             Quote('page.md', 'keeps {}', (1.0, 2.0))
 
 
+def test_a_case_that_fails_is_reported_and_the_others_run(monkeypatch):
+    def broken():
+        raise RuntimeError('no such mesh')
+
+    cases = {'a.broken': doc_numbers.Case('a.broken', broken, False),
+             'a.empty': doc_numbers.Case('a.empty', lambda: [], False)}
+    monkeypatch.setattr(doc_numbers, 'load_cases', lambda: cases)
+    assert doc_numbers.run('a.broken')[1:3] == (0, ['the case failed: RuntimeError: no such mesh'])
+    assert doc_numbers.run('a.empty')[1:3] == (0, ['the case quotes nothing'])
+
+
 def test_command_line(capsys):
     assert doc_numbers.main(['--list']) == 0
     listed = capsys.readouterr().out.splitlines()

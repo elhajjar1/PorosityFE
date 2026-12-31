@@ -77,15 +77,16 @@ or `porosity-analyze --progressive tension`.
 - **Checked against theory.** Every step of the load path of five laminates
   under five loads matches an independent lamination-theory calculation to
   $10^{-9}$.
-- **Compared with porous laminates.** In tension only: 9.0 % off over seven
-  datasets, against 12.5 % for first-ply failure and 8.9 % for assuming that voids do
-  nothing to the ultimate load: the tension coefficient takes too much off. All of the gain on first-ply failure comes from the
-  three laminates that crack early, a cross-ply (`rojek_2019`) and two of ten
-  plies at four angles (`elhajjar_2025`, `liu_2018_md`). In compression, shear and
+- **Compared with porous laminates.** In tension only: 8.9 % off over seven
+  datasets, against 12.5 % for first-ply failure. Assuming that voids do nothing to the
+  ultimate load is 8.9 % off as well, because the tension coefficient takes too much off, so
+  these tests do not show that the method predicts what voids cost. All of the gain on
+  first-ply failure comes from the three laminates that crack early, a cross-ply
+  (`rojek_2019`) and two of ten plies at four angles (`elhajjar_2025`, `liu_2018_md`). In compression, shear and
   transverse tension following the failures changes nothing for the better.
 - **Not checked.** Ultimate loads under combined loads, and where the voids sit:
-  with the voids clustered at the midplane the model keeps 0.977 of the ultimate
-  load and 0.716 of the first-ply load, which no dataset tests. What a cracked ply
+  with the voids clustered at the midplane the T800 laminate of the theory page keeps 0.977 of its
+  ultimate load and 0.716 of its first-ply load, which no dataset tests. What a cracked ply
   keeps of its stiffness is an assumption. With gripped edges it hardly matters;
   for the coupon with free edges of the theory page it moves the ultimate load
   from 664 to 826 MPa, and that load falls further as the mesh is refined.
@@ -116,9 +117,9 @@ or `porosity-analyze --progressive tension --progressive-cracking density`.
   cracked glass/epoxy $[0/90_3]_s$ laminate is 8 % too high.
 - **Not checked.** Crack densities in porous laminates: none is in the database.
   The tension datasets on porous laminates cannot tell this method from the
-  assumed fraction: 8.8 and 9.0 % off. They differ in what voids cost,
+  assumed fraction: 8.8 and 8.9 % off. They differ in what voids cost,
   because a cracked ply holds a share of its transverse strength, which voids
-  lower more than the fibres' strength: the documented laminate keeps 0.882 of its
+  lower more than the fibres' strength: the laminate of this page keeps 0.885 of its
   ultimate load instead of 0.890.
 - **What would move it.** Crack counts against load, from edge replicas or X-rays,
   on cross-ply tension coupons of the same laminate with and without voids.
@@ -453,8 +454,8 @@ obrien_edge_delamination(ply, angles, [2, 4], strain=0.004).G      # N/mm
 - **Not checked.** The load at which a delamination starts, against any test. In a
   porous laminate it reads the interlaminar strengths at the void content of the
   interface: the shear strengths with the short-beam coefficient, the
-  through-thickness tensile strength with that of transverse tension. No dataset has
-  the latter. The two series the theory pages quote, both on curved beams, lost more than the
+  through-thickness tensile strength with one of its own, 10.0. No dataset measures
+  that strength. The two series the theory pages quote, both on curved beams, lost more than the
   coefficient gives: 0.50 kept at 6.0 % voids against 0.55 (Aratama et al. 2017), and 0.53 and
   0.52 at 5.0 and 5.8 % against 0.64 and 0.59 (Patlolla et al. 2012). Unless you give your own, it starts
   from the transverse strength of the ply. At a free edge the result also depends on
@@ -569,7 +570,7 @@ in the app; `--uq-coef-cov 0.1` gives an assumed scatter of 10 % instead.
 
 **How far off it was.** It is standard random sampling of the empirical law. In
 a case with a known answer the void content and the coefficient cause 80 and
-20 % of the scatter, and it gives 82 and 18 %.
+20 % of the scatter, and 2000 Latin-hypercube draws give the same.
 
 The band itself is still too narrow. The range meant to hold
 90 % of the results holds 54 % of the 196 strengths measured on laminates with up to
@@ -617,7 +618,13 @@ or `porosity-analyze --cycles 1e5` and `--service-temperature 70 --moisture 1 --
 - **Compared with nothing here on porous laminates.** The slopes, 0.08 and 0.10 per factor of ten in
   cycles, come from published reviews of carbon-fibre laminates (Mandell 1991, Curtis
   1989). The temperature and moisture factor is a published rule for the resin
-  (Chamis 1983). The validation database holds no fatigue, hot or wet tests.
+  (Chamis 1983). The validation database holds no fatigue tests.
+- **Not yet compared: one set of hot, wet tests.** Dataset AP (`koushyar_2011_hw`) has the
+  short-beam strength of IM7/977-2 at 82 °C, after 30 days at 71 °C and 85 % relative humidity,
+  from 0.2 to 11 % voids, and dataset AO (`koushyar_2011_rtd`) that of the same panels dry, at
+  room temperature. Each is compared with the effect of the voids alone; the pair has not been
+  set against the temperature and moisture factor
+  ([issue 287](https://github.com/elhajjar1/PorosityFE/issues/287)).
 - **Against one set of hot tests the temperature factor is unsafe.** A T700/epoxy (Wen et al. 2023)
   kept 70 % of its interlaminar strength at 70 °C and 46 % at 120 °C, where the factor gives 84
   and 64 %, and 39 % of its compressive strength at 70 °C. In in-plane shear and transverse
@@ -631,7 +638,8 @@ or `porosity-analyze --cycles 1e5` and `--service-temperature 70 --moisture 1 --
   laminates.
 - **What would move it.** Fatigue tests of porous and void-free coupons of one
   laminate at two stress ratios, over at least three decades of cycles; and
-  short-beam and compression tests of porous laminates, hot and wet.
+  compression, in-plane shear and further short-beam tests of porous laminates, hot and wet, with the
+  moisture taken up and the glass transition temperature on record.
 
 Theory: {doc}`theory/fatigue_environment`.
 
@@ -667,9 +675,9 @@ Theory: [Layup scaling](theory/empirical.md#layup-scaling).
 
 Three alternatives to the default way voids weaken a ply in the finite-element path. The
 stiffness-based rule scales each strength by the square root of the stiffness kept. The
-directional option lets flat voids weaken the ply more through its thickness than in its
-plane. Whole-ply strengths read the mean void content of the ply instead of each
-element's own.
+directional option lets flat voids soften the ply more through its thickness than in its
+plane; it changes the strengths only together with the stiffness-based rule. Whole-ply
+strengths read the mean void content of the ply instead of each element's own.
 
 ```python
 FESolver(mesh, ply, field, ply_angles=angles, strength_degradation='stiffness')
@@ -683,8 +691,9 @@ or `--strength-degradation stiffness` and `--porosity-degradation directional`.
   strength entries of the database, against 12.4 % for the default (21.2 and 13.0 % at the first ply failure) and 25.2 % for
   assuming that voids do nothing. It loses too little:
   at 10 % voids it leaves a short beam 91 % of its interlaminar strength,
-  where the coupons of Olivier et al. (1995) kept 74 %. Only in tension is it
-  as close as the default (8.9 against 9.0 %). Its error is known, and too large to rely on; it is kept
+  where the coupons of Olivier et al. (1995) kept 74 %. Only in tension is it no
+  worse than the default (8.9 % both, and 7.7 against 12.5 % at the first ply failure), because
+  the tests lost little there. Its error is known, and too large to rely on; it is kept
   for comparison with results from before version 1.3.
 - **Compared with porous laminates: the directional option.** Against the
   through-thickness stiffness from ultrasound in two studies it is further off than
@@ -734,10 +743,15 @@ with the readings in percent.
 - **Several readings.** Each reading gets its own case and path, and the highest sets the
   recommended one. The knockdown laws were fitted to the void content of coupons, so they
   speak for the place a reading stands for; the mean of a panel hides its worst corner.
-- **Which loads.** With the shipped coefficients interlaminar shear and transverse tension
-  nearly always decide. If the part does not carry them, leave them out: the path then follows
-  the loads that are left, the record names what was left out and the strength lost there, and
-  the review is asked to confirm it.
+- **Which loads.** With the shipped coefficients interlaminar shear always loses most: it is down
+  to 80 % of its strength, below which the path is repair or scrap, at 2.2 % voids. Compression
+  follows at 3.2 %, transverse tension at 3.4 % and in-plane shear at 3.7 %. Tension comes last,
+  at 5.7 % ([sooner on a scaled layup](#layup-scaling-above-the-quasi-isotropic-calibration)), when
+  the 5 % limit on the void content has already given that path. So without interlaminar shear it
+  is compression that decides, and leaving out transverse tension as well changes nothing. Leave
+  out a load only if the part does not carry it, and then ask the same of the next one in this
+  order. The path follows the loads that are left, the record names what was left out and the
+  strength lost there, and the review is asked to confirm it.
 - **Not covered.** A delamination gets a margin against the load factor you require and
   no suggested path, since no published acceptance numbers exist.
 - **What would move it.** Not a measurement. It needs the acceptance limits of your own
@@ -762,7 +776,7 @@ or in part:
 | 6. Off-axis and transverse compression of unidirectional plies | Fibre kinking under combined loads, first-ply-failure envelopes |
 | 7. Flexure and tension tests with the thickness and the fibre content of each coupon on record | Flexural modulus, linear buckling |
 | 8. Glass-fibre plies: strength against void content | Hybrid laminates |
-| 9. Short-beam and compression tests, hot and wet | The temperature and moisture factor |
+| 9. Compression, in-plane shear and short-beam tests, hot and wet, with the moisture taken up on record | The temperature and moisture factor |
 
 The NCR disposition path is not in the table: it needs an agreed acceptance limit, not a
 measurement. Void contents by acid digestion or micro-CT on the broken coupons

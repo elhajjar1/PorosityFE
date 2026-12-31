@@ -66,8 +66,8 @@ voids. With a free intercept ({func}`~porosity_fe.fit_knockdown`) they support:
 | `tension` | 3.9 | 1.1 ± 0.4 | -0.5 ± 0.7 |
 
 The values in use take more off than these coupons lost: at 10 % voids they keep 0.50 and 0.68
-where the coupons kept about 0.75 and 0.84. That is the safe side. These two have not been
-changed; that is a decision for the owner of the calibration, with the other studies in view
+where the curves the paper draws through its coupons keep 0.75 and 0.84. That is the safe side.
+These two have not been changed; that is a decision for the owner of the calibration, with the other studies in view
 ([below](#what-each-study-supports)). The paper has no shear or ILSS strengths.
 
 The coefficients of `shear` and `transverse_tension` are the highest that a study read from its
@@ -112,7 +112,7 @@ The coefficients above are one number per mode. Fitted to each study of the
 validation database on its own, up to 5 % voids and with a free void-free strength
 ({func}`~porosity_fe.fit_knockdown`), the Judd-Wright coefficient is:
 
-| Mode | $\alpha$ used | Studies | Lowest to highest | Mean ± standard deviation | Scatter about $\alpha$ |
+| Mode | $\alpha$ used | Datasets | Lowest to highest | Mean ± standard deviation | Scatter about $\alpha$ |
 |---|---|---|---|---|---|
 | `compression` | 6.9 | 4 | 2.5 to 9.1 | 5.9 ± 3.6 | 0.47 |
 | `tension` | 3.9 | 7 | -0.5 to 5.9 | 2.0 ± 2.0 | 0.68 |
@@ -120,42 +120,49 @@ validation database on its own, up to 5 % voids and with a free void-free streng
 | `ilss` | 10.0 | 17 | 2.3 to 14.2 | 7.2 ± 3.6 | 0.45 |
 | `transverse_tension` | 6.6 | 5 | 1.7 to 6.6 | 4.2 ± 1.9 | 0.45 |
 
+A study is here one dataset: the coupons of one material and one test condition. A paper with two
+materials gives two, so the 17 datasets of interlaminar shear come from 11 papers, the 7 of tension
+from 5 and the 5 of transverse tension from 4. With one mean value per paper the last column would
+read 0.46, 0.72 and 0.39 for these three.
+
 None of the coefficients in use is a mean of these studies. Those of compression, tension
 and interlaminar shear are within one standard deviation of it. Those of in-plane
 shear and transverse tension are the highest study's, so on the other laminates the law takes too much
 off. That is on purpose: with the mean of the studies 8 of the 26 strengths measured in those two
-modes up to 5 % voids would be more than 5 points below the law, against 3 now. In tension six of the seven studies are below it, and the seventh is not checked against
+modes up to 5 % voids would be more than 5 points below the law, against 3 now. In tension six of
+the seven studies are below the coefficient in use, and the seventh is not checked against
 its paper. What the table shows is how much one laminate
 differs from another: by about a half in most modes, and by as much as the
 mean is worth in tension and in-plane shear, where one in-plane study (carbon/PEEK) found no loss up to
 2.7 % voids and another a loss of 6 % per 1 %. The average void content leaves out what
 the sources blame for it: the shape and size of the voids, where they sit, and the resin.
-Olivier et al. (1995) cured two prepregs on the same kind of schedule and found the one
-with the larger voids lost 37 % of its interlaminar strength at 8.4 % voids and the other 14 %
-at 6.8 %; they conclude that the void content alone is not a suitable input. In Jeong (1997) a tape with
+Olivier et al. (1995) cured two prepregs on the same kind of schedule: one lost 37 % of its
+interlaminar strength at 8.4 % voids, the other 14 % at 6.8 %. They blame the larger voids of the
+first, which their figures show at 4 to 5 % voids but not at the highest void contents, and
+conclude that the void content alone is not a suitable input. In Jeong (1997) a tape with
 flat voids between the plies supports 9.4 over all its points and two fabrics with round ones 6.5 and 3.4.
 
 ### By how the voids were made
 
-Every dataset records how its voids were made (`void_origin`). The table puts the
+Every strength and modulus dataset records how its voids were made (`void_origin`). The table puts the
 coefficients of all modes together, each over the one in use for its mode, so 1 is a
 study that follows the law and below 1 one that lost less
 (`validation.validate_all.coefficients_by_void_origin`):
 
 | Voids from | Entries | Lowest to highest | Mean ± standard deviation |
 |---|---|---|---|
-| Added agent | 4 | 0.71 to 1.32 | 1.05 ± 0.29 |
+| Added agent | 4 | 0.71 to 1.33 | 1.05 ± 0.29 |
 | Atmospheric cure | 3 | 0.23 to 1.28 | 0.62 ± 0.57 |
 | Consolidation pressure | 22 | -0.13 to 1.52 | 0.55 ± 0.39 |
 | Resin infusion | 2 | 0.40 to 0.74 | 0.57 ± 0.24 |
-| Not stated | 6 | 0.44 to 1.42 | 0.81 ± 0.39 |
+| Not stated | 6 | 0.45 to 1.42 | 0.81 ± 0.39 |
 
 *Consolidation pressure* is a lower or later pressure in the autoclave, press or die;
 *atmospheric cure* no more than a vacuum bag; *added agent* a blowing agent or water between
 the plies. These classes do not separate the studies: the laminates whose voids come from the
 pressure alone span nearly the whole range, and the means of the classes differ by less than the
 scatter within them. The laminates with water or a blowing agent lost the most, but they are four
-entries from two studies. What the papers that compare laminates point to is finer than the class:
+entries from two papers. What the papers that compare laminates point to is finer than the class:
 the size and shape of the voids (Olivier et al. 1995, Jeong 1997), which few of them report in
 numbers. So the law takes no input for it.
 
@@ -229,8 +236,9 @@ The per-mode values are on the solver's `layup_scale` attribute
 **Scales above 1 are unvalidated.** None of the 32 bundled strength and
 modulus datasets is modelled with an angle-ply, off-axis or 90°-rich layup.
 Eighteen are entered as UD (including the three ±45 in-plane shear datasets, given in
-lamina axes, and the fabrics), seven are cross-ply, four are QI and one is a $[0/\pm45/0/90]_s$ laminate, and all of them get
-$s = 1$. The amplification
+lamina axes, and the fabrics), nine are cross-ply, four are QI and one is a $[0/\pm45/0/90]_s$
+laminate (with the ply shares of `elhajjar_2025`, $[0/45/90/-45/0]_s$, which is counted as QI), and
+all of them get $s = 1$. The amplification
 therefore rests only on CLT and the calibrated mode alphas.
 {meth}`~porosity_fe.EmpiricalSolver.get_failure_load` records any scale
 above 1 in `details['layup_scale']` and emits one `UserWarning` per call.
@@ -239,9 +247,9 @@ This rule replaced a binned matrix-dominated fraction, $s = \max(f_\text{md}/0.5
 s_\text{floor})$, with floors of 0.15 and 0.80 that had no traceable source
 (issues #139 / #140). That rule made UD tension, compression and shear 85 %
 less porosity-sensitive than QI. The validation data do not support that:
-the best-fit scale for UD coupons averages 0.9 to 1.4 depending on the mode,
-so the floor was the largest error source in the database. Replacing it
-lowers the
+fitted on their own up to 5 % voids, the UD datasets support on average 0.67 of the coefficient
+in use in tension and 0.47 of it in in-plane shear (four datasets each; none is in compression),
+where the floor left 0.15. Replacing the rule lowered the
 property-weighted validation MAE from 7.05 % to 4.49 % (on the 13 datasets of
 the time, with baseline points counted). The study behind the
 change is IMPROVEMENT_PLAN item 2.7. `Calibration.F_MD_REF`, `F_MD_FLOOR` and
@@ -437,8 +445,8 @@ Student-$t$ interval of the line. It measures the scatter of these coupons
 about the law, not whether the law has the right form, and the fit holds
 up to the largest void content of the data (`fit.max_Vp`).
 `fit.cov` is the `coef_cov` of {func}`~porosity_fe.propagate_uncertainty`
-({doc}`uncertainty`), for which `porosity-analyze --uq` otherwise assumes
-10 %.
+({doc}`uncertainty`) and the `--uq-coef-cov` of `porosity-analyze --uq`, which
+otherwise takes the scatter between the studies ([above](#which-coefficient-to-use)).
 
 For `shear`, `ilss` and `transverse_tension`, and for `tension` /
 `compression` coupons that are UD, cross-ply or quasi-isotropic, the fitted

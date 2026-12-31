@@ -1,6 +1,6 @@
 {
   "reference": "Liu, L., Zhang, B.-M., & Wang, D.-F. (2004). Void content in carbon/epoxy composites and its effects on flexural properties. Conference paper (PDF of April 2004, which does not name the conference).",
-  "data_source": "Fig. 6 (flexural modulus, 0 to 8 % voids), read from the vector graphics of the PDF: every marker is a path, so its centre was converted with the axis ticks. The twelve points up to 4.2 % agree with Fig. 7 within 0.01 % voids and 0.0005. Reading uncertainty 0.01 % voids and 0.0005 in the fraction. The 0.54 % laminate is the paper's 100 %",
+  "data_source": "Fig. 6 (flexural modulus, 0 to 8 % voids), read from the vector graphics of the PDF: every marker is a path, so its centre was converted with the axis ticks. The points up to 4.2 % that Fig. 7 also shows agree with it within 0.01 % voids and 0.0005. Reading uncertainty 0.01 % voids and 0.0005 in the fraction. The 0.54 % laminate is the paper's 100 %",
   "material": {
     "fiber": "T700",
     "matrix": "TDE85 epoxy",
@@ -81,5 +81,5 @@
       "digitization_method": "webplotdigitizer"
     }
   },
-  "notes": "One point per area of even attenuation in the C-scan, cut from laminates cured at different pressures; six specimens per laminate, no scatter and no moduli in GPa. The same laminate as dataset N (liu_2006), whose flexural moduli at like void contents are others (0.91 at 1.31 % and 0.75 at 2.15 % there, 0.98 at 1.40 % and 0.91 at 2.10 % here), so the specimens are taken as others. The text gives 5.5 % of the modulus per 1 % voids up to 4 %. How the thickness of the specimens was taken is not said, and a modulus from bending goes with its cube. The fibre content is not given: 0.685 is that of dataset N, the middle of its 65 to 72 %. The flexural strength, which has no key here, keeps 0.79 at 3.0 % voids and 0.57 at 8.0 %."
+  "notes": "One point per area of even attenuation in the C-scan, cut from laminates cured at different pressures; six specimens per laminate, no scatter and no moduli in GPa. The same laminate as dataset N (liu_2006), whose flexural moduli at like void contents are others (0.91 at 1.31 % and 0.75 at 2.15 % there, 0.98 at 1.40 % and 0.91 at 2.10 % here; only the pair at 2.36 to 2.37 % agrees, 0.84), so the specimens are taken as others. Fourteen of the void contents are, to 0.01 %, those of dataset AS (liu_2006_ilss, interlaminar shear), so those two papers probably tested the same laminates. The text gives 5.5 % of the modulus per 1 % voids up to 4 %. How the thickness of the specimens was taken is not said, and a modulus from bending goes with its cube. The fibre content is not given: 0.685 is that of dataset N, the middle of its 65 to 72 %. The flexural strength, which has no key here, keeps 0.79 at 3.0 % voids and 0.57 at 8.0 %."
 }
