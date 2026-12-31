@@ -13,7 +13,7 @@ A Streamlit web app and Python library for predicting how porosity defects degra
 Manufacturing defects like porosity are inevitable in composite structures. Engineers need to quantify how much strength is lost for a given porosity level, void morphology, and loading mode. PorosityFE provides:
 
 - **Fast empirical screening** using calibrated Judd-Wright and power-law models
-- **3D finite element analysis** with Eshelby-based stiffness degradation at each element
+- **3D finite element analysis** with the ply stiffness degraded by the voids at each element
 - **Layup-aware predictions** that account for how ply orientation affects porosity sensitivity
 - **Interactive web app** for rapid parametric studies without writing code
 
@@ -418,11 +418,11 @@ Notes:
   (`FESolver.solve('thermal', delta_T=...)`, or `delta_T=` on a mechanical
   mode) needs the CTEs; `delta_T` is always passed explicitly and is not
   derived from `T_stress_free`.
-- The FE micromechanics path uses `matrix_modulus`, `matrix_poisson`,
-  `fiber_modulus`, and `fiber_volume_fraction` to compute the Eshelby
-  stiffness degradation. Supply realistic constituent values even if you
-  only plan to run the empirical solver — both paths share the same
-  `MaterialProperties` object.
+- The default stiffness rule reads the ply's own constants and none of the
+  constituents. The older rules (`porosity_degradation='diluted'`, `'isotropic'` and
+  `'directional'`) and the stiffness-based strengths use `matrix_modulus`, `matrix_poisson`,
+  `fiber_modulus`, and `fiber_volume_fraction`, which are required fields: supply
+  realistic values.
 - To use this material with the included CLI / batch scripts, you can also
   add it to the `MATERIALS` dict in `porosity_fe/materials.py` so it can be
   selected by name (`compare_configurations(..., material_name='my_system')`).
@@ -1055,8 +1055,8 @@ For `shear`, `ilss` and `transverse_tension`, the override is used directly on e
 
 The FE solver builds a 3D hexahedral mesh and degrades element stiffness based on local porosity:
 
-1. **Eshelby inclusion theory** computes degraded matrix properties (voids as zero-stiffness ellipsoids)
-2. **Micromechanics rules** map matrix degradation, and the smaller share the fibres fill of a ply thickened by its voids, to composite degradation ratios for E11, E22, G12
+1. **A closed form for long flat voids** along the fibres gives the share of each ply constant the voids leave, in a ply thickened by them (the older rules put the voids in the resin, by Eshelby inclusion theory)
+2. **Calibrated laws** lower each ply strength by the void content of the element
 3. **A failure criterion** (Tsai-Wu by default; Hashin with a delamination mode, maximum stress, or LaRC04 with fibre kinking) evaluates multiaxial failure at each integration point
 
 The equations, and the modelling choices behind each step, are on the

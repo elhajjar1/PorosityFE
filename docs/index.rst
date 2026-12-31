@@ -3,8 +3,8 @@ PorosityFE documentation
 
 **PorosityFE** is a finite-element / micromechanics toolkit for analysing
 composite laminates with distributed and discrete porosity. It models the
-through-thickness porosity profile, degrades the lamina stiffness via
-Mori-Tanaka homogenization, and evaluates Tsai-Wu failure on a structured
+through-thickness porosity profile, degrades the lamina stiffness by
+micromechanics, and evaluates ply failure on a structured
 8-node hex mesh.
 
 This site documents the Python package ``porosity_fe``: the

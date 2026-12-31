@@ -13,7 +13,7 @@ PorosityFE answers one question two ways:
   modes, through a CLT strain-energy blend of the calibrated coefficients.
   The porosity distribution shape does not change the result.
 - The **finite-element path** ({class}`~porosity_fe.FESolver`) degrades the
-  stiffness of every element from its local porosity with Mori-Tanaka
+  stiffness of every element from its local porosity by
   micromechanics, solves a linear static problem, and evaluates a failure
   criterion with porosity-degraded strengths. The distribution shape does
   change the result.

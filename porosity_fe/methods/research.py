@@ -139,7 +139,9 @@ RESEARCH: tuple[Method, ...] = (
         limits=(
             "Shear is taken as linear, which matters most when compression and shear act "
             "together. The shear coefficient it rests on is that of one study, up to "
-            "3.4 % voids. A ply whose compressive strength is not below its shear modulus is "
+            "3.4 % voids. It takes for granted that voids shrink the whole shear curve with the "
+            "shear strength; if they left its curved part alone the loss would nearly vanish, "
+            "and no test says which. A ply whose compressive strength is not below its shear modulus is "
             "refused."),
         entry_points=('FESolver', 'FESolver.failure_envelope'),
         options=('--fe-criterion', '--envelope-criterion', '--progressive-criterion'),

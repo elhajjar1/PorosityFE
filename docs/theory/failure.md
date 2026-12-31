@@ -447,6 +447,24 @@ study sets. The other large error is
 `cinquin_2007_qi` (16.1 %), whose three high-void points lose less strength
 than every calibrated model predicts. At the ultimate load the first figure is 12.9 %.
 
+**What it takes for granted.** A real ply's shear curve bends over,
+$\gamma = \tau/G_{12} + \beta\tau^3$, and the report allows for it: the ply then kinks when the
+matrix reaches its strength, or earlier, when the fibres find no equilibrium (its eq. 97).
+That is not built in, because the answer turns on something nobody has measured: how voids change
+the curved part. IM7/8552 with its own $\beta = 2.98 \times 10^{-8}$ MPa$^{-3}$, and voids that lower $S_{12}$
+and $G_{12}$ as above:
+
+| What voids do to the curved part | Compressive strength kept at 3 % voids | Equivalent $\alpha$ |
+|---|---|---|
+| It shrinks with the shear strength: the same extra strain at failure | 0.873 | 4.5 |
+| The stress in it rises as the stiffness falls | 0.960 | 1.3 |
+| Nothing | 0.987 | 0.4 |
+
+The linear law gives the first row, 0.872, and does so for any $\beta$: an extra strain that is the same with and
+without voids drops out, because $\varphi_0$ makes up for it. So the prediction above rests on that
+assumption, not on straight shear curves. The studies average 5.9, which speaks for the first row, but they scatter
+from 2.5 to 9.1. Shear curves of porous $[\pm45]$ coupons up to failure would settle it.
+
 **The other modes**, reported under the same names as Hashin's:
 
 - `matrix_c`: transverse compression on the plane parallel to the fibres
