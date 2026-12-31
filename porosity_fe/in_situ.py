@@ -144,6 +144,20 @@ def _blocks(angles: Sequence[float]) -> list[tuple[int, int]]:
     return list(zip(ends[:-1], ends[1:], strict=True))
 
 
+def _own_ply(material: MaterialProperties) -> MaterialProperties:
+    """``material`` without in-situ strengths: the ply on its own."""
+    if material.sigma_2t_in_situ is None and material.tau_12_in_situ is None:
+        return material
+    return dataclasses.replace(material, sigma_2t_in_situ=None, tau_12_in_situ=None)
+
+
+def _one_ply_material(stack: PlyStack) -> bool:
+    """Whether the plies of ``stack`` are of one material but for their in-situ
+    strengths."""
+    first = _own_ply(stack.materials[0])
+    return all(_own_ply(material) == first for material in stack.materials[1:])
+
+
 def in_situ_stack(material: MaterialProperties | PlyStack,
                   ply_angles: Sequence[float] | str, *,
                   shear_nonlinearity: float | None = None) -> PlyStack:

@@ -15,6 +15,7 @@ point sets, does.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import math
 import os
@@ -27,7 +28,12 @@ from typing import Any
 import numpy as np
 
 from ._sampling import _UQ_METHODS, _draw_unit_samples, _unit_to_draw
-from ._types import _DEFAULT_STRENGTH_DEGRADATION
+from ._types import (
+    _DEFAULT_STRENGTH_DEGRADATION,
+    _DEFAULT_STRENGTH_POROSITY,
+    recorded_strength_porosity,
+    recorded_void_shape,
+)
 from ._vp import check_fraction
 from .delamination import Delamination
 from .empirical import Calibration
@@ -118,6 +124,20 @@ class FEUncertainty:
     failure_criterion : str
         The failure criterion behind them (``'tsai_wu'`` unless the study
         was run with another ``failure_criterion=``).
+    porosity_degradation : str
+        The rule of the ply stiffness of every solve
+        (:data:`~porosity_fe.PorosityDegradation`).
+    void_shape_radii : tuple of 3 float, or None
+        The void shape of every solve; ``None`` when ``config`` gave none and
+        the stiffness rule took its own.
+    strength_porosity : {'element', 'ply'}
+        The void content the strengths read (:data:`~porosity_fe.StrengthPorosity`).
+    through_thickness : dict
+        The profile of the voids through the thickness: ``distribution``, with
+        ``cluster_location`` when clustered, ``heights`` and ``Vp`` of a measured
+        profile, and ``discrete_voids`` (their number) when there are any.
+    delta_T : float or None
+        The temperature change whose residual stress is under the load, in K.
     """
 
     loading: str
@@ -137,6 +157,12 @@ class FEUncertainty:
     open_hole: dict[str, float] | None = None
     strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
     failure_criterion: str = 'tsai_wu'
+    porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION
+    void_shape_radii: tuple[float, float, float] | None = None
+    strength_porosity: str = _DEFAULT_STRENGTH_POROSITY
+    through_thickness: dict[str, Any] = dataclasses.field(
+        default_factory=lambda: {'distribution': 'uniform'})
+    delta_T: float | None = None
 
     @property
     def outputs(self) -> tuple[str, ...]:
@@ -220,6 +246,11 @@ class FEUncertainty:
             'open_hole': None if self.open_hole is None else dict(self.open_hole),
             'strength_degradation': self.strength_degradation,
             'failure_criterion': self.failure_criterion,
+            'porosity_degradation': self.porosity_degradation,
+            **recorded_void_shape(self.void_shape_radii),
+            **recorded_strength_porosity(self.strength_porosity),
+            'through_thickness': dict(self.through_thickness),
+            'delta_T_K': self.delta_T,
             'percentiles': list(self.percentiles),
             'nominal': {k: finite_or_none(v) for k, v in self.nominal.items()},
             'statistics': {k: self.statistics(k) for k in self.samples},
@@ -227,6 +258,19 @@ class FEUncertainty:
             'inputs': {k: {'mean': float(v.mean()), 'min': float(v.min()),
                            'max': float(v.max())} for k, v in self.inputs.items()},
         }
+
+
+def _through_thickness(pf: PorosityField) -> dict[str, Any]:
+    """The through-thickness profile of ``pf`` as a JSON-ready dict."""
+    out: dict[str, Any] = {'distribution': pf.distribution}
+    if pf.distribution == 'clustered':
+        out['cluster_location'] = pf.cluster_location
+    if pf.profile is not None:
+        heights, values = pf.profile
+        out.update(heights=[float(z) for z in heights], Vp=[float(v) for v in values])
+    if pf.discrete_voids:
+        out['discrete_voids'] = len(pf.discrete_voids)
+    return out
 
 
 def _outputs(result: Any, mesh: CompositeMesh) -> dict[str, float | None]:
@@ -440,9 +484,13 @@ def fe_porosity_uncertainty(
         solver = FESolver(mesh, material_obj, pf, ply_angles=ply_angles,
                           porosity_degradation=porosity_degradation)
         with collect_strength_extrapolation() as seen:
-            out = _outputs(solver.solve(loading, **solve_kwargs), mesh)
+            result = solver.solve(loading, **solve_kwargs)
+            out = _outputs(result, mesh)
         extrapolated.extend(seen)
-        return out
+        # What the solve used, defaults resolved: not the fields, which are large.
+        return out, {name: getattr(result, name) for name in (
+            'porosity_degradation', 'strength_degradation', 'strength_porosity',
+            'failure_criterion', 'void_shape_radii', 'delta_T')}
 
     # An 'empirical' strength read beyond its calibration is reported once
     # for the study, not once per draw.
@@ -452,7 +500,8 @@ def fe_porosity_uncertainty(
     messages: dict[str, warnings.WarningMessage] = {}
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
-        nominal = solve(mat, PorosityField(mat, nominal_vp, **config))
+        nominal_field = PorosityField(mat, nominal_vp, **config)
+        nominal, settings = solve(mat, nominal_field)
     for w in caught:
         messages.setdefault(str(w.message), w)
     recorded = [k for k in FE_UQ_OUTPUTS if nominal[k] is not None]
@@ -482,7 +531,7 @@ def fe_porosity_uncertainty(
                 drawn, vp, cov=cov, correlation_length=correlation_length,
                 length=length, width=width, kernel=kernel, resolution=resolution,
                 seed=map_seed, preserve_mean=preserve_mean, **config)
-            out = solve(drawn, pf)
+            out, _ = solve(drawn, pf)
         for w in caught:
             messages.setdefault(str(w.message), w)
         for k in recorded:
@@ -509,9 +558,7 @@ def fe_porosity_uncertainty(
         spec={k: list(v) for k, v in resolved.items()}, percentiles=pcts,
         nominal={k: nominal[k] for k in recorded}, samples=samples, inputs=inputs,
         mesh=(int(nx), int(ny), int(nz)), open_hole=hole_record if hole is not None else None,
-        strength_degradation=str(solve_kwargs.get(
-            'strength_degradation', _DEFAULT_STRENGTH_DEGRADATION)),
-        failure_criterion=str(solve_kwargs.get('failure_criterion') or 'tsai_wu'))
+        through_thickness=_through_thickness(nominal_field), **settings)
 
 
 def save_fe_uncertainty_to_json(study: FEUncertainty, filename: str | os.PathLike, *,

@@ -156,6 +156,10 @@ def _parse_layup_option(text: str | None):
 #: Seed of the ``--uq`` sampling when ``--seed`` is not given: the app's
 #: value, so a repeat run gives the same bands.
 _UQ_DEFAULT_SEED = 0
+#: What the ``--uq-...`` options are when ``--uq`` is given without them. The
+#: parser leaves them ``None``, so that one given without ``--uq`` is refused.
+_UQ_DEFAULTS = {'uq_samples': 500, 'uq_coef_cov': 'studies', 'uq_vp_cov': 0.10,
+                'uq_strength_cov': 0.05}
 
 
 def _vp_label(Vp: float) -> str:
@@ -327,8 +331,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help=(
-            "Seed of the --uq sampling (default 0, as in the app, so repeat "
-            "runs agree) and of the --fe-uq random fields, recorded in the "
+            "Seed of the --uq sampling and of the --fe-uq random fields "
+            "(default 0, as in the app, so repeat runs agree), recorded in the "
             "JSON provenance. The sweep itself is deterministic (RNG-free): "
             "the seed does not alter it."
         ),
@@ -417,8 +421,9 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     fe.add_argument(
         "--in-situ", nargs='?', type=float, const=True, default=None, metavar="BETA",
         help=(
-            "Use in-situ strengths in the FE path: a ply held between others "
-            "cracks later than on its own, the thinner its block the later. "
+            "Use in-situ strengths in the FE path and in --material-cards: a ply "
+            "held between others cracks later than on its own, the thinner its "
+            "block the later. "
             "Needs a measured G_Ic in the material (IM7_8552_epoxy, or "
             "--material-file). The in-plane shear strength is raised too only "
             "with BETA, the shear non-linearity in gamma = tau/G12 + "
@@ -464,7 +469,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
              "modelled three widths long.")
     hole.add_argument(
         "--point-stress-distance", type=float, default=None, metavar="MM",
-        help=("Characteristic distance d0 of the point-stress criterion (Whitney "
+        help=("With --fe: characteristic distance d0 of the point-stress criterion (Whitney "
               "and Nuismer), in mm: adds the notched-to-unnotched strength "
               "ratio at it. It is the material's, fitted to notched tests "
               "(about 1 mm in their data); there is no default."))
@@ -662,22 +667,23 @@ def _build_arg_parser() -> argparse.ArgumentParser:
         "--uq", action="store_true",
         help="Run the uncertainty propagation after the sweep.")
     uq.add_argument(
-        "--uq-samples", type=int, default=500, metavar="N",
-        help="Latin-hypercube draws per loading mode.")
+        "--uq-samples", type=int, default=None, metavar="N",
+        help=f"Latin-hypercube draws per loading mode (default {_UQ_DEFAULTS['uq_samples']}).")
     uq.add_argument(
-        "--uq-coef-cov", type=_parse_coef_cov, default='studies', metavar="COV",
+        "--uq-coef-cov", type=_parse_coef_cov, default=None, metavar="COV",
         help=("CoV of the knockdown law's calibration coefficient, usually "
-              "the dominant term. 'studies' is the scatter between the "
+              "the dominant term. 'studies' (default) is the scatter between the "
               "published studies of the validation database (0.45 to 0.68 by "
               "mode), for a laminate without tests of its own. With tests, "
               "give the scatter of your own fit as a fraction (0.10 = 10%%)."))
     uq.add_argument(
-        "--uq-vp-cov", type=float, default=0.10, metavar="COV",
+        "--uq-vp-cov", type=float, default=None, metavar="COV",
         help=("CoV of the measured mean porosity, as a fraction of it "
-              "(0.10 = 10%% of Vp, not 10 percentage points)."))
+              "(0.10, the default, is 10%% of Vp, not 10 percentage points)."))
     uq.add_argument(
-        "--uq-strength-cov", type=float, default=0.05, metavar="COV",
-        help="CoV of each mode's pristine strength, as a fraction (0.05 = 5%%).")
+        "--uq-strength-cov", type=float, default=None, metavar="COV",
+        help="CoV of each mode's pristine strength, as a fraction (default "
+             "0.05, which is 5%%).")
     delam = parser.add_argument_group(
         _group_title("delamination screening (FE)", 'porous_toughness'),
         "Opt-in: an FE solve of the coupon (production mesh, the laminate of "
@@ -765,6 +771,27 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _uq_options(args) -> None:
+    """Fill the ``--uq-...`` options left out with their defaults; ``ValueError``
+    when one is given without ``--uq``."""
+    given = [f"--{name.replace('_', '-')}" for name in _UQ_DEFAULTS
+             if getattr(args, name) is not None]
+    if given and not args.uq:
+        raise ValueError(f"{', '.join(given)} need{'s' if len(given) == 1 else ''} --uq.")
+    for name, default in _UQ_DEFAULTS.items():
+        if getattr(args, name) is None:
+            setattr(args, name, default)
+
+
+def _screened_config(name: str | None, porosity_configs: dict) -> str:
+    """The configuration the delamination screening runs on: ``--delam-config``,
+    else the default, or the run's first when the default is not among them."""
+    if name is not None:
+        return name
+    return _DELAM_DEFAULT_CONFIG if _DELAM_DEFAULT_CONFIG in porosity_configs \
+        else next(iter(porosity_configs))
+
+
 def _configs_with_aspect(args, configs: dict) -> dict:
     """``configs`` with the voids of ``--void-aspect`` where a configuration names
     no shape or the flat one; ``ValueError`` when the option cannot act."""
@@ -773,9 +800,11 @@ def _configs_with_aspect(args, configs: dict) -> dict:
         return configs
     if not (math.isfinite(ratio) and ratio > 0.0):
         raise ValueError(f"--void-aspect must be a finite ratio > 0, got {ratio!r}.")
-    if (args.fe is None and args.fe_uq is None and args.envelope is None
-            and args.progressive is None and args.buckling is None
-            and args.material_cards is None and args.delamination is None):
+    # The analyses that run on every configuration; the screening takes one.
+    every = any(option is not None for option in (
+        args.fe, args.fe_uq, args.envelope, args.progressive, args.buckling,
+        args.material_cards))
+    if not every and args.delamination is None:
         raise ValueError("--void-aspect acts on the FE path: give --fe, --fe-uq, "
                          "--envelope, --progressive, --buckling, --material-cards "
                          "or --delamination.")
@@ -786,6 +815,12 @@ def _configs_with_aspect(args, configs: dict) -> dict:
     if changed == configs:
         raise ValueError("--void-aspect: every configuration of this run names "
                          "another void shape.")
+    if not every:
+        screened = _screened_config(args.delam_config, configs)
+        if screened in configs and changed[screened] == configs[screened]:
+            raise ValueError(f"--void-aspect: the delamination screening runs on "
+                             f"{screened!r}, which names another void shape; choose "
+                             f"another --delam-config.")
     return changed
 
 
@@ -882,6 +917,9 @@ def _open_hole_options(args) -> dict:
                         ('--point-stress-distance', args.point_stress_distance)):
         if value is not None and not (math.isfinite(value) and value > 0.0):
             raise ValueError(f"{flag} must be a positive length in mm, got {value!r}.")
+    if args.point_stress_distance is not None and args.fe is None:
+        raise ValueError("--point-stress-distance adds the point-stress factor of the "
+                         "open-hole coupon to --fe: give --fe compression or tension.")
     energy = args.fiber_fracture_energy
     if energy is not None:
         if args.fe is None:
@@ -1211,10 +1249,12 @@ def _run_fe(loading: str, material, ply_angles, name: str, config: dict,
 
 def _run_buckling(loading: str, material, ply_angles, name: str, config: dict,
                   Vp: float, out_path: Path, *, porosity_degradation: str,
-                  references: dict, quiet_solver: bool = True) -> str:
+                  references: dict, quiet_solver: bool = True,
+                  strength_degradation: str | None = None) -> str:
     """The buckling analysis of a configuration (``--buckling``) on the
     production coupon, with the void-free reference (computed once, kept in
-    ``references``), written to ``out_path``. Returns a one-line summary."""
+    ``references``), written to ``out_path``. The strength rule changes only the
+    failure block of the prebuckling solve. Returns a one-line summary."""
     from .fe import FESolver
     from .mesh import CompositeMesh
     from .pipeline import _default_mesh_resolution
@@ -1229,7 +1269,9 @@ def _run_buckling(loading: str, material, ply_angles, name: str, config: dict,
         def analyse(field):
             mesh = CompositeMesh(field, material, *resolution, ply_angles=ply_angles)
             solver = FESolver(mesh, material, field, ply_angles=ply_angles,
-                              porosity_degradation=porosity_degradation)
+                              porosity_degradation=porosity_degradation,
+                              **({} if strength_degradation is None
+                                 else {'strength_degradation': strength_degradation}))
             return solver.buckling(loading)
 
         key = (loading, porosity_degradation)
@@ -1423,10 +1465,15 @@ def _run_material_cards(fmt: str, material, ply_angles, name: str, config: dict,
                          **({} if strength_degradation is None
                             else {'strength_degradation': strength_degradation}))
     plies = ply_porosities(pf)
-    n_materials = len(set(np.round(plies, 9).tolist()))
+    ids = [0] * len(plies) if pf.ply_stack is None else pf.ply_stack.ply_material_ids.tolist()
+    n_materials = len(set(zip(np.round(plies, 9).tolist(), ids, strict=True)))
+    in_situ = pf.ply_stack is not None and any(
+        m.sigma_2t_in_situ is not None or m.tau_12_in_situ is not None
+        for m in pf.ply_stack.materials)
     return (f"  {name}: {n_materials} material{'s' if n_materials != 1 else ''}, "
             f"ply void content {100.0 * plies.min():.2f} to "
-            f"{100.0 * plies.max():.2f} %\n  Saved: {out_path}")
+            f"{100.0 * plies.max():.2f} %" + (", in-situ strengths" if in_situ else "")
+            + f"\n  Saved: {out_path}")
 
 
 def _durability_options(args, material) -> dict:
@@ -1590,11 +1637,7 @@ def _delamination_screening(options: dict, material, porosity_configs: dict,
     from .pipeline import _default_mesh_resolution
     from .porosity_field import PorosityField
 
-    config = options['config']
-    if config is None:
-        # The default, or the run's first configuration when it is not among them.
-        config = _DELAM_DEFAULT_CONFIG if _DELAM_DEFAULT_CONFIG in porosity_configs \
-            else next(iter(porosity_configs))
+    config = _screened_config(options['config'], porosity_configs)
     if config not in porosity_configs:
         raise ValueError(f"Unknown --delam-config {config!r}; use one of "
                          f"{sorted(porosity_configs)}.")
@@ -1897,6 +1940,7 @@ def main(argv: list[str] | None = None) -> int:
         fe_uq = _fe_uq_options(args)
         open_hole = _open_hole_options(args)
         strength_rule = _strength_option(args)
+        _uq_options(args)
         fe_criterion = _criterion_option(args)
         envelope = _envelope_options(args)
         progressive = _progressive_options(args)
@@ -1911,9 +1955,10 @@ def main(argv: list[str] | None = None) -> int:
                                   delamination=bool(delamination),
                                   durability=bool(durability), fe_uq=bool(fe_uq))
         if args.in_situ is not None:
-            if args.fe is None and not (fe_uq or envelope or progressive):
+            if args.fe is None and args.material_cards is None \
+                    and not (fe_uq or envelope or progressive):
                 raise ValueError("--in-situ acts on the FE path: give --fe, --fe-uq, "
-                                 "--envelope and/or --progressive.")
+                                 "--envelope, --progressive and/or --material-cards.")
             if delamination:
                 raise ValueError("--in-situ does not combine with --delamination.")
         fe_material = material if stack is None else stack
@@ -2160,7 +2205,8 @@ def main(argv: list[str] | None = None) -> int:
                     logger.info("%s", _run_fe_uq(
                         fe_uq, fe_material, ply_angles,
                         name, config, Vp, out_path,
-                        porosity_degradation=degradation, seed=args.seed,
+                        porosity_degradation=degradation,
+                        seed=_UQ_DEFAULT_SEED if args.seed is None else args.seed,
                         quiet_solver=not args.verbose,
                         **({'strength_degradation': strength_rule} if strength_rule else {}),
                         **({'failure_criterion': fe_criterion} if fe_criterion else {}),
@@ -2185,9 +2231,11 @@ def main(argv: list[str] | None = None) -> int:
                             / f"porosity_buckling_{args.buckling}_{name}_{Vp_label}.json")
                 try:
                     logger.info("%s", _run_buckling(
-                        args.buckling, material, ply_angles, name, config, Vp,
+                        args.buckling, fe_material, ply_angles, name, config, Vp,
                         out_path, porosity_degradation=degradation,
-                        references=references, quiet_solver=not args.verbose))
+                        references=references, quiet_solver=not args.verbose,
+                        **({'strength_degradation': strength_rule}
+                           if strength_rule else {})))
                 except (ValueError, OSError) as exc:
                     print(f"ERROR: buckling for Vp={Vp}, {name}: {exc}", file=sys.stderr)
                     return 2
@@ -2261,8 +2309,7 @@ def main(argv: list[str] | None = None) -> int:
                 out_path = output_dir / f"porosity_cards_{name}_{Vp_label}{suffix}"
                 try:
                     logger.info("%s", _run_material_cards(
-                        args.material_cards, material if stack is None else stack,
-                        ply_angles, name, config,
+                        args.material_cards, fe_material, ply_angles, name, config,
                         Vp, out_path, element=element,
                         porosity_degradation=degradation,
                         **({'strength_degradation': strength_rule}

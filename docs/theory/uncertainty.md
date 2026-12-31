@@ -262,7 +262,9 @@ the largest failure index and, with a delamination and toughness data, the
 fracture load factor. It also holds the nominal solve, with the same average
 and no in-plane variation, the statistics and percentiles of each output,
 `probability_below`, the ranking of the inputs, and a JSON export
-({func}`~porosity_fe.save_fe_uncertainty_to_json`, format `porosity-fe.fe-uq`).
+({func}`~porosity_fe.save_fe_uncertainty_to_json`, format `porosity-fe.fe-uq`),
+which records the stiffness and strength rules, the void shape and the
+through-thickness profile it was run with.
 The inputs of a draw are its specimen average `Vp`, its map's peak `Vp_peak`
 and in-plane CoV `Vp_spatial_cov`, and each scattered material field.
 

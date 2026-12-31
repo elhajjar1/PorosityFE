@@ -2018,6 +2018,24 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **Command-line options that were accepted and did nothing** (#279). Nothing changes in a run that uses none of them:
+  - `--in-situ` now reaches `--material-cards`. The cards had the ply's own strengths, without a word: for IM7/8552
+    in `[0/90]_s` a transverse strength of 53 MPa at 3 % voids where the in-situ ones are 67 and 83. `material_cards`
+    takes the laminate of `in_situ_stack`, writes one material per strength and says on each which are in-situ ones.
+  - `--strength-degradation` and `--in-situ` reach the failure block of the `--buckling` files of the same run. The
+    buckling loads do not depend on them.
+  - Refused with a message: `--point-stress-distance` without `--fe`, the `--uq-...` options without `--uq`, and
+    `--void-aspect` when the run's only solve is a delamination screening of a configuration with another shape.
+  - `--fe-uq` without `--seed` takes seed 0, as the app and `--uq` do; every run gave another study.
+- **Results that did not say which stiffness rule or void shape they were computed with** (#280). A missing rule is
+  read as the one before 1.3. No computed number changes:
+  - `FEUncertainty` and its `porosity-fe.fe-uq` file record `porosity_degradation`, `void_shape_radii`,
+    `strength_porosity`, the through-thickness profile (`through_thickness`) and `delta_T`, all read from the solve.
+    `strength_degradation=None` was written as the text `'None'`, which the schema refuses.
+  - `InPlaneResponse.results()`, `RefinementStudy`, `DegradedPly` and `DelaminationOnset` record them too.
+  - `knockdown_decomposition(total=...)` refuses a `total` solved with another stiffness rule, element formulation or
+    void shape: its parts would belong to another model.
+  - The results schema called `'stiffness'` the default strength rule; it is `'empirical'`.
 - **Six more datasets of the May 2026 import against their papers** (letters as in
   `validation/DATASETS.md`). No coefficient and no model result changes.
   - **B** `bowles_1992` holds the 34 panels of NASA TM-103643 with a void content (AS4/PMR-15,

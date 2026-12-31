@@ -40,10 +40,12 @@ from typing import TYPE_CHECKING, Literal
 import numpy as np
 
 from .._types import (
+    _DEFAULT_STRENGTH_DEGRADATION,
     _UNRECORDED_POROSITY_DEGRADATION,
     _UNRECORDED_STRENGTH_DEGRADATION,
     PorosityDegradation,
     StrengthDegradation,
+    recorded_void_shape,
 )
 from ..empirical import Calibration
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION, _check_porosity_degradation
@@ -238,6 +240,11 @@ class DelaminationOnset:
         Rows at least the interior margin from every lateral face.
     shape : tuple of int
         ``(ny + 1, nx + 1)``.
+    porosity_degradation, strength_degradation : str
+        The rules behind :attr:`Zt`, :attr:`S13` and :attr:`S23`: those of the
+        solve unless :func:`delamination_onset` was given others.
+    void_shape_radii : tuple of 3 float, or None
+        The void shape behind them, ``None`` for the stiffness rule's own.
 
     See Also
     --------
@@ -263,6 +270,9 @@ class DelaminationOnset:
     evaluated: np.ndarray
     interior: np.ndarray
     shape: tuple[int, int]
+    porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION
+    strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
+    void_shape_radii: tuple[float, ...] | None = None
 
     def __len__(self) -> int:
         return int(self.node.size)
@@ -361,8 +371,10 @@ class DelaminationOnset:
         Keys: ``criterion``, ``x_avg_mm``, ``Zc_MPa``, ``load_factor_basis``,
         ``max_index``, ``critical_interface``, ``critical_x_mm``,
         ``critical_y_mm``, ``critical_z_mm``, ``onset_load_factor``,
-        ``interior_max_index``, ``interior_onset_load_factor`` and
-        ``interface_max_index`` (a dict keyed by the interface as a string).
+        ``interior_max_index``, ``interior_onset_load_factor``,
+        ``interface_max_index`` (a dict keyed by the interface as a string),
+        ``porosity_degradation``, ``strength_degradation`` and, when a void shape
+        was given, ``void_shape_radii``.
         """
         def num(v: float | None) -> float | None:
             return None if v is None or not math.isfinite(v) else float(v)
@@ -383,6 +395,9 @@ class DelaminationOnset:
             'interior_onset_load_factor': num(self.interior_onset_load_factor),
             'interface_max_index': {
                 str(k): num(v) for k, v in self.interface_max_index().items()},
+            'porosity_degradation': self.porosity_degradation,
+            'strength_degradation': self.strength_degradation,
+            **recorded_void_shape(self.void_shape_radii),
         }
 
 
@@ -1092,4 +1107,7 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
         z=rows['z'], traction=traction, index=index, load_factor=lam,
         Zt=Zt, S13=S13, S23=S23, Vp=vp, evaluated=evaluated,
         interior=_interior_rows(mesh, grid, rows['x'], rows['y'], interior_margin),
-        shape=(grid.ny + 1, grid.nx + 1))
+        shape=(grid.ny + 1, grid.nx + 1),
+        porosity_degradation=porosity_degradation,
+        strength_degradation=strength_degradation,
+        void_shape_radii=None if radii is None else tuple(float(r) for r in radii))

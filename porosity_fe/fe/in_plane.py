@@ -649,6 +649,7 @@ class InPlaneResponse:
             porosity_degradation=self.porosity_degradation,  # type: ignore[arg-type]
             strength_degradation=rule,
             strength_porosity=self.strength_porosity,  # type: ignore[arg-type]
+            void_shape_radii=model.void_shape_radii,  # type: ignore[arg-type]
         )
 
     # ------------------------------------------------------------------

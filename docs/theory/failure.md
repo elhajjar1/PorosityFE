@@ -521,7 +521,8 @@ laminate = in_situ_stack(ply, angles, shear_nonlinearity=2.98e-8)
 # `laminate` in place of `ply` in PorosityField, CompositeMesh and FESolver
 ```
 
-or `porosity-analyze --in-situ 2.98e-8`.
+or `porosity-analyze --in-situ 2.98e-8`. {func}`~porosity_fe.material_cards` takes
+the same laminate, and writes a material for each strength.
 
 **Method.** The slit-crack analysis of the LaRC04 report (its section 3.1,
 after Dvorak and Laws), with

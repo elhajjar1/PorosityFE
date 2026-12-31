@@ -194,7 +194,8 @@ def knockdown_decomposition(
     total : FieldResults, optional
         The solve of ``mesh`` with the same arguments, when it has already
         been run: its :attr:`~porosity_fe.FieldResults.knockdown` is used
-        instead of solving again.
+        instead of solving again. It must have been solved with this
+        ``porosity_degradation``, ``formulation`` and void shape.
 
     Returns
     -------
@@ -205,7 +206,7 @@ def knockdown_decomposition(
     ------
     ValueError
         For ``loading='thermal'``, a ``total`` whose knockdown is not
-        finite, or anything :meth:`FESolver.solve
+        finite or that was solved with other settings, or anything :meth:`FESolver.solve
         <porosity_fe.FESolver.solve>` rejects.
 
     Examples
@@ -233,6 +234,15 @@ def knockdown_decomposition(
     if total is None:
         kd_total = solve(mesh)
     else:
+        # The parts would otherwise be compared with a solve of another model.
+        for name, own in (('porosity_degradation', porosity_degradation),
+                          ('formulation', formulation),
+                          ('void_shape_radii', porosity_field.void_shape_radii)):
+            used = getattr(total, name, own)
+            if used != own:
+                raise ValueError(
+                    f"total was solved with {name}={used!r}, the parts would be with "
+                    f"{own!r}: pass the settings of that solve, or leave total out.")
         kd_total = float(total.knockdown)
         if not math.isfinite(kd_total):
             raise ValueError(

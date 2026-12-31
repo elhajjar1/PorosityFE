@@ -32,6 +32,7 @@ from .._types import (
     FELoadingMode,
     PorosityDegradation,
     StrengthDegradation,
+    recorded_void_shape,
 )
 from ..fracture_specimens import _aligned_multiple
 from ..homogenization import _DEFAULT_POROSITY_DEGRADATION, _check_porosity_degradation
@@ -349,6 +350,9 @@ class RefinementStudy:
     strength_degradation : str
         Rule of the degraded ply strengths of every level (``'stiffness'``
         or ``'empirical'``, :data:`porosity_fe.StrengthDegradation`).
+    void_shape_radii : tuple of 3 float, or None
+        Void shape the porosity field was given; ``None`` when it was given none
+        and the stiffness rule took its own.
     """
 
     loading: str
@@ -366,6 +370,7 @@ class RefinementStudy:
     convergence: dict[str, QuantityConvergence]
     porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION
     strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
+    void_shape_radii: tuple[float, float, float] | None = None
 
     @property
     def resolutions(self) -> tuple[tuple[int, int, int], ...]:
@@ -510,6 +515,7 @@ class RefinementStudy:
             'formulation': self.formulation,
             'porosity_degradation': self.porosity_degradation,
             'strength_degradation': self.strength_degradation,
+            **recorded_void_shape(self.void_shape_radii),
             'failure_criterion': self.failure_criterion,
             'tol': _finite_or_none(self.tol),
             'interior_margin_mm': _finite_or_none(self.interior_margin),
@@ -1260,4 +1266,5 @@ def refinement_study(
         delta_T=None if delta_T is None else float(delta_T),
         levels=tuple(levels), convergence=convergence,
         porosity_degradation=porosity_degradation,
-        strength_degradation=strength_degradation)
+        strength_degradation=strength_degradation,
+        void_shape_radii=field.void_shape_radii)

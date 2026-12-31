@@ -96,7 +96,8 @@ voids, uncalibrated). Without a void shape (`PorosityField(void_shape=None)`, `v
 None`) each rule takes the one it was checked with (`_DEFAULT_VOID_SHAPES`: `'flat'`, 3 to 1, for the
 default, a sphere for the others), so one keyword gives the numbers of an older default: pass
 `None` on, never a sphere. The 3 is a judgement, not a fit. A result or scenario that records none used `'isotropic'`
-(`_types._UNRECORDED_POROSITY_DEGRADATION`): never read it as the default. In `'diluted'` the matrix takes the ply's `Vp`, not
+(`_types._UNRECORDED_POROSITY_DEGRADATION`): never read it as the default, and record the rule, the
+strength rule and the given shape on every new result (`recorded_void_shape`; `tests/test_result_records.py`). In `'diluted'` the matrix takes the ply's `Vp`, not
 the resin's `Vp / (1 - V_f)`: a cell with every fibre meshed
 (`tests/test_void_dilution.py`) says the latter overshoots. Branch on
 `== 'directional'`, never on `!= 'isotropic'`.
@@ -346,7 +347,8 @@ stack by thickness. New per-ply readers must go through the stack, never
 app's Export tab). `degraded_ply` reads the constants from
 `_degraded_composite_stiffness` and the strengths from
 `fe.failure.degraded_strengths`, so the cards follow the FE path; a change
-to either moves them. Abaqus takes compressive limits as negative numbers
+to either moves them. They take the laminate of `in_situ_stack` (one material per
+strength, named on the card) and refuse any other mix of materials. Abaqus takes compressive limits as negative numbers
 and the normalized `f*`; Nastran positive limits and the dimensional `F12`,
 and `MAT9` orders the shears `xy, yz, zx` (`_NASTRAN_VOIGT`).
 
