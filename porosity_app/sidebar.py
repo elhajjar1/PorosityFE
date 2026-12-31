@@ -45,6 +45,7 @@ from .config import (
     _STRENGTH_DEGRADATION_LABELS,
     _THERMAL_OPTIONS,
     _TOUGHNESS_LAW_LABELS,
+    _VOID_ASPECT_DEFAULT,
     _VOID_SHAPES,
     _config_to_key,
     _delta_T_suggestion,
@@ -361,18 +362,20 @@ def _build_strength_degradation_input() -> str:
 
 def _build_porosity_degradation_input(void_shape: str) -> str:
     """FE porosity degradation mapping (``FESolver(porosity_degradation=)``);
-    return its key, ``"diluted"`` (the default), ``"isotropic"`` or
-    ``"directional"``."""
+    return its key, ``"long_voids"`` (the default), ``"diluted"``,
+    ``"isotropic"`` or ``"directional"``."""
     choice = st.selectbox(
         "FE porosity degradation",
         options=list(_POROSITY_DEGRADATION_LABELS),
         format_func=_POROSITY_DEGRADATION_LABELS.__getitem__,
         index=0, key="porosity_degradation",
         help=("How the local porosity degrades the ply stiffness in the FE "
-              "solve. Diluted (default): the voids add to the plies' volume, so "
-              "the same fibres fill less of a thicker laminate, and every "
-              "modulus is that of the porous laminate at its own thickness, as "
-              "a test measures it. Isotropic: the voids replace resin; every "
+              "solve. Long voids (default): they run along the fibres and thicken "
+              "the plies; the flatter they are, the less they cost in the plane "
+              "and the more through the thickness. Every modulus is that of the "
+              "porous laminate at its own thickness, as a test measures it. "
+              "Diluted: the voids sit in the resin between the fibres and thicken "
+              "the plies. Isotropic: the voids replace resin; every "
               "modulus is that at the thickness of the void-free laminate. "
               "Directional: as isotropic, but the matrix keeps its directions, "
               "so flat (penny) voids lie in the ply plane and weaken E33, G13, "
@@ -380,7 +383,7 @@ def _build_porosity_degradation_input(void_shape: str) -> str:
               "in-plane properties (theory pages: Micromechanics, Failure). "
               + research_note("degradation_options", "Directional degradation")),
     )
-    if choice == "diluted":
+    if choice in ("long_voids", "diluted"):
         st.caption(
             "Enter the ply thickness of the porous laminate, voids included. "
             "With that of a void-free one the FE stiffness comes out about 1 % "
@@ -394,8 +397,7 @@ def _build_porosity_degradation_input(void_shape: str) -> str:
         st.caption(
             "Directional degradation is uncalibrated: it has not been checked "
             "against measured out-of-plane constants of porous laminates. FE "
-            "only: the empirical knockdowns and the lamination-theory flexural "
-            "modulus take spherical voids."
+            "only: the empirical knockdowns do not know the void shape."
             + (" Spherical voids give the same results as the isotropic mapping; "
                "it matters for penny and cylindrical voids."
                if void_shape == "spherical" else ""))
@@ -912,11 +914,24 @@ def _build_sidebar_inputs() -> dict | None:
             index=0,
             key="void_shape_select",
             help=(
-                "spherical: equiaxed (AR=1)\n"
-                "cylindrical: prolate (AR=3)\n"
-                "penny: oblate disc (AR=10)"
+                "What sets how much stiffness the voids cost in the FE solve.\n"
+                "flat: long along the fibres, wider than high (3 times by "
+                "default), as micrographs and CT scans mostly show\n"
+                "spherical, cylindrical: as wide as high\n"
+                "penny: 10 times as wide as high"
             ),
         )
+        void_aspect = None
+        if void_shape == "flat":
+            _seed("void_aspect", _VOID_ASPECT_DEFAULT)
+            ratio = float(st.number_input(
+                "Void width over height", min_value=1.0, max_value=50.0, step=0.5,
+                key="void_aspect",
+                help=("From micrographs across the fibres or a CT scan. Flatter voids "
+                      "cost less stiffness in the plane and more through the "
+                      "thickness. Three is about what published laminates show "
+                      "(theory page on micromechanics).")))
+            void_aspect = None if ratio == _VOID_ASPECT_DEFAULT else ratio
 
         st.subheader("Loading")
         loading_mode = st.selectbox(
@@ -1168,6 +1183,7 @@ def _build_sidebar_inputs() -> dict | None:
         "distribution": distribution,
         "cluster_location": cluster_location,
         "void_shape": void_shape,
+        "void_aspect": void_aspect,
         "loading_mode": loading_mode,
         "nx": int(nx),
         "ny": int(ny),

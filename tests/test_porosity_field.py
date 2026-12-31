@@ -113,7 +113,7 @@ class TestPorosityField:
         assert len(Vp) == 50
 
     def test_configs_all_exist(self):
-        assert len(POROSITY_CONFIGS) == 5
+        assert len(POROSITY_CONFIGS) == 6
         for name in ['uniform_spherical', 'uniform_cylindrical',
                       'clustered_midplane', 'clustered_surface', 'interface_penny']:
             assert name in POROSITY_CONFIGS

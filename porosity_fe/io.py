@@ -180,14 +180,14 @@ def _write_json(obj, filename: str | os.PathLike) -> None:
 # fracture_uncertainty=band)``), the band on the fracture load factor from
 # toughness scatter (``FractureLoadFactorBand.summary()``). Also 1.3
 # (delamination plan 1.4, #212), additive: the ``solver`` block of an
-# FE-field export gains ``porosity_degradation`` ('diluted', 'isotropic' or
-# 'directional'); load_results_from_json gives a file without it
+# FE-field export gains ``porosity_degradation`` ('long_voids', 'diluted',
+# 'isotropic' or 'directional'); load_results_from_json gives a file without it
 # 'isotropic', the only mapping before the option existed (not today's
-# default, 'diluted'). The
+# default, 'long_voids'). The
 # same for ``strength_degradation`` ('stiffness' or 'empirical'), the rule
 # of the degraded ply strengths: 'stiffness', the only rule before the
 # option existed, in a file without it (not today's default, 'empirical').
-# ``strength_porosity`` ('ply') joins it, and the envelope and progressive
+# ``strength_porosity`` ('ply') and ``void_shape_radii`` join it, and the envelope and progressive
 # failure blocks, only when it is not the default 'element'.
 JSON_SCHEMA_VERSION = "1.3"
 FORMAT_EMPIRICAL_SWEEP = "porosity-fe.empirical-sweep"
@@ -730,7 +730,7 @@ def load_results_from_json(filename: str | os.PathLike) -> dict:
     written before ``solver.porosity_degradation`` existed is given
     ``'isotropic'``, the only mapping before the option was added (its
     ``solver`` block is created when the file has none); the default is now
-    ``'diluted'``. A file that records the mapping keeps it. A file without
+    ``'long_voids'``. A file that records the mapping keeps it. A file without
     ``solver.strength_degradation`` is given ``'stiffness'``, the rule every
     solve used before the option existed; the default is now
     ``'empirical'``.

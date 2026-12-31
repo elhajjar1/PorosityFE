@@ -473,21 +473,21 @@ def test_predict_strength_runs_for_transverse_tensile():
 # ---------------------------------------------------------------------------
 
 _MAE_BASELINES = {
-    ('aratama_2019', 'transverse_tensile_modulus'): 6.919,
+    ('aratama_2019', 'transverse_tensile_modulus'): 0.734,
     ('aratama_2019', 'transverse_tensile_strength'): 8.499,
     ('bender_2020', 'ilss'): 31.735,
     ('bowles_1992', 'ilss'): 24.341,
-    ('cinquin_2007_qi', 'compression_modulus'): 1.77,
+    ('cinquin_2007_qi', 'compression_modulus'): 2.646,
     ('cinquin_2007_qi', 'compression_strength'): 21.261,
-    ('cinquin_2007_shear', 'shear_modulus'): 6.927,
+    ('cinquin_2007_shear', 'shear_modulus'): 4.614,
     ('cinquin_2007_shear', 'shear_strength'): 14.120,
     ('costa_2001_fabric', 'ilss'): 6.418,
     ('costa_2001_tape', 'ilss'): 17.549,
-    ('elhajjar_2025', 'compression_strength'): 17.41,
-    ('elhajjar_2025', 'tensile_strength'): 8.337,
+    ('elhajjar_2025', 'compression_strength'): 17.412,
+    ('elhajjar_2025', 'tensile_strength'): 8.340,
     ('gagauz_2017_8552', 'ilss'): 22.2,
     ('gagauz_2017_m21', 'ilss'): 35.129,
-    ('ghiorse_1993', 'flexural_modulus'): 16.268,
+    ('ghiorse_1993', 'flexural_modulus'): 16.582,
     ('ghiorse_1993', 'ilss'): 12.186,
     ('goodwin_1997_5h', 'ilss'): 14.462,
     ('goodwin_1997_plain', 'ilss'): 21.622,
@@ -496,39 +496,39 @@ _MAE_BASELINES = {
     ('jeong_1997_tape', 'ilss'): 2.441,
     ('koushyar_2011_hw', 'ilss'): 13.816,
     ('koushyar_2011_rtd', 'ilss'): 9.679,
-    ('liu_2004', 'flexural_modulus'): 21.792,
-    ('liu_2006', 'flexural_modulus'): 16.757,
-    ('liu_2006_ilss', 'ilss'): 12.319,
-    ('liu_2006', 'tensile_modulus'): 2.131,
-    ('liu_2018', 'tensile_modulus'): 3.722,
+    ('liu_2004', 'flexural_modulus'): 22.229,
+    ('liu_2006', 'flexural_modulus'): 16.917,
+    ('liu_2006_ilss', 'ilss'): 12.325,
+    ('liu_2006', 'tensile_modulus'): 2.202,
+    ('liu_2018', 'tensile_modulus'): 3.719,
     ('liu_2018', 'tensile_strength'): 7.368,
-    ('liu_2018', 'transverse_tensile_modulus'): 6.215,
+    ('liu_2018', 'transverse_tensile_modulus'): 0.273,
     ('liu_2018', 'transverse_tensile_strength'): 4.456,
-    ('liu_2018_md', 'tensile_modulus'): 2.721,
+    ('liu_2018_md', 'tensile_modulus'): 2.067,
     ('liu_2018_md', 'tensile_strength'): 6.426,
     ('nettles_2013', 'compression_strength'): 8.927,
-    ('olivier_1995_r922', 'flexural_modulus'): 11.71,
+    ('olivier_1995_r922', 'flexural_modulus'): 11.691,
     ('olivier_1995_r922', 'ilss'): 9.606,
     ('olivier_1995_r922', 'tensile_strength'): 8.699,
     ('olivier_1995_r922', 'transverse_tensile_strength'): 10.360,
     ('olivier_1995_t2h', 'flexural_modulus'): 1.242,
     ('olivier_1995_t2h', 'ilss'): 24.532,
-    ('olivier_1995_t2h', 'tensile_modulus'): 2.858,
+    ('olivier_1995_t2h', 'tensile_modulus'): 2.873,
     ('olivier_1995_t2h', 'tensile_strength'): 16.052,
-    ('olivier_1995_t2h', 'transverse_tensile_modulus'): 11.925,
+    ('olivier_1995_t2h', 'transverse_tensile_modulus'): 4.089,
     ('olivier_1995_t2h', 'transverse_tensile_strength'): 21.510,
     ('olivier_2007_shear', 'shear_strength'): 8.395,
-    ('rojek_2019', 'tensile_modulus'): 0.143,
+    ('rojek_2019', 'tensile_modulus'): 0.743,
     ('rojek_2019', 'tensile_strength'): 11.618,
-    ('saenz_castillo_2019', 'shear_modulus'): 5.179,
+    ('saenz_castillo_2019', 'shear_modulus'): 3.535,
     ('saenz_castillo_2019', 'shear_strength'): 7.042,
-    ('stamopoulos_2016', 'flexural_modulus'): 7.707,
+    ('stamopoulos_2016', 'flexural_modulus'): 7.702,
     ('stamopoulos_2016', 'ilss'): 5.698,
-    ('stamopoulos_2016', 'shear_modulus'): 16.97,
+    ('stamopoulos_2016', 'shear_modulus'): 20.215,
     ('stamopoulos_2016', 'shear_strength'): 1.448,
-    ('stamopoulos_2016', 'transverse_tensile_modulus'): 4.184,
+    ('stamopoulos_2016', 'transverse_tensile_modulus'): 1.730,
     ('stamopoulos_2016', 'transverse_tensile_strength'): 0.440,
-    ('tang_1987', 'flexural_modulus'): 7.034,
+    ('tang_1987', 'flexural_modulus'): 7.021,
     ('tang_1987', 'ilss'): 4.78,
     ('tang_1987', 'tensile_strength'): 4.136,
     ('uhl_1988', 'compression_strength'): 8.655,
@@ -648,9 +648,10 @@ def test_headline_mae_pinned(_all_results):
     # Koushyar 2011; 11.491 / 13.224 over 57 and 405 before the coupons of
     # Elhajjar 2025 were digitized and the two conference papers of Liu et al.;
     # 12.067 / 14.894 before the coefficients of in-plane shear and transverse
-    # tension were lowered from 8.0 and 10.0 to 6.0 and 6.6.
-    assert s['property_weighted_mae'] == pytest.approx(11.082, abs=0.05)
-    assert s['point_weighted_mae'] == pytest.approx(14.358, abs=0.05)
+    # tension were lowered from 8.0 and 10.0 to 6.0 and 6.6; 11.082 / 14.358 before
+    # the voids were taken as long and flat (porosity_degradation='long_voids').
+    assert s['property_weighted_mae'] == pytest.approx(10.720, abs=0.05)
+    assert s['point_weighted_mae'] == pytest.approx(14.129, abs=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -965,5 +966,5 @@ def test_report_has_a_separate_toughness_section(_all_results, tmp_path):
     assert '| russell_street_1982 | G_Ic | mixed | insert | 2 | 14.20 |' in tail
     assert '| russell_street_1982 | G_IIc | initiation | insert | 1 | 33.16 |' in tail
     assert '| vorobyev_2020 | G_Ic | initiation | insert | 2 | 76.29 |' in tail
-    assert 'Property-weighted: **11.08%**' in head
+    assert 'Property-weighted: **10.72%**' in head
     assert 'not an independent validation' in tail

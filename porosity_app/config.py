@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 
-from porosity_fe import MATERIALS, CompositeMesh, MaterialProperties
+from porosity_fe import MATERIALS, VOID_SHAPES, CompositeMesh, MaterialProperties
 from porosity_fe._types import _DEFAULT_STRENGTH_DEGRADATION
 from porosity_fe.empirical import _VP_CALIBRATION_MAX
 from porosity_fe.fracture_specimens import (
@@ -59,9 +59,10 @@ _CFG_KEYS = (
 #: CoVs of the λ_c uncertainty band (``fracture_uq``, one per
 #: :data:`_FRACTURE_UQ_FIELDS` entry; ``None`` for no band); then the FE
 #: porosity degradation mapping (``FESolver(porosity_degradation=)``,
-#: ``"diluted"``, ``"isotropic"`` or ``"directional"``),
+#: ``"long_voids"``, ``"diluted"``, ``"isotropic"`` or ``"directional"``),
 #: and the rule of the FE ply strengths (``FESolver(strength_degradation=)``,
-#: ``"empirical"`` or ``"stiffness"``).
+#: ``"empirical"`` or ``"stiffness"``), and the width over the height of the
+#: ``"flat"`` void shape (``void_aspect``, ``None`` for the preset's 3).
 #: Unlike :data:`_CFG_KEYS`, each enters the cache key only when it differs
 #: from its default, so a config without them keeps the key (and the cached
 #: result) it had before they existed.
@@ -69,7 +70,7 @@ _CFG_OPTIONAL_KEYS = (
     "delamination", "knockdown_split", "G_Ic", "G_IIc", "G_IIIc", "bk_eta",
     "toughness_law", "toughness_b", "onset", "onset_x_avg",
     "crack_length", "mmb_mode_ratio", "fracture_uq", "porosity_degradation",
-    "material", "length", "width", "strength_degradation",
+    "material", "length", "width", "strength_degradation", "void_aspect",
 )
 
 
@@ -98,7 +99,8 @@ _CFG_DEFAULTS = {"thermal_mode": "off", "delta_T": None,
                  "fracture_uq": None,
                  "porosity_degradation": _DEFAULT_POROSITY_DEGRADATION,
                  "material": None, "length": None, "width": None,
-                 "strength_degradation": _DEFAULT_STRENGTH_DEGRADATION}
+                 "strength_degradation": _DEFAULT_STRENGTH_DEGRADATION,
+                 "void_aspect": None}
 
 
 #: In-plane size of the coupon (mm) when ``cfg["length"]`` / ``["width"]``
@@ -114,7 +116,9 @@ _DISTRIBUTION_OPTIONS = {
 }
 
 #: Sidebar void shapes (keys of :data:`porosity_fe.VOID_SHAPES`).
-_VOID_SHAPES = ("spherical", "cylindrical", "penny")
+_VOID_SHAPES = ("flat", "spherical", "cylindrical", "penny")
+#: Width over height of the ``"flat"`` void shape unless the user gives another.
+_VOID_ASPECT_DEFAULT = VOID_SHAPES["flat"][1] / VOID_SHAPES["flat"][2]
 
 
 #: FE failure criteria offered in the sidebar: key -> label.
@@ -130,7 +134,8 @@ _CRITERION_LABELS = {
 #: (``FESolver(porosity_degradation=)``, every value of
 #: :data:`porosity_fe.homogenization.POROSITY_DEGRADATIONS`): key -> label.
 _POROSITY_DEGRADATION_LABELS = {
-    "diluted": "Diluted: voids thicken the plies (default)",
+    "long_voids": "Long voids that thicken the plies (default)",
+    "diluted": "Diluted: voids in the resin that thicken the plies",
     "isotropic": "Isotropic: voids replace resin (default before 1.3)",
     "directional": "Directional: flat voids weaken out of plane (uncalibrated)",
 }
@@ -202,6 +207,21 @@ def _cfg_material(cfg: dict) -> MaterialProperties:
             f"Available presets: {sorted(MATERIALS)}."
         )
     return MATERIALS[name]
+
+
+def _cfg_void_shape(cfg: dict) -> str | tuple[float, float, float]:
+    """The ``void_shape`` of a config's :class:`PorosityField`: the named shape, or
+    the radii of flat voids of the config's own width over height."""
+    ratio = cfg.get("void_aspect")
+    if cfg["void_shape"] != "flat" or ratio is None:
+        return cfg["void_shape"]
+    return (max(10.0, float(ratio)), float(ratio), 1.0)
+
+
+def _void_shape_text(cfg: dict) -> str:
+    """The void shape of a config for a caption."""
+    ratio = cfg.get("void_aspect")
+    return cfg["void_shape"] if ratio is None else f"{cfg['void_shape']} ({ratio:g}:1)"
 
 
 def _cfg_plate(cfg: dict) -> dict:

@@ -12,7 +12,7 @@ Python API (``Vp=0.02``); ``--vp-pct`` takes percent (``--vp-pct 2``).
 porosity-analyze
 ----------------
 
-Runs the empirical analysis over one or more porosity levels and the five
+Runs the empirical analysis over one or more porosity levels and the six
 standard porosity configurations (:data:`porosity_fe.POROSITY_CONFIGS`),
 and writes JSON results; ``--plots`` adds PNG figures and ``--uq`` an
 uncertainty band. Exit code ``0`` on success, ``2`` on invalid input or an
@@ -163,8 +163,10 @@ others the fracture load factor needs ``--toughness`` (N/mm).
 
 ``--porosity-degradation`` says what the voids do to the stiffness of a ply
 (``FESolver(porosity_degradation=)``; see :doc:`theory/micromechanics`). With
-the default, ``diluted``, they thicken it, and ``--t-ply`` is the ply thickness of
-the porous laminate, voids included. ``isotropic``, the default before 1.3.0, is
+the default, ``long_voids``, they are long, run along the fibres and thicken it, and
+``--t-ply`` is the ply thickness of
+the porous laminate, voids included. ``diluted`` puts them in the resin between the
+fibres instead, and thickens the ply too. ``isotropic``, the default before 1.3.0, is
 for the thickness of a void-free one. ``directional`` is opt-in and uncalibrated:
 flat voids (``--delam-config interface_penny``) weaken the out-of-plane
 stiffness and the interlaminar strengths more than the in-plane ones; for
@@ -172,6 +174,12 @@ spherical voids it is ``isotropic``. It applies to every solve of the run and is
 recorded in the ``solver`` block of the JSON. Without ``--delamination`` the run
 is unchanged, and its options are refused (``--porosity-degradation`` is
 also taken by ``--fe``; see :doc:`theory/delamination`).
+
+``--void-aspect RATIO`` is the width of the voids over their height, as seen in a
+section across the fibres (3 without it). It reaches every configuration that does not name
+another void shape, in the solves of ``--fe``, ``--fe-uq``, ``--buckling``,
+``--envelope``, ``--progressive`` and ``--delamination`` and in ``--material-cards``;
+a run without any of them refuses it, because the empirical laws do not know the shape.
 
 ``--delam-growth STEPS`` grows the screening's delamination by node release,
 at most ``STEPS`` steps, each one FE solve of the grown crack
@@ -295,26 +303,26 @@ datasets, one solve per data point of the test each property comes from
 error, overall and for the moduli and the strengths beside the empirical
 pipeline's, and adds an "FE path" section to
 ``validation_detail_report.md``. The headline MAE and the PNG do not
-change. Over the bundled datasets the FE moduli are off by 7.6 %, as
-laminate theory is, and the FE first-ply-failure strengths by 12.8 %, as
-the empirical pipeline's. Both use the same strength coefficients, so
+change. Over the bundled datasets the FE moduli are off by 6.6 %, as
+laminate theory is, and the FE first-ply-failure strengths by 13.0 %, about
+the empirical pipeline's 12.8 %. Both use the same strength coefficients, so
 this shows that the FE path reproduces them and is not an independent check;
 the report says so.
 
 ``--fe-strength stiffness`` (with ``--fe``) runs the FE solver with the
 uncalibrated strength heuristic that was the default before 1.3.0
 (``FESolver(strength_degradation='stiffness')``; :doc:`theory/failure`,
-"Stiffness heuristic"). Its strengths are off by 21.3 %; the moduli do not
+"Stiffness heuristic"). Its strengths are off by 21.2 %; the moduli do not
 change.
 
 ``--fe-criterion`` (with ``--fe``) sets the failure criterion of those
 solves. ``--fe-criterion larc04`` predicts the four
-compression datasets to 13.0 % from the shear law, with no coefficient
+compression datasets to 12.8 % from the shear law, with no coefficient
 fitted to compression data (:doc:`theory/failure`, "LaRC04").
 
 ``--fe-ultimate`` (with ``--fe``) compares the tension, compression and shear
 strengths with the ultimate load of the laminate instead of its
-first-ply-failure load, which takes the tension error from 10.4 % to 9.0 %.
+first-ply-failure load, which takes the tension error from 12.5 % to 9.0 %.
 
 Exit codes: ``0`` when the report was written (datasets that failed to
 load are listed as ``[ERROR]`` in the summary), ``2`` when the datasets

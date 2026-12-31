@@ -205,17 +205,17 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   are labelled illustrative: the released drawing or process
   specification governs.
 - **`validate_porosity --fe`** runs the FE solver against the strength
-  and modulus datasets. The FE moduli are off by 7.6 % on average and the FE
-  first-ply-failure strengths by 12.8 %, as the empirical laws are
+  and modulus datasets. The FE moduli are off by 6.6 % on average and the FE
+  first-ply-failure strengths by 13.0 %, about what the empirical laws are
   whose coefficients they use. The 1.2
-  strength rule is off by 21.3 % (`--fe-strength stiffness`). See
+  strength rule is off by 21.2 % (`--fe-strength stiffness`). See
   {doc}`theory/failure`, "Calibrated strengths", for the limits.
 - **More validation data, and what it says.** Eight strength and modulus datasets
   were added, and those of Bowles 1992, Elhajjar 2025, Jeong 1997, Liu 2006, Liu 2018, Olivier 1995 and Stamopoulos
   2016 read again from the papers; Almeida 1994, Wang 2022, Wen 2023 and Zhang 2025, which have no
   such data, were removed. Bender 2020, Costa 2001, Koushyar 2011 and Liu, Guo and Zhang 2006 add six more on
   interlaminar shear, and Liu, Zhang and Wang 2004 one on bending (32 now). None was used to fit anything. The headline error rises from 6.0 to
-  11.1 %: 7.5 % up to the 5 % voids the laws are calibrated to and 18.9 % beyond. Two files
+  10.7 %: 7.3 % up to the 5 % voids the laws are calibrated to and 17.8 % beyond. Two files
   are still not checked against their papers; the README names them.
   `validate_porosity` prints both, and writes the coefficient each study supports into its
   report. See {doc}`theory/empirical`, "What each study supports".
@@ -257,20 +257,22 @@ the {doc}`changelog`.
   - The production mesh has one element layer per ply.
   - Elements take the ply at their centroid exactly.
 - **`'ilss'`** solves the D2344 short-beam specimen.
-- **Voids thicken the plies.** Every modulus of a porous laminate, from the FE
+- **Voids are long, flat and thicken the plies.** Every modulus of a porous laminate, from the FE
   solver, lamination theory and the material cards, is now that of the laminate at
-  its own thickness, about 1 % lower per 1 % voids. A quasi-isotropic T800/epoxy
-  coupon at 3 % uniform voids keeps 0.960 of its stiffness, not 0.992. **Give the
-  plies the thickness of the porous laminate.** For a void-free thickness, and for the
+  its own thickness, about 1 % lower per 1 % voids along the fibres. A quasi-isotropic T800/epoxy
+  coupon at 3 % uniform voids keeps 0.968 of its stiffness, not 0.992. **Give the
+  plies the thickness of the porous laminate.** The voids run along the fibres and are three times as
+  wide as high unless you say otherwise (`void_shape=`, `--void-aspect`), so they cost more
+  through the thickness than in the plane. For a void-free thickness, and for the
   old numbers, use `porosity_degradation='isotropic'`. The mean error over the
-  measured moduli falls from 6.6 to 5.3 %. See {doc}`theory/micromechanics`,
-  "Diluted fibres".
+  measured moduli falls from 8.1 to 6.6 %. See {doc}`theory/micromechanics`,
+  "Long voids in the ply".
 - **FE strengths fall much further with porosity.** Each ply strength
   now follows the calibrated law of its mode instead of the square root of
   its stiffness retention, so every failure index of a porous model rises
   and every first-ply-failure load falls. A quasi-isotropic T800/epoxy
   coupon at 3 % uniform voids kept 0.99 of its pristine first-ply-failure
-  load in compression and 1.00 in tension; it now keeps 0.80 and 0.86.
+  load in compression and 1.00 in tension; it now keeps 0.81 and 0.83.
   Stiffness, stresses, the knockdown and the fracture results do not depend on
   the rule.
   `strength_degradation='stiffness'` gives the old numbers, exactly. With

@@ -2850,7 +2850,7 @@ class TestIncompatibleModes:
         FESolver.export_results(r, path)
         with open(path, encoding='utf-8') as f:
             assert json.load(f)['solver'] == {'formulation': 'hex8i',
-                                              'porosity_degradation': 'diluted',
+                                              'porosity_degradation': 'long_voids',
                                               'strength_degradation': 'empirical'}
         # FieldResults built directly takes the solver default; an explicit
         # 'hex8' solve is recorded as such.
@@ -2863,7 +2863,7 @@ class TestIncompatibleModes:
         FESolver.export_results(r8, path)
         with open(path, encoding='utf-8') as f:
             assert json.load(f)['solver'] == {'formulation': 'hex8',
-                                              'porosity_degradation': 'diluted',
+                                              'porosity_degradation': 'long_voids',
                                               'strength_degradation': 'empirical'}
 
     def test_assembly_cache_is_keyed_on_formulation(self):

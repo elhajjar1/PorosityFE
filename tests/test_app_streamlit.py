@@ -366,12 +366,12 @@ def test_strength_rule_reaches_the_fe_solve():
     assert result["fe_field"].strength_degradation == "stiffness"
     assert result["fe_field"].knockdown == base["fe_field"].knockdown
     assert result["fe_field"].max_failure_index < base["fe_field"].max_failure_index
-    assert ("FE element formulation: hex8i; porosity degradation: diluted; "
+    assert ("FE element formulation: hex8i; porosity degradation: long_voids; "
             "ply strengths: stiffness heuristic (uncalibrated).") in captions(at)
 
 
 def test_porosity_degradation_reaches_the_fe_solve():
-    """The sidebar's FE porosity degradation (default diluted) reaches the
+    """The sidebar's FE porosity degradation (default long voids) reaches the
     solve and is shown with the element formulation, and the sidebar says
     which ply thickness each choice needs; the directional one is flagged
     uncalibrated, and moot for spherical voids."""
@@ -379,13 +379,13 @@ def test_porosity_degradation_reaches_the_fe_solve():
         return " ".join(c.value for c in at.caption)
 
     at = _fresh_app()
-    assert at.selectbox(key="porosity_degradation").value == "diluted"
+    assert at.selectbox(key="porosity_degradation").value == "long_voids"
     assert "ply thickness of the porous laminate, voids included" in captions(at)
     assert "Directional degradation is uncalibrated" not in captions(at)
     at = _run_small_analysis(at)
     assert not at.exception
-    assert at.session_state["result"]["fe_field"].porosity_degradation == "diluted"
-    assert "FE element formulation: hex8i; porosity degradation: diluted." in captions(at)
+    assert at.session_state["result"]["fe_field"].porosity_degradation == "long_voids"
+    assert "FE element formulation: hex8i; porosity degradation: long_voids." in captions(at)
 
     at.selectbox(key="porosity_degradation").set_value("isotropic").run()
     assert "ply thickness of the void-free laminate" in captions(at)
@@ -393,6 +393,8 @@ def test_porosity_degradation_reaches_the_fe_solve():
 
     at.selectbox(key="porosity_degradation").set_value("directional").run()
     assert "Directional degradation is uncalibrated" in captions(at)
+    assert "Spherical voids give the same results" not in captions(at)
+    _select(at, "Void shape", "spherical")
     assert "Spherical voids give the same results" in captions(at)
     _select(at, "Void shape", "penny")
     assert "Spherical voids give the same results" not in captions(at)
@@ -403,6 +405,22 @@ def test_porosity_degradation_reaches_the_fe_solve():
     assert result["fe_field"].porosity_degradation == "directional"
     assert ("FE element formulation: hex8i; porosity degradation: directional "
             "(uncalibrated).") in captions(at)
+
+
+def test_void_width_over_height():
+    """The ratio belongs to the flat shape and reaches the solve."""
+    at = _fresh_app()
+    assert at.selectbox(key="void_shape_select").value == "flat"
+    assert at.number_input(key="void_aspect").value == 3.0
+    at.number_input(key="void_aspect").set_value(1.5)
+    at = _run_small_analysis(at)
+    assert not at.exception
+    result = at.session_state["result"]
+    assert result["config"]["void_aspect"] == 1.5
+    assert result["fe_field"].void_shape_radii == (10.0, 1.5, 1.0)
+    assert any("flat (1.5:1)" in s.value for s in at.success)
+    _select(at, "Void shape", "penny")
+    assert not any(n.key == "void_aspect" for n in at.number_input)
 
 
 def test_uq_expander_reports_percentiles():

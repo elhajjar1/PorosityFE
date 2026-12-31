@@ -938,14 +938,12 @@ the pristine laminate's is:
 
 | Void field, strength rule | $+N_x$ | $-N_x$ | $+N_{xy}$ |
 |---|---|---|---|
-| Uniform, `strength_degradation='stiffness'` | 1.024 | 0.990 | 1.008 |
-| Uniform | 0.865 | 0.805 | 0.835 |
-| Clustered at the midplane | 0.764 | 0.948 | 0.788 |
+| Uniform, `strength_degradation='stiffness'` | 0.980 | 0.998 | 0.988 |
+| Uniform | 0.828 | 0.812 | 0.819 |
+| Clustered at the midplane | 0.700 | 0.957 | 0.773 |
 
 The first row is the stiffness heuristic, the default before 1.3.0
-({doc}`failure`): the matrix softens more than its strengths fall, so
-under a given load the transverse plies carry less and the first ply
-fails a little *later* than in the pristine laminate. The other two use the
+({doc}`failure`): the ply strengths hardly fall, so neither does the load. The other two use the
 default, calibrated rule. The last row is the distribution at work: the
 clustered voids sit in the 90° plies at the midplane, whose transverse
 cracking is the first failure in tension along $x$.
@@ -976,10 +974,10 @@ maximum stress, $\Delta T = -125$ K:
 
 | | No voids, N/mm | 3 % voids, N/mm | Retention |
 |---|---|---|---|
-| Load alone | 338 | 297 | 0.878 |
-| With the residual stress | 153 | 118 | 0.771 |
+| Load alone | 338 | 282 | 0.835 |
+| With the residual stress | 153 | 102 | 0.671 |
 
-The residual stress across the fibres is 31 MPa without voids and 28 MPa with
+The residual stress across the fibres is 31 MPa without voids and 30 MPa with
 them, against strengths of 57 and 47 MPa.
 
 **Limits.**
@@ -1170,7 +1168,7 @@ with `strength_degradation='stiffness'`, the default before 1.3.0
 ({doc}`failure`), and everything with voids in the verification tables of this page
 with `porosity_degradation='isotropic'`, the default before 1.3.0 too
 ({doc}`micromechanics`). Today's defaults change their level (the compression
-knockdown below is 0.960 with them, not 0.992), not how they converge. T800/epoxy QI (24 plies,
+knockdown below is 0.968 with them, not 0.992), not how they converge. T800/epoxy QI (24 plies,
 $h = 4.39$ mm), midplane-clustered $V_p = 0.03$, `'hex8i'`, Tsai-Wu,
 default study ($n_z = 24$, interior margin 4.39 mm; wall times on a 4-core
 Linux machine). Compression at

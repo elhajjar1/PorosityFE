@@ -64,13 +64,11 @@ VP_MEAN = 0.03
 # Each preserves ``void_volume_fraction = VP_MEAN`` so the specimen-mean
 # Vp matches across all four; only the through-thickness *shape* differs.
 DISTRIBUTIONS = [
-    ("uniform", dict(distribution="uniform", void_shape="spherical")),
+    ("uniform", dict(distribution="uniform")),
     ("clustered (midplane)", dict(distribution="clustered",
-                                  cluster_location="midplane",
-                                  void_shape="spherical")),
+                                  cluster_location="midplane")),
     ("clustered (surface)", dict(distribution="clustered",
-                                 cluster_location="surface",
-                                 void_shape="spherical")),
+                                 cluster_location="surface")),
     ("interface", dict(distribution="interface", void_shape="penny")),
 ]
 

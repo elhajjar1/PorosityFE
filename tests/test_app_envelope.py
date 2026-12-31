@@ -19,7 +19,7 @@ pytestmark = pytest.mark.filterwarnings("ignore:Mesh has .* highly distorted")
 def _cfg(**overrides):
     cfg = {"material_name": "T800_epoxy", "angles": [0.0, 90.0, 90.0, 0.0], "n_plies": 4,
            "t_ply": 0.25, "Vp": 3.0, "distribution": "uniform",
-           "cluster_location": "midplane", "void_shape": "spherical",
+           "cluster_location": "midplane", "void_shape": "flat",
            "loading_mode": "tension", "nx": 10, "ny": 4, "nz": 4}
     cfg.update(overrides)
     return cfg
@@ -59,8 +59,8 @@ def test_the_criterion_and_the_strength_rule_carry_over():
     envelope = app_runners.run_envelope(result, "Nx-Nxy")["envelope"]
     assert envelope.criterion == "hashin" and envelope.plane == ("Nx", "Nxy")
     assert envelope.strength_degradation == "stiffness"
-    # The heuristic hardly moves it, and past the pristine one in places.
-    assert np.all(envelope.retention > 0.9) and envelope.retention.max() > 1.0
+    # The heuristic hardly moves it.
+    assert np.all(envelope.retention > 0.95) and envelope.retention.max() < 1.0
     _, _, caption = app_summaries.envelope_summary(
         {"response": app_runners.run_envelope(result, "Nx-Nxy")["response"],
          "envelope": envelope})

@@ -13,7 +13,7 @@ from ._vp import check_fraction
 from .materials import MaterialProperties
 from .ply_stack import PlyStack, stack_angles
 from .transforms import rotate_stiffness_3d
-from .void_geometry import VOID_SHAPES
+from .void_geometry import VOID_SHAPES, resolve_void_shape
 
 # ============================================================
 # SECTION 7d: MT effective stiffness + LRU cache + composite degradation
@@ -22,8 +22,17 @@ from .void_geometry import VOID_SHAPES
 _MT_CACHE_MAXSIZE = 4096
 
 
+def _checked_void_radii(void_shape_radii: tuple) -> tuple[float, ...]:
+    """``void_shape_radii`` as floats; ``ValueError`` unless three finite ones > 0."""
+    radii = tuple(float(r) for r in void_shape_radii)
+    if len(radii) != 3 or not all(math.isfinite(r) and r > 0.0 for r in radii):
+        raise ValueError(
+            f"void_shape_radii must be three finite radii > 0, got {void_shape_radii!r}.")
+    return radii
+
+
 def _mt_effective_stiffness(C_m: np.ndarray, Vp: float,
-                            void_shape_radii: tuple,
+                            void_shape_radii: tuple | None,
                             nu_m: float) -> np.ndarray:
     """Mori-Tanaka effective stiffness for void inclusions (C_inclusion = 0).
 
@@ -48,7 +57,8 @@ def _mt_effective_stiffness(C_m: np.ndarray, Vp: float,
     Vp : float
         Void volume fraction (0 to 1).
     void_shape_radii : tuple
-        (a1, a2, a3) radii defining void shape for Eshelby tensor.
+        (a1, a2, a3) radii defining void shape for Eshelby tensor; ``None`` is
+        a sphere.
     nu_m : float
         Matrix Poisson's ratio.
 
@@ -70,10 +80,8 @@ def _mt_effective_stiffness(C_m: np.ndarray, Vp: float,
     # Only the radius ratios set the Eshelby tensor: key (and compute) on
     # the radii over the largest, so radii in any unit agree and a small
     # radius is not rounded to zero (a crack).
-    radii = tuple(float(r) for r in void_shape_radii)
-    if len(radii) != 3 or not all(math.isfinite(r) and r > 0.0 for r in radii):
-        raise ValueError(
-            f"void_shape_radii must be three finite radii > 0, got {void_shape_radii!r}.")
+    radii = _checked_void_radii(VOID_SHAPES['spherical'] if void_shape_radii is None
+                                else void_shape_radii)
     scale = max(radii)
     radii_key = tuple(round(r / scale, 12) for r in radii)
     C00 = round(float(C_m[0, 0]), 4)
@@ -234,19 +242,34 @@ def _mt_effective_stiffness_cached(C_m_00: float, C_m_33: float, Vp: float,
 
 #: Porosity degradation mappings accepted by ``porosity_degradation=`` (see
 #: :data:`porosity_fe.PorosityDegradation`), the default first.
-#: ``'isotropic'`` projects the Mori-Tanaka tensor of the porous matrix onto
+#: ``'long_voids'`` takes the ply as one material across its fibres, with long
+#: elliptical voids that add to its volume (:func:`_long_void_factors`). The others
+#: put the voids in the resin: ``'isotropic'`` projects the Mori-Tanaka tensor of the porous matrix onto
 #: an isotropic one before the Halpin-Tsai ratios; ``'diluted'`` does the same
 #: with the voids added to the ply's volume, so that the same fibres fill a
 #: smaller share of it; ``'directional'`` keeps the tensor transversely
 #: isotropic and degrades each ply constant from its own matrix direction.
-POROSITY_DEGRADATIONS: tuple[str, ...] = ('diluted', 'isotropic', 'directional')
+POROSITY_DEGRADATIONS: tuple[str, ...] = ('long_voids', 'diluted', 'isotropic', 'directional')
 
 #: Mapping used when ``porosity_degradation=`` is not given, by
 #: :class:`~porosity_fe.fe.solver.FESolver`, ``GlobalAssembler``,
 #: ``build_element_batch``, ``Hex8Element``, the failure criteria and the
 #: lamination-theory functions alike (``'isotropic'`` before 1.3.0; what a
 #: result that records none used is ``_types._UNRECORDED_POROSITY_DEGRADATION``).
-_DEFAULT_POROSITY_DEGRADATION: PorosityDegradation = 'diluted'
+_DEFAULT_POROSITY_DEGRADATION: PorosityDegradation = 'long_voids'
+
+#: The void shape a mapping takes when none is given (keys of
+#: :data:`~porosity_fe.VOID_SHAPES`): the one it was compared with the measured
+#: moduli with. So one keyword gives the numbers of an older default.
+_DEFAULT_VOID_SHAPES = {'long_voids': 'flat', 'diluted': 'spherical',
+                        'isotropic': 'spherical', 'directional': 'spherical'}
+
+
+def _resolved_void_radii(void_shape_radii: tuple | None, porosity_degradation: str) -> tuple:
+    """``void_shape_radii``, or without any the shape the mapping was checked with."""
+    if void_shape_radii is not None:
+        return void_shape_radii
+    return VOID_SHAPES[_DEFAULT_VOID_SHAPES[porosity_degradation]]
 
 
 def _check_porosity_degradation(porosity_degradation: str) -> str:
@@ -314,13 +337,62 @@ def _directional_matrix_constants(C_eff: np.ndarray, nu_m: float
             nu13 if np.isfinite(nu13) else nu_m)
 
 
-def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
+def _long_void_factors(width_to_height: float, mat: MaterialProperties) -> np.ndarray:
+    """How fast long voids along the fibres raise the ply's compliances.
+
+    The voids are elliptical cylinders, ``width_to_height`` times as wide (in the
+    ply plane) as high. They are wider than the fibres, so the ply around them is one
+    material, and they add to its volume. A void at the fraction ``Vp`` of the
+    porous ply then multiplies the compliance of each constant by
+    ``1 + k Vp / (1 - Vp)`` (Mori-Tanaka for holes, exact for few of them), with
+    ``w`` the width over the height:
+
+    ====  =================================
+    E11   ``1`` (the section the voids take)
+    E22   ``1 + 2 / w``
+    E33   ``1 + 2 w``
+    G23   ``2 G23 (w + 1 / w + 2) / E22``
+    G13   ``1 + w``
+    G12   ``1 + 1 / w``
+    ====  =================================
+
+    Returns
+    -------
+    np.ndarray
+        The six ``k`` in Voigt order (``E11, E22, E33, G23, G13, G12``).
+    """
+    w = float(width_to_height)
+    return np.array([1.0, 1.0 + 2.0 / w, 1.0 + 2.0 * w,
+                     2.0 * mat.G23 * (w + 1.0 / w + 2.0) / mat.E22,
+                     1.0 + w, 1.0 + 1.0 / w])
+
+
+def _long_void_stiffness(Vp: float, void_shape_radii: tuple | None,
+                         mat: MaterialProperties) -> np.ndarray:
+    """The ply with long voids (``porosity_degradation='long_voids'``,
+    :func:`_long_void_factors`) at its own, larger thickness. Of the shape only the
+    width over the height, ``a2 / a3``, enters."""
+    _, a2, a3 = _checked_void_radii(void_shape_radii)
+    x = Vp / (1.0 - Vp)
+    grown = 1.0 + x * _long_void_factors(a2 / a3, mat)
+    S = np.diag(grown / np.array([mat.E11, mat.E22, mat.E33, mat.G23, mat.G13, mat.G12]))
+    # Stress along the fibres sees the lost section alone, so nu12 and nu13 stay.
+    # Across them a hole adds -1 / E22 per void whatever its shape.
+    S[0, 1] = S[1, 0] = -mat.nu12 * grown[0] / mat.E11
+    S[0, 2] = S[2, 0] = -mat.nu13 * grown[0] / mat.E11
+    S[1, 2] = S[2, 1] = -(mat.nu23 + x) / mat.E22
+    return np.linalg.inv(S)
+
+
+def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple | None,
                                   mat: MaterialProperties, *,
                                   porosity_degradation: PorosityDegradation =
                                   _DEFAULT_POROSITY_DEGRADATION) -> np.ndarray:
     """Build porosity-degraded composite stiffness via component-wise micromechanics.
 
-    Rather than applying a single scalar degradation ratio, this function:
+    By default (``'long_voids'``) each constant of the ply loses what long voids
+    along the fibres take from it (:func:`_long_void_stiffness`); no constant of
+    the fibre or the resin enters. With the other mappings this function:
     1. Uses Mori-Tanaka to get degraded matrix constants (E_m*, G_m*, nu_m*)
     2. Re-applies rule-of-mixtures / Halpin-Tsai with the degraded matrix to
        get degradation *ratios* of the composite engineering constants
@@ -334,15 +406,17 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
     ----------
     Vp : float
         Local void volume fraction (0 to 1).
-    void_shape_radii : tuple
-        (a1, a2, a3) for Eshelby tensor, in the ply's material axes: ``a1``
+    void_shape_radii : tuple or None
+        (a1, a2, a3) in the ply's material axes: ``a1``
         along the fibres, ``a2`` transverse in the ply plane, ``a3``
         through the thickness (a penny void lies in the ply plane, a
-        cylindrical one runs along the fibres).
+        cylindrical one runs along the fibres). ``None`` takes the shape the
+        mapping was checked with: three times as wide as high for
+        ``'long_voids'``, a sphere for the others.
     mat : MaterialProperties
         Material with constituent properties (E_f, E_m, V_f, etc.).
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}, optional
-        Keyword-only, default ``'diluted'`` (below). ``'isotropic'`` takes the isotropic
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}, optional
+        Keyword-only, default ``'long_voids'`` (above). ``'isotropic'`` takes the isotropic
         (Voigt-average) projection of the Mori-Tanaka tensor, so one
         ``E_m*``, ``G_m*`` and ``nu_m*`` degrade every ply constant:
         ``E33`` by the ratio of ``E22``, ``G13`` and ``G23`` by that of
@@ -379,6 +453,9 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple,
     if Vp > 0.99:
         return np.zeros((6, 6))
     _check_porosity_degradation(porosity_degradation)
+    void_shape_radii = _resolved_void_radii(void_shape_radii, porosity_degradation)
+    if porosity_degradation == 'long_voids':
+        return _long_void_stiffness(Vp, void_shape_radii, mat)
 
     E_m = mat.matrix_modulus
     nu_m = mat.matrix_poisson
@@ -637,11 +714,11 @@ def _clt_abd_plies(C_plies: Sequence[np.ndarray], ply_angles: Sequence[float],
 
 
 def _stack_abd(stack: PlyStack, ply_angles: Sequence[float] | str, Vp: float | None,
-               porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION
-               ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+               porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
+               radii: tuple | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """CLT ``A``, ``B``, ``D`` of ``stack`` with ``ply_angles`` tiled to it:
-    pristine (``Vp=None``) or every ply degraded by spherical voids ``Vp``."""
-    radii = VOID_SHAPES['spherical']
+    pristine (``Vp=None``) or every ply degraded by voids ``Vp`` of the shape
+    ``radii``."""
     C = [m.get_stiffness_matrix() if Vp is None
          else _degraded_composite_stiffness(Vp, radii, m,
                                             porosity_degradation=porosity_degradation)
@@ -655,7 +732,9 @@ def compute_degraded_clt_moduli(material: MaterialProperties | PlyStack,
                                 Vp: float,
                                 method: str = 'mori_tanaka', *,
                                 porosity_degradation: PorosityDegradation =
-                                _DEFAULT_POROSITY_DEGRADATION) -> dict[str, float]:
+                                _DEFAULT_POROSITY_DEGRADATION,
+                                void_shape: str | Sequence[float] | None = None
+                                ) -> dict[str, float]:
     """Compute effective laminate in-plane moduli (Ex, Ey, Gxy) with porosity.
 
     Uses Mori-Tanaka-degraded ply stiffness via _degraded_composite_stiffness,
@@ -670,25 +749,27 @@ def compute_degraded_clt_moduli(material: MaterialProperties | PlyStack,
     ply_angles : list of float  (degrees)
     Vp : float  void volume fraction in [0, 1] (a percent raises ValueError)
     method : str  ignored (kept for API symmetry); always uses Mori-Tanaka.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
-        ``'diluted'`` gives the moduli that a test on the porous laminate
-        gives, which divides by its own, larger thickness. (The voids are
-        spherical here, for which ``'directional'`` equals ``'isotropic'``.)
+        ``'long_voids'`` (default) and ``'diluted'`` give the moduli that a test on
+        the porous laminate gives, which divides by its own, larger thickness.
+    void_shape : str or three floats, optional
+        Keyword-only; as for :class:`~porosity_fe.PorosityField`. By default the shape
+        the rule was checked with (three times as wide as high for ``'long_voids'``).
 
     Returns
     -------
     dict with keys: 'Ex', 'Ey', 'Gxy' (all in MPa)
     """
     Vp = float(check_fraction(Vp))
+    radii = None if void_shape is None else resolve_void_shape(void_shape)
     if isinstance(material, PlyStack):
-        A_mat, _, _ = _stack_abd(material, ply_angles, Vp, porosity_degradation)
+        A_mat, _, _ = _stack_abd(material, ply_angles, Vp, porosity_degradation, radii)
         h = material.total_thickness
         a_inv = np.linalg.inv(A_mat)
         return {'Ex': float(1.0 / (h * a_inv[0, 0])), 'Ey': float(1.0 / (h * a_inv[1, 1])),
                 'Gxy': float(1.0 / (h * a_inv[2, 2]))}
-    void_shape_radii = VOID_SHAPES['spherical']  # spherical default
-    C_deg = _degraded_composite_stiffness(Vp, void_shape_radii, material,
+    C_deg = _degraded_composite_stiffness(Vp, radii, material,
                                           porosity_degradation=porosity_degradation)
 
     n_plies = len(ply_angles)
@@ -710,7 +791,9 @@ def compute_degraded_clt_flexural_modulus(material: MaterialProperties | PlyStac
                                           Vp: float,
                                           method: str = 'mori_tanaka', *,
                                           porosity_degradation: PorosityDegradation =
-                                          _DEFAULT_POROSITY_DEGRADATION) -> dict[str, float]:
+                                          _DEFAULT_POROSITY_DEGRADATION,
+                                          void_shape: str | Sequence[float] | None = None
+                                          ) -> dict[str, float]:
     """Compute effective laminate flexural modulus Ef_x with porosity.
 
     Uses the CLT D-matrix (bending stiffness) to compute the flexural modulus.
@@ -722,20 +805,21 @@ def compute_degraded_clt_flexural_modulus(material: MaterialProperties | PlyStac
     ply_angles : list of float  (degrees)
     Vp : float  void volume fraction in [0, 1] (a percent raises ValueError)
     method : str  ignored; always uses Mori-Tanaka.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
-        Keyword-only; as for :func:`compute_degraded_clt_moduli`.
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
+    void_shape : str or three floats, optional
+        Keyword-only; both as for :func:`compute_degraded_clt_moduli`.
 
     Returns
     -------
     dict with key: 'Ef_x' (MPa)
     """
     Vp = float(check_fraction(Vp))
+    radii = None if void_shape is None else resolve_void_shape(void_shape)
     if isinstance(material, PlyStack):
-        A_mat, B_mat, D_mat = _stack_abd(material, ply_angles, Vp, porosity_degradation)
+        A_mat, B_mat, D_mat = _stack_abd(material, ply_angles, Vp, porosity_degradation, radii)
         d_star = np.linalg.inv(np.block([[A_mat, B_mat], [B_mat, D_mat]]))[3:, 3:]
         return {'Ef_x': float(12.0 / (material.total_thickness**3 * d_star[0, 0]))}
-    void_shape_radii = VOID_SHAPES['spherical']
-    C_deg = _degraded_composite_stiffness(Vp, void_shape_radii, material,
+    C_deg = _degraded_composite_stiffness(Vp, radii, material,
                                           porosity_degradation=porosity_degradation)
 
     n_plies = len(ply_angles)

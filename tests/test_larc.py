@@ -28,19 +28,20 @@ from porosity_fe import (
 from porosity_fe.fe import failure, larc
 
 T800 = MATERIALS['T800_epoxy']
-SPHERE = (1.0, 1.0, 1.0)
+#: No shape given: the stiffness rule's own.
+SHAPE = None
 _SCHEMA = Path(__file__).resolve().parent.parent / 'validation' / 'schemas' / \
     'porosity_results_schema.json'
 
 
-def _ply(mat=T800, Vp=0.0, rule='stiffness', n=None, mapping='diluted'):
+def _ply(mat=T800, Vp=0.0, rule='stiffness', n=None, mapping='long_voids'):
     """The criterion's properties of ``mat`` at ``Vp``, for ``n`` points."""
     from porosity_fe.homogenization import _degraded_composite_stiffness
     ply = larc.larc04_ply(
         larc.larc04_constants(mat),
-        failure.degraded_strengths(mat, SPHERE, Vp, strength_degradation=rule),
-        _degraded_composite_stiffness(Vp, SPHERE, mat, porosity_degradation=mapping)[5, 5],
-        failure.degraded_interlaminar_strengths(mat, SPHERE, Vp, criterion='larc04',
+        failure.degraded_strengths(mat, SHAPE, Vp, strength_degradation=rule),
+        _degraded_composite_stiffness(Vp, SHAPE, mat, porosity_degradation=mapping)[5, 5],
+        failure.degraded_interlaminar_strengths(mat, SHAPE, Vp, criterion='larc04',
                                                 strength_degradation=rule))
     return ply if n is None else larc.Larc04Ply(*(np.full(n, v) for v in ply))
 
@@ -363,15 +364,14 @@ class TestPorosity:
     def test_the_compression_slope_from_the_shear_law_alone(self, name):
         """The porous compressive strength uses the calibrated *shear*
         coefficient (6.0) and the porous shear modulus only. The slope it
-        gives, 5.2 to 5.7 across the presets, is below the compression
+        gives, 4.5 to 5.6 across the presets, is below the compression
         coefficient in use (6.9) and within one standard deviation of the mean
-        of the compression studies (5.9 ± 3.6). With the shear coefficient of
-        before December 2026 (8.0) it was 6.6 to 7.5."""
+        of the compression studies (5.9 ± 3.6)."""
         mat = MATERIALS[name]
         ply = _ply(mat, 0.03, 'empirical')
         alpha = -math.log(_load_factor([[-1.0, 0, 0, 0, 0, 0]], ply)[0]
                           / mat.sigma_1c) / 0.03
-        assert 5.1 < alpha < 5.8
+        assert 4.5 < alpha < 5.6
         assert Calibration.JUDD_WRIGHT_ALPHA_QI['compression'] == 6.9
 
     def test_no_compression_coefficient_enters(self, monkeypatch):
@@ -380,7 +380,7 @@ class TestPorosity:
         s = _random_states(60, seed=5)
 
         def both():
-            strengths = failure.degraded_strengths(T800, SPHERE, 0.04,
+            strengths = failure.degraded_strengths(T800, SHAPE, 0.04,
                                                    strength_degradation='empirical')
             hashin = failure._point_load_factors(
                 np.array([[-1.0, 0, 0, 0, 0, 0]]), strengths, 'hashin', None, None)
@@ -432,7 +432,7 @@ class TestFEPath:
     def test_the_load_factor_brings_the_index_to_one(self, coupon):
         pf, mesh, fe = coupon
         r = fe.solve('compression', failure_criterion='larc04')
-        args = (mesh.porosity, mesh.elements, MAT4, SPHERE, 'larc04')
+        args = (mesh.porosity, mesh.elements, MAT4, SHAPE, 'larc04')
         fi, _, modes = failure.evaluate_failure(
             r.first_ply_failure_load_factor * r.stress_local, *args)
         assert fi == pytest.approx(1.0, rel=1e-8)
@@ -461,7 +461,7 @@ class TestFEPath:
         nothing but voids does not fail."""
         pf, mesh, fe = coupon
         r = fe.solve('compression', failure_criterion='larc04')
-        args = (r.stress_local, mesh.porosity, mesh.elements, MAT4, SPHERE, 'larc04')
+        args = (r.stress_local, mesh.porosity, mesh.elements, MAT4, SHAPE, 'larc04')
         _, per, _ = failure.evaluate_failure(*args, void_elements=[0, 5])
         assert per[0] == per[5] == 0.0 and per[1] > 0.0
         lam = failure._element_load_factors(*args, void_elements=[0, 5])
@@ -487,7 +487,7 @@ class TestFEPath:
         for i, mat in enumerate(stack.materials):
             sel = mesh.elem_material_ids == i
             _, per, _ = failure.evaluate_failure(
-                r.stress_local[sel], mesh.porosity, mesh.elements[sel], mat, SPHERE, 'larc04')
+                r.stress_local[sel], mesh.porosity, mesh.elements[sel], mat, SHAPE, 'larc04')
             np.testing.assert_allclose(r.per_element_failure_index[sel], per, rtol=1e-12)
         env = fe.failure_envelope(('Nx', 'Ny'), 8)
         assert env.criterion == 'larc04' and np.all(env.load_factors > 0.0)

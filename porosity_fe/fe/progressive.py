@@ -80,7 +80,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
-from .._types import _DEFAULT_STRENGTH_POROSITY, recorded_strength_porosity
+from .._types import _DEFAULT_STRENGTH_POROSITY, recorded_strength_porosity, recorded_void_shape
 from ..homogenization import _degraded_composite_stiffness
 from ..io import (
     _UNITS_PROGRESSIVE_FAILURE,
@@ -258,6 +258,8 @@ class ProgressiveFailure:
         (strain - released_strain)``; zeros without a ``delta_T``.
     failure_criterion, strength_degradation, porosity_degradation, strength_porosity : str
         As in :class:`~porosity_fe.FESolver`.
+    void_shape_radii : tuple of 3 float, or None
+        The void shape the porosity field was given, if any.
     thickness : float
         Laminate thickness (mm).
     residual_modulus : float
@@ -294,6 +296,7 @@ class ProgressiveFailure:
     delta_T: float | None = None
     released_strain: np.ndarray | None = field(default=None, repr=False)
     strength_porosity: str = _DEFAULT_STRENGTH_POROSITY
+    void_shape_radii: tuple[float, float, float] | None = None
 
     @property
     def n_steps(self) -> int:
@@ -376,6 +379,7 @@ class ProgressiveFailure:
             'strength_degradation': self.strength_degradation,
             'porosity_degradation': self.porosity_degradation,
             **recorded_strength_porosity(self.strength_porosity),
+            **recorded_void_shape(self.void_shape_radii),
             'discount': self.discount.to_dict(),
             'matrix_cracking': self.matrix_cracking,
             'max_crack_density': None if self.crack_density is None
@@ -1025,6 +1029,7 @@ def progressive_failure(
             strength_degradation=fe_solver.strength_degradation,
             porosity_degradation=fe_solver.porosity_degradation,
             strength_porosity=fe_solver.strength_porosity,
+            void_shape_radii=fe_solver.porosity_field.void_shape_radii,
             thickness=thickness, pristine=pristine, **found)
 
     plain = not np.any(np.asarray(mesh.porosity, dtype=float) > 0.0) \
@@ -1075,6 +1080,8 @@ class UltimateEnvelope:
         As given to :func:`ultimate_envelope`.
     failure_criterion, strength_degradation, porosity_degradation, strength_porosity : str
         As in :class:`~porosity_fe.FESolver`.
+    void_shape_radii : tuple of 3 float, or None
+        The void shape the porosity field was given, if any.
     thickness : float
         Laminate thickness (mm), to turn a resultant into an average stress.
     """
@@ -1097,6 +1104,7 @@ class UltimateEnvelope:
     matrix_cracking: str = 'discount'
     delta_T: float | None = None
     strength_porosity: str = _DEFAULT_STRENGTH_POROSITY
+    void_shape_radii: tuple[float, float, float] | None = None
 
     def _points(self, factors: np.ndarray) -> np.ndarray:
         return factors[:, None] * _unit(self.angles)
@@ -1165,6 +1173,7 @@ class UltimateEnvelope:
             'strength_degradation': self.strength_degradation,
             'porosity_degradation': self.porosity_degradation,
             **recorded_strength_porosity(self.strength_porosity),
+            **recorded_void_shape(self.void_shape_radii),
             'discount': self.discount.to_dict(),
             'matrix_cracking': self.matrix_cracking,
             'delta_T_K': self.delta_T,
@@ -1286,4 +1295,5 @@ def ultimate_envelope(
         strength_degradation=fe_solver.strength_degradation,
         porosity_degradation=fe_solver.porosity_degradation, thickness=thickness,
         matrix_cracking=matrix_cracking, delta_T=found[0].delta_T,
-        strength_porosity=fe_solver.strength_porosity)
+        strength_porosity=fe_solver.strength_porosity,
+        void_shape_radii=fe_solver.porosity_field.void_shape_radii)

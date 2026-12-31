@@ -56,7 +56,12 @@ from typing import TYPE_CHECKING, Any, Literal
 import numpy as np
 import scipy.sparse
 
-from .._types import _DEFAULT_STRENGTH_POROSITY, StrengthDegradation, recorded_strength_porosity
+from .._types import (
+    _DEFAULT_STRENGTH_POROSITY,
+    StrengthDegradation,
+    recorded_strength_porosity,
+    recorded_void_shape,
+)
 from ..io import (
     _UNITS_FAILURE_ENVELOPE,
     FORMAT_FAILURE_ENVELOPE,
@@ -226,7 +231,7 @@ class _Model:
     mesh: CompositeMesh
     pristine_mesh: CompositeMesh
     laminate: MaterialProperties | PlyStack
-    void_shape_radii: tuple
+    void_shape_radii: tuple | None
     units: _UnitStates
     pristine_units: _UnitStates
     is_pristine: bool
@@ -279,6 +284,8 @@ class FailureEnvelope:
         The failure criterion and the rules behind the strengths.
     strength_porosity : str
         Which void content the strengths read (:data:`porosity_fe.StrengthPorosity`).
+    void_shape_radii : tuple of 3 float, or None
+        The void shape the porosity field was given, if any.
     region : str
         ``'interior'`` or ``'all'``: the elements the first failure is
         taken over.
@@ -315,6 +322,7 @@ class FailureEnvelope:
     residual_failure_index: float | None = None
     pristine_residual_failure_index: float | None = None
     strength_porosity: str = _DEFAULT_STRENGTH_POROSITY
+    void_shape_radii: tuple[float, float, float] | None = None
 
     @property
     def fixed_resultant(self) -> str:
@@ -369,6 +377,7 @@ class FailureEnvelope:
             'strength_degradation': self.strength_degradation,
             'porosity_degradation': self.porosity_degradation,
             **recorded_strength_porosity(self.strength_porosity),
+            **recorded_void_shape(self.void_shape_radii),
             'region': self.region,
             'thickness_mm': float(self.thickness),
             'delta_T_K': self.delta_T,
@@ -890,6 +899,7 @@ class InPlaneResponse:
                                  for k in range(angles.size)),
             axes=axes, criterion=criterion, strength_degradation=rule,
             strength_porosity=self.strength_porosity,
+            void_shape_radii=self._model.void_shape_radii,  # type: ignore[arg-type]
             porosity_degradation=self.porosity_degradation, region=used,
             thickness=self.thickness, delta_T=self.delta_T,
             residual_failure_index=residual_index[0],

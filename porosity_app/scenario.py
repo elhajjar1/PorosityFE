@@ -100,6 +100,7 @@ SCENARIO_INPUTS: dict[str, _Input] = {
     "vp_input": _number(0.1, 25.0),
     "distribution_select": _choice(_DISTRIBUTION_OPTIONS),
     "void_shape_select": _choice(_VOID_SHAPES),
+    "void_aspect": _number(1.0, 50.0),
     "loading_select": _choice(_LOADING_LABELS),
     "criterion_select": _choice(_CRITERION_LABELS),
     "porosity_degradation": _choice(_POROSITY_DEGRADATION_LABELS),

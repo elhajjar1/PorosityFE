@@ -24,7 +24,7 @@ _TOUGHNESS = {"G_Ic": 0.212, "G_IIc": 0.774, "bk_eta": 2.1}
 def _cfg(**overrides):
     cfg = {"material_name": "T800_epoxy", "angles": [0.0, 90.0, 90.0, 0.0], "n_plies": 4,
            "t_ply": 0.25, "Vp": 3.0, "distribution": "clustered",
-           "cluster_location": "surface", "void_shape": "spherical",
+           "cluster_location": "surface", "void_shape": "flat",
            "loading_mode": "compression", "nx": 16, "ny": 8, "nz": 4}
     cfg.update(overrides)
     return cfg

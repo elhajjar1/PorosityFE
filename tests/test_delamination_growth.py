@@ -366,7 +366,7 @@ class TestPorosity:
         clean, porous, stiffness_only = runs
         ratio = porous.critical_load / clean.critical_load
         # Before the band only its softer plies are felt.
-        assert np.all(ratio[:4] > 0.97)
+        assert np.all(ratio[:4] > 0.965)
         assert np.all(ratio[4:] < 0.9)                    # in it
         np.testing.assert_allclose(porous.Vp, [0.0] * 4 + [0.04] * 3)
         assert porous.toughness_uncalibrated and not clean.toughness_uncalibrated

@@ -25,6 +25,7 @@ from .config import (
     _FRACTURE_MODES,
     _cfg_material,
     _cfg_plate,
+    _cfg_void_shape,
     _key_to_config,
 )
 from .summaries import _fmt_value
@@ -143,7 +144,7 @@ def run_convergence_check(cfg: dict, resolutions) -> RefinementStudy:
     """
     material = dataclasses.replace(
         _cfg_material(cfg), t_ply=cfg["t_ply"], n_plies=cfg["n_plies"])
-    pf_kwargs = {"distribution": cfg["distribution"], "void_shape": cfg["void_shape"]}
+    pf_kwargs = {"distribution": cfg["distribution"], "void_shape": _cfg_void_shape(cfg)}
     if cfg["distribution"] == "clustered":
         pf_kwargs["cluster_location"] = cfg["cluster_location"]
     thermal_mode = cfg.get("thermal_mode", "off")

@@ -24,7 +24,7 @@ def _cfg(**overrides) -> dict:
     cfg = {
         "material_name": "T800_epoxy", "angles": [0.0, 90.0, 90.0, 0.0],
         "n_plies": 4, "t_ply": 0.183, "Vp": 3.0, "distribution": "uniform",
-        "cluster_location": "midplane", "void_shape": "spherical",
+        "cluster_location": "midplane", "void_shape": "flat",
         "loading_mode": "compression", "nx": 8, "ny": 4, "nz": 4,
     }
     cfg.update(overrides)
@@ -78,6 +78,26 @@ class TestConfig:
 
 
 class TestRunAnalysis:
+    def test_void_width_over_height(self):
+        """Only the flat shape has one; at the default it stays out of the key."""
+        cfg = _cfg()
+        assert cfg["void_shape"] == "flat"
+        assert app_config._config_to_key({**cfg, "void_aspect": None}) == app_config._config_to_key(cfg)
+        flat = {**cfg, "void_aspect": 1.5}
+        key = app_config._config_to_key(flat)
+        assert key != app_config._config_to_key(cfg)
+        assert app_config._key_to_config(key)["void_aspect"] == 1.5
+        assert app_config._cfg_void_shape(cfg) == "flat"
+        assert app_config._cfg_void_shape(flat) == (10.0, 1.5, 1.0)
+        assert app_config._cfg_void_shape({**flat, "void_aspect": 25.0}) == (25.0, 25.0, 1.0)
+        assert app_config._cfg_void_shape({**flat, "void_shape": "penny"}) == "penny"
+        assert app_config._void_shape_text(flat) == "flat (1.5:1)"
+        runs = [app_runners.run_analysis(c) for c in (cfg, flat)]
+        assert runs[1]["porosity_field"].void_shape_radii == (10.0, 1.5, 1.0)
+        assert runs[1]["fe_field"].void_shape_radii == (10.0, 1.5, 1.0)
+        assert runs[1]["fe_field"].knockdown < runs[0]["fe_field"].knockdown
+        assert runs[1]["empirical"] == runs[0]["empirical"]
+
     def test_custom_material_and_plate_reach_the_solves(self, custom_result, plain_result):
         mesh = custom_result["mesh"]
         assert (mesh.L_x, mesh.L_y) == (80.0, 30.0)

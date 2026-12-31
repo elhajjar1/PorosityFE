@@ -811,7 +811,7 @@ def _stack_onset(stack: PlyStack, interface: np.ndarray, e: np.ndarray,
             np.minimum(side_lam[0], side_lam[1]))
 
 
-def _degraded_rows(material: MaterialProperties, radii: tuple, vp: np.ndarray,
+def _degraded_rows(material: MaterialProperties, radii: tuple | None, vp: np.ndarray,
                    Zc: float | None, *, criterion: str,
                    porosity_degradation: PorosityDegradation =
                    _DEFAULT_POROSITY_DEGRADATION,
@@ -922,7 +922,7 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
     void_shape_radii : tuple, optional
         Void shape of the strength degradation; default that of
         ``mesh.porosity_field``.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}, optional
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}, optional
         Porosity degradation of the strengths (see
         :data:`porosity_fe.PorosityDegradation`). ``None`` (default) takes
         the one the solve used, ``results.porosity_degradation``
@@ -1004,7 +1004,7 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
     grid = _grid(mesh)
     t_ply = float(grid.zs[-1] - grid.zs[0]) / grid.n_plies
     width = t_ply if x_avg is None else _check_length('x_avg', x_avg)
-    radii = tuple(mesh.porosity_field.void_shape_radii) if void_shape_radii is None \
+    radii = mesh.porosity_field.void_shape_radii if void_shape_radii is None \
         else tuple(void_shape_radii)
     layers = _interface_layers(grid, interfaces)
     rows = _assemble_rows(mesh, grid, layers)

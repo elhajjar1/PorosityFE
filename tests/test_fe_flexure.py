@@ -358,10 +358,10 @@ class TestFlexureSolve:
         d_ratio = _clt_flexural_modulus(mesh, 0.05) / _clt_flexural_modulus(mesh0, 0.0)
         for mode in MODES:
             # The compliance knockdown also carries the transverse shear
-            # deflection (a few percent of the total at 32:1), which degrades
+            # deflection (a few percent of the total at 32:1), and G13 degrades
             # faster than the bending stiffness, so it sits slightly lower.
             assert r[mode].knockdown < d_ratio
-            assert r[mode].knockdown == pytest.approx(d_ratio, abs=0.005)
+            assert r[mode].knockdown == pytest.approx(d_ratio, abs=0.007)
             # The shear-corrected modulus ratio follows D closely.
             ef_ratio = r[mode].effective_modulus / r0[mode].effective_modulus
             assert ef_ratio == pytest.approx(d_ratio, abs=0.002)

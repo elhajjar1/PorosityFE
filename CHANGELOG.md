@@ -2593,6 +2593,43 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   `porosity_fe/__init__.py` as the only literal to bump at release.
 
 ### Changed
+- **Voids are long, flat and lie along the fibres by default.** `porosity_degradation='long_voids'` is the new
+  default of `FESolver`, `compute_degraded_clt_moduli`, `compute_degraded_clt_flexural_modulus`, the material cards,
+  the validation run, the command line and the app, in place of `'diluted'` (which only development versions had).
+  A void is wider than the fibres, so it sees the ply as one material; a closed form without any fibre or resin constant
+  gives what each ply constant keeps. The voids still thicken the ply: give the porous laminate's own ply thickness.
+  - **Why.** `'diluted'` was further from the measured stiffness across the fibres than assuming no effect (7.3 against
+    4.2 %), because its estimates take a carbon fibre to be as stiff across as along. The new rule is 1.7 % off there and
+    as good along the fibres. Over the 20 measured moduli 7.7 to 6.6 % (assuming no effect: 9.0 %). Closer: transverse,
+    shear (9.7 to 9.5 %). Slightly further off: the one compressive set (1.8 to 2.6 %) and flexural (11.8 to 11.9 %). Headline 11.08 to
+    10.72 % (7.30 % up to 5 % voids, 17.77 % beyond). Nothing is fitted.
+  - **Where it takes too little off.** The shear modulus: its three sets lost 9.6 % on average, `'diluted'` took 6.2 % off
+    and the new rule 2.6 %. It no longer meets the rule of the Established page, which says so. The transverse modulus now does.
+  - **The width over the height of the voids is an input**: `PorosityField(void_shape=...)`, `--void-aspect`, "Void
+    width over height" in the app. Without it, 3 (`'flat'`, a new `VOID_SHAPES` preset): a judgement from what the
+    papers say of their voids, which hardly moves the in-plane moduli and sets the loss through the thickness. There it gives
+    0.63 at 7.1 % voids, where 0.65 was measured; with the shape of that study's CT scans, 0.72.
+  - **How it was checked.** One void in a homogeneous ply, by finite elements: every constant within 1.3 % at 4 % voids.
+    Cells of 40 fibres meshed one by one, with fibres soft across: within 0.02 on the fibre, transverse and in-plane
+    shear moduli up to 6 % voids, 0.04 on the shear moduli through the thickness (`tests/test_long_voids.py`).
+  - **What moves.** Every stiffness of a porous model. At 3 % voids a T800/epoxy ply keeps 0.951 of `E22` (was 0.893),
+    0.960 of `G12` (0.899), 0.822 of `E33` (0.893) and 0.970 of `E11` as before. An 8-ply quasi-isotropic coupon keeps 0.968 of its
+    stiffness in compression (0.960), a short beam 0.902 (0.919).
+  - **First-ply failure in tension comes earlier**, because the stiffer 90° plies carry more: 0.828 of the pristine load
+    (was 0.861). In compression 0.812 (0.805). The ultimate loads with gripped edges do not move (0.890). FE strengths
+    over the database 12.8 to 13.0 %, of which tension 10.4 to 12.5 % at first-ply failure and 9.0 % as before at the
+    ultimate load. FE moduli 7.6 to 6.6 %. With a cure residual stress voids cost more: the documented AS4 laminate
+    keeps 0.671 of its first-ply load in tension (was 0.771).
+  - **For the old numbers** give `porosity_degradation='diluted'` (or `'isotropic'`) and no void shape: each rule then takes the
+    shape it was checked with, and the FE regression check with it forced passes against the old baseline with a
+    deviation of 0. A `void_shape` you give now counts in the default rule through its width over its height, so
+    `'spherical'` and `'cylindrical'` are voids as wide as high and cost more in the plane than the default.
+  - **Also.** `POROSITY_CONFIGS` starts with `'uniform_flat'`, so a default sweep has six configurations, and the
+    clustered ones no longer name a shape; `--delamination` uses it unless `--delam-config` says otherwise. Results
+    record a given shape (`FieldResults.void_shape_radii`, and `solver.void_shape_radii` in the JSON). The lamination-theory
+    functions take `void_shape=`. The voids of `validate_porosity --fe` take the default shape. The coefficients of
+    thermal expansion of a porous ply are exactly the void-free ones under this rule. The FE regression baseline was regenerated:
+    9,045 of its 15,191 values moved, in every case with voids that did not name another rule.
 - **A wider uncertainty band by default.** `porosity-analyze --uq` and the app's Uncertainty panel scatter the
   coefficient of the law as it scatters between the published studies (0.45 to 0.68 by mode), not by an
   assumed 10 %. The 5 to 95 % band then holds 54 % of the 196 strengths measured up to 5 % voids, was 24 % (75 %

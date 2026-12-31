@@ -126,12 +126,12 @@ class FieldResults:
         Element formulation of the solve, ``'hex8i'`` (default, also for
         callers that construct ``FieldResults`` directly) or ``'hex8'``;
         see :class:`FESolver`.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         Porosity degradation mapping of the solve
         (``FESolver(..., porosity_degradation=...)``; see
-        :data:`porosity_fe.PorosityDegradation`): ``'diluted'`` (default,
+        :data:`porosity_fe.PorosityDegradation`): ``'long_voids'`` (default,
         also for callers that construct ``FieldResults`` directly),
-        ``'isotropic'`` or ``'directional'``. The stiffness, the failure indices and
+        ``'diluted'``, ``'isotropic'`` or ``'directional'``. The stiffness, the failure indices and
         the load factors of the solve follow it, and so does
         :meth:`delamination_onset` unless given another mapping.
     strength_degradation : {'empirical', 'stiffness'}
@@ -151,6 +151,9 @@ class FieldResults:
         Which void content those strengths read
         (``FESolver(..., strength_porosity=...)``; see
         :data:`porosity_fe.StrengthPorosity`).
+    void_shape_radii : tuple of 3 float, or None
+        The void shape the porosity field was given; ``None`` when it was given
+        none, and the stiffness rule took the shape it was checked with.
     delta_T : float or None
         Temperature change from the stress-free state (K) of a thermal
         (``loading='thermal'``) or combined (mechanical with ``delta_T=``)
@@ -345,6 +348,7 @@ class FieldResults:
     porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION
     strength_degradation: StrengthDegradation = _DEFAULT_STRENGTH_DEGRADATION
     strength_porosity: StrengthPorosity = _DEFAULT_STRENGTH_POROSITY
+    void_shape_radii: tuple[float, float, float] | None = None
 
     def __repr__(self) -> str:
         n_nodes = self.displacement.shape[0] if self.displacement is not None else 0
@@ -421,6 +425,7 @@ class FieldResults:
                 'porosity_degradation': self.porosity_degradation,
                 'strength_degradation': self.strength_degradation,
                 'strength_porosity': self.strength_porosity,
+                'void_shape_radii': self.void_shape_radii,
                 'load_factor_basis': self.load_factor_basis,
                 'interior_max_failure_index': self.interior_max_failure_index,
                 'interior_first_ply_failure_load_factor':

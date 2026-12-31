@@ -28,11 +28,16 @@ from ._types import (
     StrengthDegradation,
 )
 from ._vp import check_fraction
-from .homogenization import _DEFAULT_POROSITY_DEGRADATION, _degraded_composite_stiffness
+from .homogenization import (
+    _DEFAULT_POROSITY_DEGRADATION,
+    _check_porosity_degradation,
+    _degraded_composite_stiffness,
+    _resolved_void_radii,
+)
 from .materials import MaterialProperties
 from .ply_stack import PlyStack, as_material
 from .porosity_field import PorosityField
-from .void_geometry import VOID_SHAPES
+from .void_geometry import VOID_SHAPES, resolve_void_shape
 
 CardFormat = Literal['abaqus', 'nastran']
 CardElement = Literal['shell', 'solid']
@@ -69,24 +74,6 @@ _STRENGTH_NOTE_EMPIRICAL = (
     "exp(-alpha Vp), the 'empirical' rule (the default) of the PorosityFE "
     "finite-element path. The coefficients are fitted to laminate coupons up "
     "to 5 % voids; they are no allowables.")
-
-
-def _void_radii(void_shape: Any) -> tuple[float, float, float]:
-    """The Eshelby radii of a named shape or of three radii."""
-    if isinstance(void_shape, str):
-        if void_shape not in VOID_SHAPES:
-            raise ValueError(
-                f"Unknown void_shape {void_shape!r}. Use one of {sorted(VOID_SHAPES)}.")
-        return VOID_SHAPES[void_shape]
-    try:
-        radii = tuple(float(r) for r in void_shape)
-    except (TypeError, ValueError):
-        radii = ()
-    if len(radii) != 3 or not all(np.isfinite(r) and r > 0.0 for r in radii):
-        raise ValueError(
-            f"void_shape must be one of {sorted(VOID_SHAPES)} or three finite "
-            f"radii > 0 (a1, a2, a3); got {void_shape!r}.")
-    return radii  # type: ignore[return-value]
 
 
 @dataclass(frozen=True, eq=False)
@@ -162,7 +149,7 @@ _CONSTANTS = ('E11', 'E22', 'E33', 'G12', 'G13', 'G23', 'nu12', 'nu13', 'nu23')
 
 
 def degraded_ply(material: MaterialProperties, Vp: float, *,
-                 void_shape: str | Sequence[float] = 'spherical',
+                 void_shape: str | Sequence[float] | None = None,
                  porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
                  strengths: Literal['degraded', 'pristine'] = 'degraded',
                  strength_degradation: StrengthDegradation =
@@ -181,10 +168,11 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
         The pristine ply.
     Vp : float
         Void content, a **fraction** in ``[0, 0.99]``.
-    void_shape : str or three floats
-        ``'spherical'`` (default), ``'cylindrical'``, ``'penny'`` or the
-        Eshelby radii ``(a1, a2, a3)``.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    void_shape : str or three floats, optional
+        ``'flat'``, ``'spherical'``, ``'cylindrical'``, ``'penny'`` or the
+        radii ``(a1, a2, a3)``, as for :class:`~porosity_fe.PorosityField`. By default
+        the shape the stiffness rule was checked with.
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         See :data:`~porosity_fe.PorosityDegradation`.
     strengths : {'degraded', 'pristine'}
         ``'degraded'`` (default) scales the strengths as the FE failure
@@ -220,7 +208,7 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
     if strengths not in ('degraded', 'pristine'):
         raise ValueError(
             f"strengths must be 'degraded' or 'pristine'; got {strengths!r}.")
-    radii = _void_radii(void_shape)
+    radii = None if void_shape is None else resolve_void_shape(void_shape)
     C = _degraded_composite_stiffness(vp, radii, material,
                                       porosity_degradation=porosity_degradation)
     S = np.linalg.inv(C)
@@ -363,7 +351,7 @@ def _laminate(material: MaterialProperties, stack: PlyStack | None,
                 f"{material.t_ply} mm: build both from the same laminate.")
         ply_vp = ply_porosities(porosity, at=at)
         radii = porosity.void_shape_radii if void_shape is None \
-            else _void_radii(void_shape)
+            else resolve_void_shape(void_shape)
         shape = 'measured' if porosity.distribution == 'profile' else porosity.distribution
         description = (f"{shape} profile, specimen average "
                        f"Vp = {porosity.Vp:.6g}")
@@ -385,10 +373,11 @@ def _laminate(material: MaterialProperties, stack: PlyStack | None,
                 f"{porosity!r}.")
         vp = float(check_fraction(porosity, 'porosity'))
         ply_vp = np.full(n_plies, vp)
-        radii = _void_radii('spherical' if void_shape is None else void_shape)
+        radii = None if void_shape is None else resolve_void_shape(void_shape)
         description = f"uniform, Vp = {vp:.6g}"
-    shape_name = next((name for name, r in VOID_SHAPES.items() if r == radii),
-                      f"radii {radii}")
+    shown = _resolved_void_radii(radii, _check_porosity_degradation(porosity_degradation))
+    shape_name = next((name for name, r in VOID_SHAPES.items() if r == shown),
+                      f"radii {shown}")
     description += f"; void shape {shape_name}; {porosity_degradation} degradation"
 
     keys = np.round(ply_vp, _VP_GROUP_DECIMALS)
@@ -417,10 +406,12 @@ def _header(material: MaterialProperties, lam: _Laminate, strengths: str,
         f"Porosity: {lam.description}",
         f"Pristine ply: E11 = {material.E11:g}, E22 = {material.E22:g}, "
         f"G12 = {material.G12:g} MPa, nu12 = {material.nu12:g}",
+        "Stiffness: long voids along the fibres in a ply that is one material "
+        "across them" if 'long_voids degradation' in lam.description else
         "Stiffness: Mori-Tanaka voids in the matrix, ply constants by "
         "rule-of-mixtures and Halpin-Tsai ratios",
     ]
-    if 'diluted degradation' in lam.description:
+    if any(f'{rule} degradation' in lam.description for rule in ('long_voids', 'diluted')):
         lines.append("The voids add to the plies' volume: the constants go with the "
                      "thickness of the porous laminate, not of a void-free one")
     lines.append(_STRENGTH_NOTE_EMPIRICAL
@@ -699,7 +690,7 @@ def material_cards(material: MaterialProperties | PlyStack,
         ``'degraded'`` (default): scaled like the FE failure criteria, by
         ``strength_degradation``. ``'pristine'``: the material's own.
         ``'none'``: not written.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         See :data:`~porosity_fe.PorosityDegradation`.
     strength_degradation : {'empirical', 'stiffness'}
         The rule of the ``'degraded'`` strengths

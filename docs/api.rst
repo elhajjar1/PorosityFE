@@ -57,15 +57,17 @@ Materials and porosity
 .. py:data:: VOID_SHAPES
    :type: dict[str, tuple[float, float, float]]
 
-   Named Eshelby shape radii ``(a1, a2, a3)``: ``'spherical'``
+   Named void radii ``(a1, a2, a3)``, along the fibres, across them and through the
+   thickness: ``'flat'`` ``(10, 3, 1)``, ``'spherical'``
    ``(1, 1, 1)``, ``'cylindrical'`` ``(3, 1, 1)`` and ``'penny'``
-   ``(3, 3, 0.3)``. Only the ratios matter.
+   ``(3, 3, 0.3)``. Only the ratios matter, and to the default stiffness rule only
+   ``a2 / a3``.
 
 .. py:data:: POROSITY_CONFIGS
    :type: dict[str, dict]
 
-   The five named porosity configurations the sweeps compare
-   (``'uniform_spherical'``, ``'uniform_cylindrical'``,
+   The six named porosity configurations the sweeps compare
+   (``'uniform_flat'``, ``'uniform_spherical'``, ``'uniform_cylindrical'``,
    ``'clustered_midplane'``, ``'clustered_surface'``,
    ``'interface_penny'``), each a dict of :class:`PorosityField` keyword
    arguments.
@@ -549,11 +551,13 @@ type checkers use them; at run time each function validates its own input.
 
 .. py:data:: PorosityDegradation
 
-   ``'diluted' | 'isotropic' | 'directional'``, how :class:`FESolver`
+   ``'long_voids' | 'diluted' | 'isotropic' | 'directional'``, how :class:`FESolver`
    (``porosity_degradation=``) and the lamination-theory functions turn the
-   local porosity into a degraded ply stiffness. The default ``'diluted'`` is
-   for voids that thicken the ply: the same fibres fill less of it, and the
-   moduli are those of the porous laminate at its own thickness.
+   local porosity into a degraded ply stiffness. The default ``'long_voids'`` is
+   for long voids along the fibres in a ply that is one material across them. They
+   thicken the ply, so the moduli are those of the porous laminate at its own
+   thickness, and their width over their height sets how much is lost in the plane and
+   how much through the thickness. ``'diluted'`` is for voids in the resin that thicken the ply.
    ``'isotropic'``, the default before 1.3.0, is for voids that replace resin.
    Both project the Mori-Tanaka tensor of the porous matrix onto an isotropic
    one. ``'directional'`` is ``'isotropic'`` with the tensor kept transversely

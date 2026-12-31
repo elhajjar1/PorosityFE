@@ -386,8 +386,8 @@ class TestFEThreading:
         from porosity_fe import FESolver, GlobalAssembler
         pf, mesh = _coupon('penny')
         fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, **HEURISTIC)
-        assert fe.porosity_degradation == 'diluted'
-        assert fe.assembler.porosity_degradation == 'diluted'
+        assert fe.porosity_degradation == 'long_voids'
+        assert fe.assembler.porosity_degradation == 'long_voids'
         fe_d = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation='directional', **HEURISTIC)
         assert fe_d.porosity_degradation == 'directional'
         assert fe_d.assembler.create_element(0).porosity_degradation == 'directional'
@@ -593,7 +593,7 @@ class TestFEThreading:
         kw = dict(resolutions=res, ply_angles=LAYUP,
                   porosity_config={'distribution': 'uniform', 'void_shape': 'penny'})
         default = refinement_study(MAT4, 0.03, 'compression', **kw, **HEURISTIC)
-        assert default.porosity_degradation == 'diluted'
+        assert default.porosity_degradation == 'long_voids'
         assert 'porosity_degradation' not in default.summary()
         iso = refinement_study(MAT4, 0.03, 'compression', porosity_degradation='isotropic', **kw, **HEURISTIC)
         d = refinement_study(MAT4, 0.03, 'compression', porosity_degradation='directional', **kw, **HEURISTIC)
@@ -632,7 +632,7 @@ class TestFEThreading:
             'compression', toughness_knockdown=None)
         assert parts.total == pytest.approx(total.knockdown, rel=1e-12)
         knockdown_decomposition(mesh, MAT4, pf, 'compression')
-        assert seen[-3:] == ['diluted'] * 3
+        assert seen[-3:] == ['long_voids'] * 3
         iso = knockdown_decomposition(mesh, MAT4, pf, 'compression',
                                       porosity_degradation='isotropic')
         assert seen[-3:] == ['isotropic'] * 3
@@ -657,7 +657,7 @@ class TestRecordedOnResults:
         from porosity_fe import FESolver, FieldResults, load_results_from_json
         schema = json.loads(_SCHEMA.read_text(encoding='utf-8'))
         pf, mesh = _coupon('penny')
-        for mapping in ('diluted', 'isotropic', 'directional'):
+        for mapping in ('long_voids', 'diluted', 'isotropic', 'directional'):
             fe = FESolver(mesh, MAT4, pf, ply_angles=LAYUP, porosity_degradation=mapping, **HEURISTIC)
             r = fe.solve('compression', failure_criterion='hashin')
             assert r.porosity_degradation == mapping
@@ -668,13 +668,14 @@ class TestRecordedOnResults:
             FESolver.export_results(r, path)
             doc = json.loads(path.read_text(encoding='utf-8'))
             assert doc['solver'] == {'formulation': 'hex8i', 'porosity_degradation': mapping,
-                                     'strength_degradation': 'stiffness'}
+                                     'strength_degradation': 'stiffness',
+                                     'void_shape_radii': [3.0, 3.0, 0.3]}
             jsonschema.validate(doc, schema)
             assert load_results_from_json(path) == doc
         assert dataclasses.replace(r, knockdown=0.5).porosity_degradation == 'directional'
         bare = FieldResults(r.displacement, r.stress_global, r.stress_local,
                             r.strain_global, r.strain_local, 1.0, 1.0)
-        assert bare.porosity_degradation == 'diluted'
+        assert bare.porosity_degradation == 'long_voids'
         doc['solver']['porosity_degradation'] = 'radial'
         with pytest.raises(jsonschema.ValidationError, match="'radial' is not one of"):
             jsonschema.validate(doc, schema)

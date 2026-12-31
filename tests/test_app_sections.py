@@ -51,7 +51,7 @@ _TITLES = {
 def _cfg(**overrides):
     cfg = {"material_name": "AS4_3501_6_epoxy", "angles": [0.0, 90.0, 90.0, 0.0],
            "n_plies": 4, "t_ply": 0.25, "Vp": 3.0, "distribution": "uniform",
-           "cluster_location": "midplane", "void_shape": "spherical",
+           "cluster_location": "midplane", "void_shape": "flat",
            "loading_mode": "tension", "nx": 8, "ny": 4, "nz": 4}
     cfg.update(overrides)
     return cfg
@@ -233,12 +233,18 @@ class TestMethodsBehindTheNumbers:
         assert app_results._research_caption(result) == ""
         assert self._used(result, failure_criterion="larc04") == ["larc04"]
         assert self._used(result, failure_criterion="hashin") == []
-        both = {"porosity_degradation": "directional", "strength_degradation": "stiffness"}
+        both = {"porosity_degradation": "directional", "strength_degradation": "stiffness",
+                "void_shape": "spherical"}
         assert self._used(result, **both) == ["degradation_options"]
-        for key, value in both.items():
-            assert self._used(result, **{key: value}) == ["degradation_options"]
-        # Diluted fibres are part of the established stiffness.
-        assert self._used(result, porosity_degradation="diluted") == []
+        assert self._used(result, porosity_degradation="directional",
+                          void_shape="spherical") == ["degradation_options"]
+        assert self._used(result, strength_degradation="stiffness") == ["degradation_options"]
+        # The older rules are part of the established stiffness, with their own shape.
+        for how in ("diluted", "isotropic"):
+            assert self._used(result, porosity_degradation=how, void_shape="spherical") == []
+        # Another shape than the one a rule was compared with tests with is not.
+        assert self._used(result, void_shape="spherical") == ["porosity_fields"]
+        assert self._used(result, void_aspect=2.0) == ["porosity_fields"]
         scaled = {**result, "layup_scale": {"tension": 1.2, "shear": 1.0}}
         assert self._used(scaled) == ["layup_scaling"]
         # Without an FE solve only the empirical numbers remain.

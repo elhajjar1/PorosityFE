@@ -24,7 +24,7 @@ from porosity_fe.fe import failure
 
 T800 = MATERIALS['T800_epoxy']
 LAYUP = [0, 45, -45, 90]
-SPHERE = (1.0, 1.0, 1.0)
+SHAPE = None  # the default of the stiffness rule
 SCHEMA = json.loads((Path(__file__).resolve().parent.parent / 'validation' / 'schemas'
                      / 'porosity_results_schema.json').read_text())
 
@@ -112,7 +112,7 @@ class TestSolver:
         nodes = np.arange(8)[None]
         expected, factors = [], []
         for e, stress in enumerate(result.stress_local):
-            here = (stress[None], np.full(8, vp[e]), nodes, material, SPHERE, criterion)
+            here = (stress[None], np.full(8, vp[e]), nodes, material, SHAPE, criterion)
             expected.append(failure.evaluate_failure(*here)[1][0])
             factors.append(failure.first_ply_failure_load_factor(*here))
         np.testing.assert_allclose(result.per_element_failure_index, expected, rtol=1e-9)
@@ -147,7 +147,7 @@ class TestSolver:
         vp = _by_hand(mesh)
         expected = [failure.evaluate_failure(
             s[None], np.full(8, vp[e]), np.arange(8)[None],
-            stack.materials[mesh.elem_material_ids[e]], SPHERE, 'max_stress')[1][0]
+            stack.materials[mesh.elem_material_ids[e]], SHAPE, 'max_stress')[1][0]
             for e, s in enumerate(result.stress_local)]
         np.testing.assert_allclose(result.per_element_failure_index, expected, rtol=1e-9)
 

@@ -196,14 +196,19 @@ class FESolver:
         :attr:`FieldResults.formulation` and in the JSON export; the
         stiffness and pristine-reference caches are keyed on it. Unknown
         values raise :class:`ValueError`.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}, optional
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}, optional
         Keyword-only. How the local porosity degrades the ply stiffness and
-        strengths (see :data:`PorosityDegradation`). ``'diluted'`` (default)
-        is for voids that thicken the plies: the same fibres fill
-        ``V_f (1 - Vp)`` of the ply, so ``E11`` falls by ``Vp`` too. The
+        strengths (see :data:`PorosityDegradation`). ``'long_voids'`` (default)
+        takes voids that run along the fibres and are wider than high, in a ply
+        that is one material across its fibres. They thicken the ply, so ``E11``
+        falls by ``Vp``; ``E22`` and ``G12`` fall a little faster, ``E33`` and
+        ``G13`` much faster, by the width over the height of the voids
+        (``PorosityField(void_shape=)``, three by default). The
         mesh is then the porous laminate at its own thickness (give the plies
         theirs, voids included), and the moduli are what a test on it gives
-        (theory page on micromechanics). ``'isotropic'``, the default before
+        (theory page on micromechanics). The others put the voids in the resin
+        between the fibres. ``'diluted'`` thickens the plies too: the same fibres fill
+        ``V_f (1 - Vp)`` of the ply. ``'isotropic'``, the default before
         1.3.0, is the same for voids that replace resin: the moduli at the
         thickness of the void-free laminate. Both project the Mori-Tanaka
         tensor of the porous matrix onto an isotropic one before the
@@ -215,7 +220,7 @@ class FESolver:
         and scales ``Z_t``, ``S_13`` and ``S_23`` by their own stiffness
         ratios relative to the in-plane one (delamination plan 1.4; theory
         pages on micromechanics and failure). For spherical voids, the
-        default shape, those two agree to round-off. For penny voids in the
+        shape these three take when the field is given none, those two agree to round-off. For penny voids in the
         ply plane at ``Vp = 0.03`` (T800/epoxy) the directional mapping
         takes ``E33`` to 0.74 of pristine instead of 0.885, ``G13`` and
         ``G23`` to 0.85 instead of 0.90, ``Z_t`` to 0.80 instead of 0.935
@@ -263,8 +268,8 @@ class FESolver:
         coefficient). ``'stiffness'``, the default before 1.3.0, scales each
         strength by the square root of its stiffness retention, an
         uncalibrated heuristic that loses too little: over the validation
-        database the FE first-ply-failure strengths are off by 21.3 % on
-        average with it and by 12.8 % with ``'empirical'``. The coefficients are fitted to
+        database the FE first-ply-failure strengths are off by 21.2 % on
+        average with it and by 13.0 % with ``'empirical'``. The coefficients are fitted to
         laminate coupons up to 5 % voids; a solve logs a warning when an
         element is beyond that. The stiffness, the stresses and the
         knockdown do not depend on it, so no cache does; :meth:`solve`
@@ -886,6 +891,7 @@ class FESolver:
             porosity_degradation=self.porosity_degradation,
             strength_degradation=strength_rule,
             strength_porosity=self.strength_porosity,
+            void_shape_radii=self.porosity_field.void_shape_radii,
         )
 
     def in_plane(self, *, delta_T: float | None = None,

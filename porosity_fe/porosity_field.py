@@ -12,7 +12,7 @@ from ._vp import check_fraction
 from .materials import MaterialProperties
 from .ply_stack import PlyStack, as_material
 from .porosity_map import PorosityMap
-from .void_geometry import VOID_SHAPES, VoidGeometry
+from .void_geometry import VoidGeometry, resolve_void_shape
 
 # ============================================================
 # SECTION 3: POROSITY FIELD MODEL
@@ -71,6 +71,10 @@ def _stack_interface_normalization(centres: tuple[float, ...], sigmas: tuple[flo
     return mean_val if mean_val > 0 else 1.0
 
 POROSITY_CONFIGS = {
+    'uniform_flat': {
+        'distribution': 'uniform',
+        'void_shape': 'flat',
+    },
     'uniform_spherical': {
         'distribution': 'uniform',
         'void_shape': 'spherical',
@@ -81,12 +85,10 @@ POROSITY_CONFIGS = {
     },
     'clustered_midplane': {
         'distribution': 'clustered',
-        'void_shape': 'spherical',
         'cluster_location': 'midplane',
     },
     'clustered_surface': {
         'distribution': 'clustered',
-        'void_shape': 'spherical',
         'cluster_location': 'surface',
     },
     'interface_penny': {
@@ -156,11 +158,15 @@ class PorosityField:
           :class:`~porosity_fe.PlyStack`, at each of its interfaces with
           ``sigma = 0.35`` times the thinner of the two plies.
     void_shape : str or tuple of 3 float, optional
-        Either a key of :data:`VOID_SHAPES`
-        (``'spherical'``, ``'cylindrical'`` or ``'penny'``) or an
-        explicit ``(a1, a2, a3)`` shape-radii tuple. Used as the Eshelby
-        inclusion shape for the Mori-Tanaka homogenization in
-        :class:`Hex8Element`. Default ``'spherical'``.
+        Either a key of :data:`VOID_SHAPES` (``'flat'``, ``'spherical'``,
+        ``'cylindrical'`` or ``'penny'``) or the radii ``(a1, a2, a3)`` along the
+        fibres, across them in the ply plane and through the thickness: only their
+        ratios matter. It sets how much stiffness the voids cost in the FE path.
+        The default stiffness rule (``porosity_degradation='long_voids'``) reads
+        the width over the height, ``a2 / a3``: give ``(10, 2, 1)`` for voids
+        twice as wide as high. By default (``None``) every rule takes the shape it
+        was compared with tests with: ``'flat'`` (three times as wide as high), or
+        a sphere for the rules from before.
     cluster_location : {'midplane', 'surface', 'quarter'}, optional
         Location of the Gaussian bump for ``distribution='clustered'``,
         expressed as a fraction of ``Lz``. ``'midplane'`` -> ``0.5``,
@@ -207,8 +213,8 @@ class PorosityField:
         measured profile, as given.
     cluster_location : str
         One of ``'midplane'``, ``'surface'``, ``'quarter'``.
-    void_shape_radii : tuple of 3 float
-        Resolved Eshelby ``(a1, a2, a3)`` shape radii.
+    void_shape_radii : tuple of 3 float, or None
+        The radii ``(a1, a2, a3)`` of the void shape; ``None`` when none was given.
     discrete_voids : list of VoidGeometry
         Discrete inclusions (empty list if none were supplied).
     Lz : float
@@ -254,7 +260,7 @@ class PorosityField:
 
     def __init__(self, material: MaterialProperties | PlyStack,
                  void_volume_fraction: float,
-                 distribution: Distribution = 'uniform', void_shape: str | tuple = 'spherical',
+                 distribution: Distribution = 'uniform', void_shape: str | tuple | None = None,
                  cluster_location: ClusterLocation = 'midplane',
                  discrete_voids: list[VoidGeometry] | None = None,
                  seed: int | None = None, *,
@@ -336,25 +342,9 @@ class PorosityField:
                     "non-zero void_volume_fraction over.")
             self.distribution = 'profile'
 
-        # Resolve void shape
-        if isinstance(void_shape, str):
-            if void_shape not in VOID_SHAPES:
-                raise ValueError(
-                    f"Unknown void_shape {void_shape!r}. "
-                    f"Use one of {sorted(VOID_SHAPES)}."
-                )
-            self.void_shape_radii = VOID_SHAPES[void_shape]
-        else:
-            radii = tuple(void_shape)
-            if len(radii) != 3 or not all(
-                    isinstance(r, (int, float, np.integer, np.floating))
-                    and not isinstance(r, bool) and np.isfinite(r) and r > 0
-                    for r in radii):
-                raise ValueError(
-                    f"void_shape must be one of {sorted(VOID_SHAPES)} or three "
-                    f"finite radii > 0 (a1, a2, a3; only their ratios matter), "
-                    f"got {void_shape!r}.")
-            self.void_shape_radii = (float(radii[0]), float(radii[1]), float(radii[2]))
+        # None when no shape was given: the stiffness rule then takes the shape it was
+        # checked with.
+        self.void_shape_radii = None if void_shape is None else resolve_void_shape(void_shape)
 
     def _distributed_porosity(self, z: np.ndarray) -> np.ndarray:
         """Through-thickness distributed porosity profile."""
@@ -549,5 +539,5 @@ class PorosityField:
         mapped = "" if self.in_plane_map is None else f", in_plane_map={self.in_plane_map!r}"
         return (f"PorosityField(Vp={self.Vp:.4f}, "
                 f"distribution='{self.distribution}', "
-                f"void_shape={self.void_shape_radii}, "
+                f"void_shape={'default' if self.void_shape_radii is None else self.void_shape_radii}, "
                 f"n_discrete_voids={len(self.discrete_voids)}{mapped})")

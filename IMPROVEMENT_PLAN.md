@@ -89,12 +89,11 @@ Still open:
 
 - **Smaller FE follow-ups** (work): non-linear shear in LaRC04; the free-edge
   coupon's dependence on the element size; in-situ strengths in the app.
-- **Thermal expansion of a porous ply** (work): with diluted fibres it should rise about 1 % per
-  1 % voids across the fibres; it is held at the void-free value.
 - **Validation data of the May 2026 import** (data): two files are left, H (Ghiorse
   1993) and W (Tang 1987), which need the PDFs.
-- **Transverse modulus with diluted fibres** (decision): 7.3 % off over four sets, further than
-  assuming no effect (4.2 %) and than `'isotropic'` (2.1 %).
+- **The shape of the voids** (data): the default stiffness takes them three times as wide as high (your
+  decision of 2026-12-31: transverse modulus 7.3 to 1.7 % off). Sections across the fibres of the
+  laminates with measured moduli would replace that judgement.
 - **Flexural modulus** (data): the thickness and the fibre content of the porous
   coupons of Tang 1987 and Ghiorse 1993, if the papers give them
   (Olivier 1995, Liu 2006 and Stamopoulos 2016 do not, coupon by coupon); the three cross-ply sets lose more than anything explains.

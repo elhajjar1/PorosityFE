@@ -65,7 +65,7 @@ def _turn(angle):
 
 def _compliance(mat, Vp):
     keep = np.ix_([0, 1, 5], [0, 1, 5])
-    return np.linalg.inv(_degraded_composite_stiffness(Vp, (1.0, 1.0, 1.0), mat))[keep]
+    return np.linalg.inv(_degraded_composite_stiffness(Vp, None, mat))[keep]
 
 
 def _laminate(plies):
@@ -95,7 +95,7 @@ def _path(mat, angles, Vp, direction, dT, discount, tol=1e-7, collapse=0.5):
     plies release."""
     S0, t = _compliance(mat, Vp), mat.t_ply
     Xt, Xc, Yt, Yc, S12, _ = failure.degraded_strengths(
-        mat, (1.0, 1.0, 1.0), Vp, strength_degradation='empirical')
+        mat, None, Vp, strength_degradation='empirical')
     fibre, matrix = np.zeros(len(angles), bool), np.zeros(len(angles), bool)
     n = np.asarray(direction, float) / np.linalg.norm(direction)
     held = peak = 0.0
@@ -242,7 +242,7 @@ class TestResidualState:
         at_failure = total.residual_stress_local \
             + total.first_ply_failure_load_factor * plain.stress_local
         index = failure.evaluate_failure(
-            at_failure, fe.mesh.porosity, fe.mesh.elements, fe.material, (1.0, 1.0, 1.0),
+            at_failure, fe.mesh.porosity, fe.mesh.elements, fe.material, None,
             total.failure_criterion)[0]
         assert index == pytest.approx(1.0, rel=1e-9)
         assert total.first_ply_failure_load_factor < plain.first_ply_failure_load_factor
@@ -450,7 +450,7 @@ class TestProgressive:
                                    delta_T=-120.0, reference=False, load_tolerance=1e-9)
         S, t = _compliance(fe.material, 0.03), fe.material.t_ply
         strength = failure.degraded_strengths(
-            fe.material, (1.0, 1.0, 1.0), 0.03, strength_degradation='empirical')[2]
+            fe.material, None, 0.03, strength_degradation='empirical')[2]
         opening, shear = ply_cracking.transfer_rates(fe.material)
         # Up to the first failure of a 0 degree ply.
         steps = int(np.argmax(r.ply_angle != 90))

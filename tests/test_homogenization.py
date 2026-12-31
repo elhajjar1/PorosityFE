@@ -411,7 +411,8 @@ class TestEshelbyTensorReference:
         results = []
         for radii in [(0.1, 1.0, 1.0), (1.0, 0.1, 1.0), (1.0, 1.0, 0.1)]:
             _mt_effective_stiffness_cached.cache_clear()
-            results.append(_degraded_composite_stiffness(0.04, radii, self.mat))
+            results.append(_degraded_composite_stiffness(
+                0.04, radii, self.mat, porosity_degradation='diluted'))
         atol = 1e-9 * np.max(np.abs(results[0]))
         np.testing.assert_allclose(results[1], results[0], rtol=0, atol=atol)
         np.testing.assert_allclose(results[2], results[0], rtol=0, atol=atol)
@@ -571,15 +572,15 @@ class TestDirectionalDegradation:
         nu13 = (-S[0, 2] / S[0, 0]) / (-S0[0, 2] / S0[0, 0])
         return np.array(moduli), nu12, nu13
 
-    def test_default_is_the_diluted_projection(self):
-        """Not passing the option is the ``'diluted'`` mapping, bit for bit."""
+    def test_default_is_the_long_void_rule(self):
+        """Not passing the option is the ``'long_voids'`` mapping, bit for bit."""
         mat = MATERIALS['T800_epoxy']
         for radii in self.SHAPES:
             for Vp in (0.01, 0.03, 0.1):
                 C = _degraded_composite_stiffness(Vp, radii, mat)
-                C_diluted = _degraded_composite_stiffness(
-                    Vp, radii, mat, porosity_degradation='diluted')
-                np.testing.assert_array_equal(C, C_diluted)
+                C_long = _degraded_composite_stiffness(
+                    Vp, radii, mat, porosity_degradation='long_voids')
+                np.testing.assert_array_equal(C, C_long)
 
     def test_spherical_voids_agree_to_round_off(self):
         """For spheres the Mori-Tanaka tensor is isotropic, so reading its

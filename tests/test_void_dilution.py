@@ -197,9 +197,11 @@ class TestPly:
         assert b.retention['E11'] == pytest.approx(0.97, abs=1e-3)
 
     def test_card_says_which_thickness(self):
-        text = ' '.join(material_cards(PLY, 0.03, ply_angles=[0, 90, 90, 0])
-                        .replace('**', '').split())
-        assert "the constants go with the thickness of the porous laminate" in text
+        for how in ('long_voids', 'diluted'):
+            text = ' '.join(material_cards(PLY, 0.03, ply_angles=[0, 90, 90, 0],
+                                           porosity_degradation=how).replace('**', '').split())
+            assert "the constants go with the thickness of the porous laminate" in text
+            assert ('long voids along the fibres' in text) == (how == 'long_voids')
         assert "porous laminate, not" not in material_cards(
             PLY, 0.03, ply_angles=[0, 90, 90, 0], porosity_degradation='isotropic')
 
@@ -213,14 +215,14 @@ class TestLaminate:
         ply = dataclasses.replace(PLY, n_plies=8)
         field = PorosityField(ply, 0.04)
         mesh = CompositeMesh(field, ply, nx=3, ny=2, nz=8, ply_angles=TestLaminate.ANGLES)
-        return FESolver(mesh, ply, field, ply_angles=TestLaminate.ANGLES)
+        return FESolver(mesh, ply, field, ply_angles=TestLaminate.ANGLES,
+                        porosity_degradation='diluted')
 
     def test_finite_elements_are_lamination_theory(self, solver):
         ply = solver.material
         E = 1.0 / np.linalg.inv(solver.in_plane().stiffness)[0, 0] / (8 * ply.t_ply)
         clt = compute_degraded_clt_moduli(ply, self.ANGLES, 0.04, porosity_degradation='diluted')
         assert E == pytest.approx(clt['Ex'], rel=1e-9)
-        assert clt == compute_degraded_clt_moduli(ply, self.ANGLES, 0.04)
         assert clt['Ex'] < 0.97 * compute_degraded_clt_moduli(
             ply, self.ANGLES, 0.04, porosity_degradation='isotropic')['Ex']
 
@@ -247,8 +249,10 @@ class TestAgainstMeasuredModuli:
     @pytest.fixture(scope='class')
     @staticmethod
     def errors():
-        """Mean error in percent by property: isotropic, diluted, no effect."""
-        runs = [run_all_datasets(porosity_degradation=h) for h in ('isotropic', 'diluted')]
+        """Mean error in percent by property: long voids, isotropic, diluted, no effect."""
+        runs = [run_all_datasets(porosity_degradation=h)
+                for h in ('long_voids', 'isotropic', 'diluted')]
+        assert runs[0] == run_all_datasets()
         found: dict[str, list] = {}
         for name, entries in runs[0].items():
             for prop, entry in entries.items():
@@ -256,17 +260,19 @@ class TestAgainstMeasuredModuli:
                     kept = ~np.asarray(entry['baseline'], dtype=bool)
                     m = np.asarray(entry['experimental'], dtype=float)[kept]
                     found.setdefault(prop, []).append(
-                        [entry['mae'], runs[1][name][prop]['mae'], 100 * np.mean(np.abs(1 - m) / m)])
+                        [run[name][prop]['mae'] for run in runs]
+                        + [100 * np.mean(np.abs(1 - m) / m)])
         return {prop: np.mean(v, axis=0) for prop, v in found.items()}
 
-    @pytest.mark.parametrize('prop, isotropic, diluted, nothing', [
-        ('flexural_modulus', 14.61, 11.79, 14.78), ('tensile_modulus', 3.06, 2.31, 3.47),
-        ('compression_modulus', 7.65, 1.77, 9.10),
-        # Where the matrix carries the load 'isotropic' is the closer of the two, and
-        # across the fibres 'diluted' is further off than assuming no effect.
-        ('transverse_tensile_modulus', 2.11, 7.31, 4.20), ('shear_modulus', 9.13, 9.69, 11.34)])
-    def test_pinned(self, errors, prop, isotropic, diluted, nothing):
-        assert errors[prop] == pytest.approx([isotropic, diluted, nothing], abs=0.006)
+    @pytest.mark.parametrize('prop, expected', [
+        ('flexural_modulus', [11.91, 14.61, 11.79, 14.78]),
+        ('tensile_modulus', [2.32, 3.06, 2.31, 3.47]),
+        ('compression_modulus', [2.65, 7.65, 1.77, 9.10]),
+        # Across the fibres 'diluted' is further off than assuming no effect.
+        ('transverse_tensile_modulus', [1.71, 2.11, 7.31, 4.20]),
+        ('shear_modulus', [9.45, 9.13, 9.69, 11.34])])
+    def test_pinned(self, errors, prop, expected):
+        assert errors[prop] == pytest.approx(expected, abs=0.006)
 
     def test_strengths_are_the_headline_ones(self):
         a, b = (run_all_datasets(porosity_degradation=h) for h in ('isotropic', 'diluted'))

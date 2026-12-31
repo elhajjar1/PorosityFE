@@ -906,9 +906,9 @@ def refinement_study(
         approximate).
     formulation : {'hex8i', 'hex8'}, optional
         Element formulation; ``None`` (default) uses the solver default.
-    porosity_degradation : {'diluted', 'isotropic', 'directional'}
+    porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         Porosity degradation mapping of every level, as
-        :class:`~porosity_fe.FESolver`; default ``'diluted'``. Recorded
+        :class:`~porosity_fe.FESolver`; default ``'long_voids'``. Recorded
         on the study and in :meth:`RefinementStudy.to_dict`.
     strength_degradation : {'empirical', 'stiffness'}
         Keyword-only. Rule of the degraded ply strengths of every level, as

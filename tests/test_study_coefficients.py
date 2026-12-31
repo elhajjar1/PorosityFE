@@ -64,7 +64,7 @@ class TestSplit:
         assert [s['n_entries'] for s in sides] == [57, 40]
         assert [s['n_points'] for s in sides] == [275, 164]
         assert sum(s['n_points'] for s in sides) == va.summarize_mae(results)['n_points']
-        assert [round(s['property_weighted_mae'], 1) for s in sides] == [7.5, 18.9]
+        assert [round(s['property_weighted_mae'], 1) for s in sides] == [7.3, 17.8]
         rows = re.findall(r'^\| (?:Up to 5 % voids|Beyond) \((\d+)\) \| \*\*([\d.]+)%\*\* \| (\d+)'
                           r' \| ([\d.]+)% \| ([\d.]+)% \| ([\d.]+)% \|',
                           (ROOT / 'README.md').read_text(encoding='utf-8'), re.M)
@@ -129,7 +129,7 @@ class TestSplit:
 
     def test_report(self, results):
         lines = '\n'.join(va._range_report_lines(results))
-        assert '- Up to 5 % voids: **7.50%** (n=57 entries, 275 points)' in lines
+        assert '- Up to 5 % voids: **7.30%** (n=57 entries, 275 points)' in lines
         assert '| ilss | 9.12% (17) | 25.33% (16) |' in lines
 
 
