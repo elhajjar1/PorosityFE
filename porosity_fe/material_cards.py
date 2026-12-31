@@ -26,6 +26,7 @@ from ._types import (
     STRENGTH_DEGRADATIONS,
     PorosityDegradation,
     StrengthDegradation,
+    recorded_void_shape,
 )
 from ._vp import check_fraction
 from .homogenization import (
@@ -34,6 +35,7 @@ from .homogenization import (
     _degraded_composite_stiffness,
     _resolved_void_radii,
 )
+from .in_situ import _one_ply_material
 from .materials import MaterialProperties
 from .ply_stack import PlyStack, as_material
 from .porosity_field import PorosityField
@@ -75,6 +77,12 @@ _STRENGTH_NOTE_EMPIRICAL = (
     "finite-element path. The coefficients are fitted to laminate coupons up "
     "to 5 % voids; they are no allowables.")
 
+_IN_SITU_NOTE = (
+    "In-situ strengths: a ply held between others cracks later than on its own. "
+    "They hold for this layup and these ply thicknesses only; each material says "
+    "which of its strengths they are. Voids are given the same share of them as of "
+    "the ply's own, which no test has checked.")
+
 
 @dataclass(frozen=True, eq=False)
 class DegradedPly:
@@ -109,6 +117,11 @@ class DegradedPly:
         the calibrated Judd-Wright law of each strength's mode, or
         ``'stiffness'``, the ``sqrt(stiffness retention)`` heuristic
         (:data:`~porosity_fe.StrengthDegradation`).
+    porosity_degradation : str
+        The rule behind the constants (:data:`~porosity_fe.PorosityDegradation`).
+    void_shape_radii : tuple of 3 float, or None
+        The void shape that was given; ``None`` when none was and the rule took
+        the one it was checked with.
     """
 
     Vp: float
@@ -133,13 +146,17 @@ class DegradedPly:
     retention: dict = field(repr=False)
     stiffness: np.ndarray = field(repr=False)
     strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
+    porosity_degradation: str = _DEFAULT_POROSITY_DEGRADATION
+    void_shape_radii: tuple[float, float, float] | None = None
 
     def to_dict(self) -> dict:
-        """JSON-ready record (the stiffness as nested lists)."""
+        """JSON-ready record (the stiffness as nested lists; ``void_shape_radii``
+        only when a shape was given)."""
         out: dict = {name: getattr(self, name) for name in (
             'Vp', 'E11', 'E22', 'E33', 'G12', 'G13', 'G23', 'nu12', 'nu13',
             'nu23', 'Xt', 'Xc', 'Yt', 'Yc', 'S12', 'S23', 'Zt', 'S13',
-            'strengths', 'strength_degradation')}
+            'strengths', 'strength_degradation', 'porosity_degradation')}
+        out.update(recorded_void_shape(self.void_shape_radii))
         out['retention'] = dict(self.retention)
         out['stiffness'] = self.stiffness.tolist()
         return out
@@ -247,7 +264,8 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
         Zt=None if Zt is None else float(Zt),
         S13=None if S13 is None else float(S13),
         strengths=strengths, retention=retention, stiffness=C,
-        strength_degradation=strength_degradation)
+        strength_degradation=strength_degradation,
+        porosity_degradation=porosity_degradation, void_shape_radii=radii)
 
 
 def ply_porosities(porosity_field: PorosityField, *,
@@ -310,7 +328,8 @@ class _Laminate:
     angles: np.ndarray              # (n_plies,) degrees, bottom ply first
     thicknesses: np.ndarray         # (n_plies,) mm
     ply_material: np.ndarray        # (n_plies,) index into ``plies``
-    plies: tuple[DegradedPly, ...]  # one per distinct void content
+    plies: tuple[DegradedPly, ...]  # one per distinct void content and strengths
+    pristine: tuple[MaterialProperties, ...]  # the void-free ply of each of ``plies``
     description: str                # of the porosity, for the header
     strength_degradation: str = _DEFAULT_STRENGTH_DEGRADATION
 
@@ -380,19 +399,25 @@ def _laminate(material: MaterialProperties, stack: PlyStack | None,
                       f"radii {shown}")
     description += f"; void shape {shape_name}; {porosity_degradation} degradation"
 
-    keys = np.round(ply_vp, _VP_GROUP_DECIMALS)
-    distinct = list(dict.fromkeys(keys.tolist()))
+    # The plies of a stack differ at most in their in-situ strengths, which only
+    # count when strengths are written.
+    materials = (material,) if stack is None else stack.materials
+    ids = [0] * n_plies if stack is None or strengths == 'none' \
+        else stack.ply_material_ids.tolist()
+    keys = list(zip(np.round(ply_vp, _VP_GROUP_DECIMALS).tolist(), ids, strict=True))
+    distinct = list(dict.fromkeys(keys))
     index = {key: i for i, key in enumerate(distinct)}
     ply_strengths = 'pristine' if strengths == 'none' else strengths
     plies = tuple(
-        degraded_ply(material, key, void_shape=radii,
+        degraded_ply(materials[m], vp, void_shape=radii,
                      porosity_degradation=porosity_degradation,  # type: ignore[arg-type]
                      strengths=ply_strengths,                    # type: ignore[arg-type]
                      strength_degradation=strength_degradation)  # type: ignore[arg-type]
-        for key in distinct)
+        for vp, m in distinct)
     return _Laminate(angles=angles, thicknesses=thicknesses,
-                     ply_material=np.array([index[key] for key in keys.tolist()]),
-                     plies=plies, description=description,
+                     ply_material=np.array([index[key] for key in keys]),
+                     plies=plies, pristine=tuple(materials[m] for _, m in distinct),
+                     description=description,
                      strength_degradation=strength_degradation)
 
 
@@ -417,7 +442,19 @@ def _header(material: MaterialProperties, lam: _Laminate, strengths: str,
     lines.append(_STRENGTH_NOTE_EMPIRICAL
                  if strengths == 'degraded' and lam.strength_degradation == 'empirical'
                  else _STRENGTH_NOTES[strengths])
+    if strengths != 'none' and any(_in_situ_note(ply) for ply in lam.pristine):
+        lines.append(_IN_SITU_NOTE)
     return [row for text in lines for row in _wrap(text)]
+
+
+def _in_situ_note(ply: MaterialProperties) -> str:
+    """The in-situ strengths of the void-free ``ply`` beside its own; empty
+    without any."""
+    return ", ".join(
+        f"{name} = {held:.4g} MPa in situ ({own:.4g} for the ply on its own)"
+        for name, held, own in (('Yt', ply.sigma_2t_in_situ, ply.sigma_2t),
+                                ('S12', ply.tau_12_in_situ, ply.tau_12))
+        if held is not None)
 
 
 def _wrap(text: str, width: int = 68) -> list[str]:
@@ -462,11 +499,14 @@ def _abaqus(material: MaterialProperties, lam: _Laminate, *, element: str,
     lines = [f"** {text}" for text in _header(material, lam, strengths, element)]
     names = _material_names(name, len(lam.plies))
     f12 = _normalized_f12(material)
-    for mat_name, ply in zip(names, lam.plies, strict=True):
+    for mat_name, ply, pristine in zip(names, lam.plies, lam.pristine, strict=True):
         lines.append("**")
         lines.append(f"** Vp = {ply.Vp:.6g}: E22 retains "
                      f"{100.0 * ply.retention['E22']:.2f} %, G12 "
                      f"{100.0 * ply.retention['G12']:.2f} %")
+        note = _in_situ_note(pristine) if strengths != 'none' else ''
+        if note:
+            lines.extend(_comment("**", f"Void-free {note}"))
         lines.append(f"*MATERIAL, NAME={mat_name}")
         if element == 'shell':
             lines.append("*ELASTIC, TYPE=LAMINA")
@@ -572,11 +612,14 @@ def _nastran(material: MaterialProperties, lam: _Laminate, *, element: str,
     ids = [int(first_id) + i for i in range(len(lam.plies))]
     f12_normalized = _normalized_f12(material)
     cte = material.cte_vector() if material.has_cte else None
-    for mid, ply in zip(ids, lam.plies, strict=True):
+    for mid, ply, pristine in zip(ids, lam.plies, lam.pristine, strict=True):
         lines.append("$")
         lines.append(f"$ Material {mid}: Vp = {ply.Vp:.6g}, E22 retains "
                      f"{100.0 * ply.retention['E22']:.2f} %, G12 "
                      f"{100.0 * ply.retention['G12']:.2f} %")
+        note = _in_situ_note(pristine) if strengths != 'none' else ''
+        if note:
+            lines.extend(_comment("$", f"Void-free {note}"))
         rho = _ply_density(density, ply)
         if element == 'shell':
             fields: list[Any] = [mid, ply.E11, ply.E22, ply.nu12, ply.G12,
@@ -661,16 +704,18 @@ def material_cards(material: MaterialProperties | PlyStack,
                    at: tuple[float, float] | None = None) -> str:
     """The porosity-degraded plies of a laminate as solver material cards.
 
-    One material is written per distinct ply void content, then the ply
-    table (thickness, angle and material of every ply, bottom ply first).
+    One material is written per distinct ply void content (and in-situ
+    strengths), then the ply table (thickness, angle and material of every ply,
+    bottom ply first).
 
     Parameters
     ----------
     material : MaterialProperties
         The pristine ply; ``n_plies`` and ``t_ply`` give the laminate. A
         :class:`~porosity_fe.PlyStack` of one material gives its plies their
-        own thicknesses (a field must be built from the same stack); one of
-        several materials is refused: write each of its materials' cards.
+        own thicknesses (a field must be built from the same stack), and the
+        stack of :func:`~porosity_fe.in_situ_stack` its in-situ strengths; one
+        of several materials is refused: write each of its materials' cards.
     porosity : float or PorosityField
         A void **fraction** for every ply, or a field: each ply then takes
         the mean of the field's through-thickness profile over it
@@ -742,7 +787,7 @@ def material_cards(material: MaterialProperties | PlyStack,
     """
     stacks = [s for s in (material, getattr(porosity, 'ply_stack', None))
               if isinstance(s, PlyStack)]
-    if any(s.is_hybrid for s in stacks):
+    if any(not _one_ply_material(s) for s in stacks):
         raise TypeError(
             "material_cards writes the plies of one material: for a hybrid "
             "PlyStack, write the cards of each of stack.materials (with its "

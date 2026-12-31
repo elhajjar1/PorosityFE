@@ -52,7 +52,8 @@ The laminate and the scope of a run are options:
   ``stiffness`` is the uncalibrated heuristic that was the default before
   1.3.0 (:doc:`theory/failure`, "Degraded strengths"). Only the failure
   indices, the first-ply-failure load factors and the strengths on a card
-  change; the JSON records the rule (``solver.strength_degradation``, or
+  change (in the ``--buckling`` files of the same run too; a buckling load does
+  not depend on it); the JSON records the rule (``solver.strength_degradation``, or
   ``fe_uq.strength_degradation``), and the summary line names it when it is
   not the default.
 - ``--fe-criterion CRITERION`` sets the failure criterion of ``--fe`` and
@@ -104,8 +105,10 @@ The laminate and the scope of a run are options:
   a cracked ply keeps (default 0.001, an assumption: try 0.2 as well), and
   ``--progressive-cracking density`` works it out from the crack density
   instead. See :doc:`theory/failure`, "Progressive failure".
-- ``--in-situ [BETA]`` uses in-situ strengths in the FE path: a ply held
-  between others cracks later than on its own. The material needs a ``G_Ic``;
+- ``--in-situ [BETA]`` uses in-situ strengths in the FE path and in
+  ``--material-cards``: a ply held between others cracks later than on its own.
+  The cards then have one material per strength, and each says which of its
+  strengths are in-situ ones. The material needs a ``G_Ic``;
   the shear strength is raised only with ``BETA``, the ply's shear
   non-linearity in 1/MPa\ :sup:`3`, and a ``G_IIc``. See
   :doc:`theory/failure`, "In-situ strengths".
@@ -129,7 +132,7 @@ The laminate and the scope of a run are options:
   porosity-degraded ply properties of every analysed configuration at each
   porosity level as solver material cards
   (:func:`~porosity_fe.material_cards`): one material per distinct ply
-  void content, with the ply table, in
+  void content (and in-situ strength, with ``--in-situ``), with the ply table, in
   ``porosity_cards_<config>_<Vp>.inp`` (Abaqus keywords) or ``.bdf``
   (Nastran bulk data). ``--card-element solid`` writes them for solid
   elements (``*ELASTIC, TYPE=ENGINEERING CONSTANTS`` or ``MAT9``) instead
@@ -171,7 +174,8 @@ for the thickness of a void-free one. ``directional`` is opt-in and uncalibrated
 flat voids (``--delam-config interface_penny``) weaken the out-of-plane
 stiffness and the interlaminar strengths more than the in-plane ones; for
 spherical voids it is ``isotropic``. It applies to every solve of the run and is
-recorded in the ``solver`` block of the JSON. Without ``--delamination`` the run
+recorded in the ``solver`` block of the JSON, or in the study's own block
+(``fe_uq``, ``failure_envelope``, ``progressive_failure``). Without ``--delamination`` the run
 is unchanged, and its options are refused (``--porosity-degradation`` is
 also taken by ``--fe``; see :doc:`theory/delamination`).
 
@@ -179,7 +183,8 @@ also taken by ``--fe``; see :doc:`theory/delamination`).
 section across the fibres (3 without it). It reaches every configuration that does not name
 another void shape, in the solves of ``--fe``, ``--fe-uq``, ``--buckling``,
 ``--envelope``, ``--progressive`` and ``--delamination`` and in ``--material-cards``;
-a run without any of them refuses it, because the empirical laws do not know the shape.
+a run without any of them refuses it, because the empirical laws do not know the shape,
+and so does a run whose only solve is a screening of a configuration with another shape.
 
 ``--delam-growth STEPS`` grows the screening's delamination by node release,
 at most ``STEPS`` steps, each one FE solve of the grown crack
@@ -210,13 +215,14 @@ FE solves (default 20) of the production coupon, each with its own seeded
 random in-plane map of void content of the same average
 (:func:`~porosity_fe.fe_porosity_uncertainty`). ``--porosity-cov`` sets the
 point-to-point CoV and ``--correlation-length`` the correlation length (mm).
-Both are required, since they describe the part. ``--seed`` seeds the maps.
+Both are required, since they describe the part. ``--seed`` seeds the maps
+(default 0, so a repeat run gives the same study).
 Each study writes ``porosity_fe_uq_<loading>_<config>_<Vp>.json`` (format
 ``porosity-fe.fe-uq``): the statistics of the stiffness knockdown and the
 first-ply-failure load factors against the uniform field's, and the ranking
 of the inputs that drive them. ``--uq`` results now also rank their scattered
 inputs (``sensitivity``), and the summary line names the input that drives
-each mode's failure stress.
+each mode's failure stress. The ``--uq-...`` options need ``--uq``.
 
 .. code-block:: bash
 
@@ -228,7 +234,7 @@ each mode's failure stress.
 (:meth:`~porosity_fe.CompositeMesh.for_open_hole`; ``--open-hole-width``,
 default 36 mm, three widths long). The FE JSON gains an ``open_hole`` block,
 and the summary line gives the stress concentration against Lekhnitskii's
-orthotropic plate with Tan's finite-width correction. With
+orthotropic plate with Tan's finite-width correction. With ``--fe`` and
 ``--point-stress-distance D0`` (mm, the material's, no default) the block and
 the line add the Whitney-Nuismer point-stress factor (see :doc:`theory/fe`,
 "Open-hole coupons"). ``--fiber-fracture-energy G`` (N/mm, in the sense of the

@@ -873,6 +873,16 @@ class TestCLIUncertainty:
         assert rc == 2
         assert '--uq-samples' in capsys.readouterr().err
 
+    @pytest.mark.parametrize('argv, message', [
+        (['--uq-samples', '50'], '--uq-samples needs --uq.'),
+        (['--uq-coef-cov', '0.1'], '--uq-coef-cov needs --uq.'),
+        (['--uq-vp-cov', '0', '--uq-strength-cov', '0.1'],
+         '--uq-vp-cov, --uq-strength-cov need --uq.')])
+    def test_options_need_uq(self, tmp_path, capsys, argv, message):
+        with pytest.raises(SystemExit) as exc:
+            porosity_fe_analysis.main(['--vp', '0.03', '--output-dir', str(tmp_path), *argv])
+        assert exc.value.code == 2 and message in capsys.readouterr().err
+
 
 class TestAppliedStressIsInert:
     """IMPROVEMENT_PLAN 4.7: --applied-stress warns that it does nothing."""
@@ -1444,11 +1454,34 @@ class TestVoidAspectOption:
 
     @pytest.mark.parametrize('extra, words', [
         ((), 'acts on the FE path'),
-        (('--fe', 'shear', '--configs', 'interface_penny'), 'names another void shape')])
+        (('--fe', 'shear', '--configs', 'interface_penny'), 'names another void shape'),
+        (('--delamination', 'strip:1:15:35', '--delam-config', 'interface_penny'),
+         "the delamination screening runs on 'interface_penny', which names another void shape"),
+        (('--delamination', 'strip:1:15:35', '--configs', 'interface_penny', 'uniform_flat',
+          '--delam-config', 'interface_penny'), 'choose another --delam-config')])
     def test_refused_where_it_cannot_act(self, extra, words, tmp_path, capsys):
         with pytest.raises(SystemExit) as exc:
             self._run(tmp_path, '--void-aspect', '2', *extra)
         assert exc.value.code == 2 and words in ' '.join(capsys.readouterr().err.split())
+
+    def test_acts_on_the_screened_configuration(self, small_material, tmp_path, monkeypatch):
+        """The screening's own configuration counts, and an analysis of the others
+        gives the option something to act on."""
+        monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', {
+            'uniform_flat': {'distribution': 'uniform', 'void_shape': 'flat'},
+            'interface_penny': {'distribution': 'interface', 'void_shape': 'penny'}})
+        common = ('--material', small_material, '--void-aspect', '2',
+                  '--delamination', 'strip:1:15:35')
+        assert self._run(tmp_path / 'own', *common) == 0
+        doc = _strict_json(tmp_path / 'own' / 'porosity_delamination_3pct.json')
+        assert doc['solver']['void_shape_radii'] == [10.0, 2.0, 1.0]
+        assert self._run(tmp_path / 'both', *common, '--delam-config', 'interface_penny',
+                         '--fe', 'shear') == 0
+        shapes = {name: _strict_json(tmp_path / 'both' / f'porosity_{name}_3pct.json')
+                  ['solver']['void_shape_radii']
+                  for name in ('fe_shear_uniform_flat', 'delamination')}
+        assert shapes == {'fe_shear_uniform_flat': [10.0, 2.0, 1.0],
+                          'delamination': [3.0, 3.0, 0.3]}
 
     @pytest.mark.parametrize('ratio', ['0', '-1', 'nan', 'inf'])
     def test_bad_ratios(self, ratio, tmp_path, capsys):
@@ -1637,6 +1670,23 @@ class TestStrengthDegradationOption:
         fail = [ln for ln in expected.splitlines() if not ln.startswith('**')]
         assert fail == [ln for ln in texts['stiffness'].splitlines()
                         if not ln.startswith('**')]
+
+    def test_reaches_the_buckling_file(self, small_material, tmp_path):
+        """The failure block of the buckling file is by the rule of the run, as the
+        FE file's; the buckling load does not depend on it."""
+        load = {}
+        for rule in ('empirical', 'stiffness'):
+            assert porosity_fe_analysis.main([
+                '--material', small_material, '--vp', '0.03', '--output-dir',
+                str(tmp_path / rule), '--quiet', '--fe', 'compression', '--buckling',
+                'compression', '--strength-degradation', rule]) == 0
+            fe, buckling = (_strict_json(tmp_path / rule / f'porosity_{kind}_compression_'
+                                                           f'uniform_spherical_3pct.json')
+                            for kind in ('fe', 'buckling'))
+            assert buckling['solver']['strength_degradation'] == rule
+            assert buckling['failure'] == fe['failure']
+            load[rule] = buckling['buckling']['load_factors']
+        assert load['empirical'] == pytest.approx(load['stiffness'], rel=1e-9)
 
     def test_usage_errors(self, small_material, tmp_path, capsys):
         for argv, message in (
@@ -2285,6 +2335,44 @@ class TestFEUncertaintyOption:
             '--correlation-length', '5']) == rc
         assert message in capsys.readouterr().err
 
+    def test_repeat_runs_agree_without_a_seed(self, small_material, tmp_path):
+        """Without --seed the study is that of seed 0, as in the app, and says so."""
+        docs = {}
+        for name, seed in (('none', []), ('zero', ['--seed', '0']), ('one', ['--seed', '1'])):
+            assert porosity_fe_analysis.main([
+                '--material', small_material, '--vp', '0.03', '--output-dir',
+                str(tmp_path / name), '--quiet', '--fe-uq', 'tension', '--fe-uq-samples', '2',
+                '--porosity-cov', '0.6', '--correlation-length', '5', *seed]) == 0
+            docs[name] = _strict_json(
+                tmp_path / name / 'porosity_fe_uq_tension_uniform_spherical_3pct.json')
+        assert docs['none']['fe_uq'] == docs['zero']['fe_uq'] != docs['one']['fe_uq']
+        assert docs['none']['fe_uq']['seed'] == docs['none']['provenance']['seed'] == 0
+
+    def test_the_file_names_its_rule_and_shape(self, small_material, tmp_path, monkeypatch):
+        """Two studies with other options must not read alike (#280)."""
+        import jsonschema
+        monkeypatch.setattr(porosity_fe_analysis, 'POROSITY_CONFIGS', {
+            'uniform_flat': {'distribution': 'uniform', 'void_shape': 'flat'},
+            'clustered_midplane': {'distribution': 'clustered', 'cluster_location': 'midplane'}})
+        blocks = []
+        for name, extra in (('default', ['--configs', 'uniform_flat']),
+                            ('other', ['--porosity-degradation', 'diluted', '--configs',
+                                       'clustered_midplane', '--void-aspect', '5'])):
+            assert porosity_fe_analysis.main([
+                '--material', small_material, '--vp', '0.03', '--output-dir',
+                str(tmp_path / name), '--quiet', '--fe-uq', 'tension', '--fe-uq-samples', '2',
+                '--porosity-cov', '0.6', '--correlation-length', '5', *extra]) == 0
+            path, = (tmp_path / name).glob('porosity_fe_uq_*.json')
+            doc = _strict_json(path)
+            jsonschema.validate(instance=doc, schema=_results_schema())
+            blocks.append(doc['fe_uq'])
+        assert blocks[0]['porosity_degradation'] == 'long_voids'
+        assert blocks[0]['through_thickness'] == {'distribution': 'uniform'}
+        assert blocks[1]['porosity_degradation'] == 'diluted'
+        assert blocks[1]['void_shape_radii'] == [10.0, 5.0, 1.0]
+        assert blocks[1]['through_thickness'] == {'distribution': 'clustered',
+                                                  'cluster_location': 'midplane'}
+
     def test_unrankable_study_has_no_driver_line(self, monkeypatch):
         """With a single draw pattern that cannot be ranked the line leaves
         the driver out."""
@@ -2383,6 +2471,10 @@ class TestOpenHoleOption:
         (['--fe-uq', 'tension', '--porosity-cov', '0.5', '--correlation-length', '5',
           '--open-hole', '6', '--fiber-fracture-energy', '80'],
          'give --fe compression or tension'),
+        (['--fe-uq', 'tension', '--porosity-cov', '0.5', '--correlation-length', '5',
+          '--open-hole', '6', '--point-stress-distance', '1'],
+         '--point-stress-distance adds the point-stress factor of the open-hole coupon to '
+         '--fe: give --fe compression or tension.'),
         (['--fe', 'tension', '--open-hole', '-6'], '--open-hole must be a positive'),
         (['--fe', 'tension', '--open-hole', '6', '--point-stress-distance', '0'],
          '--point-stress-distance must be a positive'),
@@ -2502,6 +2594,39 @@ class TestInSituOption:
         assert 'bottom ply first: Y_t 82, 102, 102, 82; S_12 95, 112, 112, 95' in out
         assert 'IM7_8552_epoxy' in out          # the empirical sweep still runs
         assert first['held'] != first['plain']
+
+    def test_strengths_reach_the_material_cards(self, tmp_path, monkeypatch, capsys):
+        """The cards were written with the ply's own strengths, without a word."""
+        import dataclasses
+        from porosity_fe import MATERIALS, PorosityField, in_situ_stack, material_cards
+        assert self._main(tmp_path, monkeypatch, '--material-cards', 'abaqus',
+                          '--in-situ', '2.98e-8') == 0
+        assert '2 materials, ply void content 2.00 to 2.00 %, in-situ strengths' in \
+            capsys.readouterr().out
+        text = (tmp_path / 'porosity_cards_uniform_spherical_2pct.inp').read_text(encoding='utf-8')
+        ply = dataclasses.replace(MATERIALS['IM7_8552_epoxy'], n_plies=4)
+        assert text == material_cards(
+            in_situ_stack(ply, [0, 90, 90, 0], shear_nonlinearity=2.98e-8),
+            PorosityField(in_situ_stack(ply, [0, 90, 90, 0], shear_nonlinearity=2.98e-8), 0.02,
+                          **_TINY_CONFIGS['uniform_spherical']),
+            ply_angles=[0, 90, 90, 0])
+        assert 'Void-free Yt = 101.5 MPa in situ (64.1 for the ply on its own)' in \
+            ' '.join(text.replace('**', ' ').split())
+
+    def test_strengths_reach_the_buckling_file(self, tmp_path, monkeypatch):
+        """Its failure block is that of the solve beside it; the load is not touched."""
+        docs = {}
+        for name, option in (('plain', []), ('held', ['--in-situ'])):
+            assert self._main(tmp_path / name, monkeypatch, '--fe', 'compression',
+                              '--buckling', 'compression', *option) == 0
+            docs[name] = [_strict_json(tmp_path / name / f'porosity_{kind}_compression_'
+                                                         f'uniform_spherical_2pct.json')
+                          for kind in ('fe', 'buckling')]
+        for fe, buckling in docs.values():
+            assert buckling['failure'] == fe['failure']
+        assert docs['held'][1]['failure'] != docs['plain'][1]['failure']
+        assert docs['held'][1]['buckling']['load_factors'] == pytest.approx(
+            docs['plain'][1]['buckling']['load_factors'], rel=1e-9)
 
     @pytest.mark.parametrize('argv, message', [
         (['--in-situ'], '--in-situ acts on the FE path'),

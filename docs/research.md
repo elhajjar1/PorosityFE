@@ -180,7 +180,8 @@ laminate = in_situ_stack(ply, angles, shear_nonlinearity=2.98e-8)
 # `laminate` in place of `ply` in PorosityField, CompositeMesh and FESolver
 ```
 
-or `porosity-analyze --in-situ 2.98e-8` with one of the finite-element options. The
+or `porosity-analyze --in-situ 2.98e-8` with one of the finite-element options or
+`--material-cards`. The
 material needs its toughness, which of the presets only `IM7_8552_epoxy` has.
 
 - **Checked against a publication.** The four in-situ strengths of IM7/8552 in

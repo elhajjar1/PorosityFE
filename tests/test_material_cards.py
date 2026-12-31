@@ -14,6 +14,7 @@ from porosity_fe import (
     PorosityMap,
     VoidGeometry,
     degraded_ply,
+    in_situ_stack,
     material_cards,
     ply_porosities,
     write_material_cards,
@@ -607,3 +608,60 @@ class TestOneMaterialStack:
                 material_cards(material, field, ply_angles='UD')
         with pytest.raises(TypeError, match='hybrid'):
             material_cards(PlyStack([ply, MATERIALS['glass_epoxy']]), 0.02)
+
+
+class TestInSituStrengths:
+    """The cards of ``in_situ_stack``: one material per strength, and they say so."""
+
+    ANGLES = (0, 90, 90, 0)
+
+    @pytest.fixture()
+    def stack(self):
+        ply = dataclasses.replace(MATERIALS['IM7_8552_epoxy'], n_plies=4)
+        return in_situ_stack(ply, list(self.ANGLES), shear_nonlinearity=2.98e-8)
+
+    def test_strengths_are_those_of_the_fe_path(self, stack):
+        text = material_cards(stack, 0.03, ply_angles=list(self.ANGLES))
+        lines = text.splitlines()
+        limits = [[float(v) for v in lines[i + 1].split(',')]
+                  for i, line in enumerate(lines) if line == '*FAIL STRESS']
+        assert len(limits) == len(stack.materials) == 2
+        for row, ply in zip(limits, stack.materials, strict=True):
+            Xt, Xc, Yt, Yc, S12, _ = degraded_strengths(ply, None, 0.03)
+            assert row[:5] == pytest.approx([Xt, -Xc, Yt, -Yc, S12], rel=1e-8)
+        assert limits[1][2] > limits[0][2] > 64.1 * np.exp(-6.6 * 0.03)
+        table = [line.split(',')[2].strip() for line in lines if 'PLY_' in line and '0.183' in line]
+        assert table == ['POROUS_PLY_1', 'POROUS_PLY_2', 'POROUS_PLY_2', 'POROUS_PLY_1']
+
+    @pytest.mark.parametrize('fmt, mark', [('abaqus', '**'), ('nastran', '$')])
+    def test_each_material_names_them(self, stack, fmt, mark):
+        def words(text):
+            return ' '.join(text.replace(mark, ' ').split())
+
+        text = words(material_cards(stack, 0.03, fmt, ply_angles=list(self.ANGLES)))
+        assert 'In-situ strengths: a ply held between others' in text
+        for Yt, S12 in (('81.61', '95.27'), ('101.5', '111.7')):
+            assert (f'Void-free Yt = {Yt} MPa in situ (64.1 for the ply on its own), S12 = {S12} '
+                    f'MPa in situ (91.1 for the ply on its own)') in text
+        plain = words(material_cards(
+            dataclasses.replace(MATERIALS['IM7_8552_epoxy'], n_plies=4), 0.03, fmt,
+            ply_angles=list(self.ANGLES)))
+        assert 'situ' not in plain
+
+    def test_void_free_strengths_and_none(self, stack):
+        pristine = material_cards(stack, 0.03, ply_angles=list(self.ANGLES), strengths='pristine')
+        assert '101.5' in pristine and 'POROUS_PLY_2' in pristine
+        none = material_cards(stack, 0.03, ply_angles=list(self.ANGLES), strengths='none')
+        assert 'situ' not in none and 'POROUS_PLY_2' not in none
+
+    def test_a_clustered_field_splits_them_further(self, stack):
+        field = PorosityField(stack, 0.03, distribution='clustered', cluster_location='surface')
+        text = material_cards(stack, field, ply_angles=list(self.ANGLES))
+        contents = len(set(np.round(ply_porosities(field), 9).tolist()))
+        assert text.count('*MATERIAL, NAME=') >= max(contents, 2)
+
+    def test_other_differences_are_still_refused(self, stack):
+        plies = list(stack.ply_materials)
+        plies[1] = dataclasses.replace(plies[1], sigma_2c=1.0)
+        with pytest.raises(TypeError, match='hybrid'):
+            material_cards(PlyStack(plies), 0.02)
