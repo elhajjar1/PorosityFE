@@ -296,8 +296,8 @@ error, overall and for the moduli and the strengths beside the empirical
 pipeline's, and adds an "FE path" section to
 ``validation_detail_report.md``. The headline MAE and the PNG do not
 change. Over the bundled datasets the FE moduli are off by 7.6 %, as
-laminate theory is, and the FE first-ply-failure strengths by 15.1 %, against
-14.3 % for the empirical pipeline. Both use the same strength coefficients, so
+laminate theory is, and the FE first-ply-failure strengths by 12.8 %, as
+the empirical pipeline's. Both use the same strength coefficients, so
 this shows that the FE path reproduces them and is not an independent check;
 the report says so.
 
@@ -309,12 +309,12 @@ change.
 
 ``--fe-criterion`` (with ``--fe``) sets the failure criterion of those
 solves. ``--fe-criterion larc04`` predicts the four
-compression datasets to 14.3 % from the shear law, with no coefficient
+compression datasets to 13.0 % from the shear law, with no coefficient
 fitted to compression data (:doc:`theory/failure`, "LaRC04").
 
 ``--fe-ultimate`` (with ``--fe``) compares the tension, compression and shear
 strengths with the ultimate load of the laminate instead of its
-first-ply-failure load, which takes the tension error from 14.8 % to 9.0 %.
+first-ply-failure load, which takes the tension error from 10.4 % to 9.0 %.
 
 Exit codes: ``0`` when the report was written (datasets that failed to
 load are listed as ``[ERROR]`` in the summary), ``2`` when the datasets

@@ -2593,6 +2593,31 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   `porosity_fe/__init__.py` as the only literal to bump at release.
 
 ### Changed
+- **Voids cost less in in-plane shear and transverse tension.** The Judd-Wright coefficients go from 8.0 to
+  **6.0** (`shear`) and from 10.0 to **6.6** (`transverse_tension`), the linear ones from 7.0 to 5.3 and from 9.0
+  to 5.7. The old values were above every study in the database. The new ones are the highest that a study read
+  from its paper supports up to 5 % voids (Stamopoulos et al. 2016, dataset **V**, in both), not the mean of the
+  studies (2.8 and 4.2), which would overestimate the strength of many laminates.
+  - **What moves.** At 3 % voids a laminate keeps 0.835 of its in-plane shear strength (was 0.787) and 0.820
+    of its transverse tensile strength (was 0.741). The FE path takes the same coefficients, also for
+    transverse compression: first-ply failure in tension of an 8-ply quasi-isotropic T800/epoxy coupon goes from 0.79 to 0.86
+    of the pristine load, and the ultimate load does not move (0.890). The layup scale of the tension coefficient is
+    at most 1.69 (was 2.56), that of compression is 1 on every layup (was up to 1.16).
+  - **Against the tests.** Transverse tension 18.4 to 9.1 %, now closer than assuming no effect (15.8 %);
+    in-plane shear 10.6 to 7.8 %; all strengths 14.3 to 12.8 %. Headline 12.07 to 11.08 % (7.50 % up to 5 %
+    voids, 18.91 % beyond). FE strengths 15.1 to 12.8 %. The kinking criterion (`'larc04'`), which predicts
+    compression from the shear law, 14.3 to 13.0 % over four datasets, but 7.5 to 15.0 % on `nettles_2013`.
+  - **What does not.** Tension, compression, interlaminar shear, the power-law exponents, the stiffness
+    and the fracture results. The suggested NCR path is the same wherever interlaminar shear counts, as it does by
+    default; without it "Repair or Scrap" starts at 3.2 % voids instead of 2.2 %.
+  - **The strength through the thickness keeps 10.0.** The FE path gave `sigma_3t` the transverse-tension
+    coefficient. It now has its own, `Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION`, because curved-beam tests
+    support 11.6 and more.
+  - **For the old numbers** pass `judd_wright_alpha={'shear': 8.0, 'transverse_tension': 10.0}` to
+    `EmpiricalSolver`. The FE path has no such argument.
+  - `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV`: in-plane shear 0.72 to 0.67, transverse tension 0.61 to 0.45.
+    The FE regression baseline was regenerated: 2,199 of its 15,191 values moved, all of them failure indices and
+    first-ply-failure load factors.
 - **Voids thicken the plies by default.** `porosity_degradation='diluted'` is now the
   default of `FESolver`, `compute_degraded_clt_moduli`,
   `compute_degraded_clt_flexural_modulus`, `refinement_study`,

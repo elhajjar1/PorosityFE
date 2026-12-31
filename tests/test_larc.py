@@ -360,17 +360,18 @@ class TestPorosity:
             assert lam < T800.sigma_1c
 
     @pytest.mark.parametrize('name', sorted(MATERIALS))
-    def test_the_shear_law_alone_predicts_the_compression_law(self, name):
-        """The finding this criterion was added for. Its porous compressive
-        strength uses the calibrated *shear* coefficient (8.0) and the
-        porous shear modulus only; the slope it gives, 6.6 to 7.5 across
-        the presets, brackets the compression coefficient fitted
-        separately to compression coupons (6.9)."""
+    def test_the_compression_slope_from_the_shear_law_alone(self, name):
+        """The porous compressive strength uses the calibrated *shear*
+        coefficient (6.0) and the porous shear modulus only. The slope it
+        gives, 5.2 to 5.7 across the presets, is below the compression
+        coefficient in use (6.9) and within one standard deviation of the mean
+        of the compression studies (5.9 ± 3.6). With the shear coefficient of
+        before December 2026 (8.0) it was 6.6 to 7.5."""
         mat = MATERIALS[name]
         ply = _ply(mat, 0.03, 'empirical')
         alpha = -math.log(_load_factor([[-1.0, 0, 0, 0, 0, 0]], ply)[0]
                           / mat.sigma_1c) / 0.03
-        assert 6.5 < alpha < 7.6
+        assert 5.1 < alpha < 5.8
         assert Calibration.JUDD_WRIGHT_ALPHA_QI['compression'] == 6.9
 
     def test_no_compression_coefficient_enters(self, monkeypatch):

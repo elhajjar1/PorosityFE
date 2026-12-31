@@ -594,7 +594,10 @@ class TestOnset:
         for row in range(len(onset)):
             st = failure.degraded_strengths(mat, mesh.porosity_field.void_shape_radii,
                                             float(onset.Vp[row]))
-            assert onset.Zt[row] == pytest.approx(st[2])
+            # Z_t takes Y_t's value but loses by the law of its own mode.
+            assert onset.Zt[row] == pytest.approx(
+                mat.sigma_2t * math.exp(-10.0 * float(onset.Vp[row])))
+            assert onset.Zt[row] < st[2]
             assert onset.S13[row] == pytest.approx(st[5])
         assert (onset.Vp > 0).all()
         assert (onset.index > ref.index).all()

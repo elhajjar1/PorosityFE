@@ -242,9 +242,8 @@ _PROPERTY_TO_MODE = {
     'tensile_strength': 'tension',
     # 'transverse_tensile_strength' is matrix-dominated (failure controlled by
     # matrix/interface, not fibers), so it routes to the dedicated
-    # 'transverse_tension' mode in EmpiricalSolver — calibrated with the same
-    # alpha = 10.0 as ILSS rather than the fiber-dominated longitudinal-tension
-    # alpha = 3.9.  See GitHub issue #35.
+    # 'transverse_tension' mode in EmpiricalSolver (alpha = 6.6) rather than the
+    # fiber-dominated longitudinal tension (alpha = 3.9).  See GitHub issue #35.
     'transverse_tensile_strength': 'transverse_tension',
     'shear_strength': 'shear',
     'ilss': 'ilss',

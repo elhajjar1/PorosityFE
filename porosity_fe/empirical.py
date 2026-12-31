@@ -129,7 +129,10 @@ class Calibration:
     # themselves, digitized from its Fig. 5a, support alpha = 2.6 +- 0.4
     # (compression) and 1.1 +- 0.4 (tension): the shipped 6.9 / 3.9 take too
     # much off, which is the safe side, and changing them is the owner's
-    # decision (#221). What shear and ILSS were fitted to is not on record.
+    # decision (#221). Shear and transverse tension are the highest value a
+    # study read from its paper supports up to 5 % voids (Stamopoulos 2016 for
+    # both), by the owner's decision of 2026-12-30; before it they were 8.0
+    # and 10.0, above every study. What ILSS was fitted to is not on record.
     # The layup scaling below leaves every quasi-isotropic and
     # in-plane-isotropic layup at scale 1, so the tables are used unscaled
     # there.
@@ -139,20 +142,26 @@ class Calibration:
     # Modes: 'compression' (sigma_1c, fiber+matrix), 'tension' (sigma_1t,
     # fiber-dominated), 'shear' (tau_12, in-plane, matrix-dominated),
     # 'ilss' (tau_ilss, short-beam, matrix/interface-dominated),
-    # 'transverse_tension' (sigma_2t, in-plane transverse, matrix-dominated;
-    # alpha matched to ilss because both fail by matrix/interface-dominated
-    # mechanisms — see issue #35).
+    # 'transverse_tension' (sigma_2t, in-plane transverse, matrix-dominated).
+    # The linear betas of the last and of shear were lowered with their alphas,
+    # to the same study's value; the power-law exponents were already below it.
     JUDD_WRIGHT_ALPHA_QI: dict[str, float] = {
-        'compression': 6.9, 'tension': 3.9, 'shear': 8.0, 'ilss': 10.0,
-        'transverse_tension': 10.0,
+        'compression': 6.9, 'tension': 3.9, 'shear': 6.0, 'ilss': 10.0,
+        'transverse_tension': 6.6,
     }
+    #: Judd-Wright coefficient of the through-thickness (interlaminar) tensile
+    #: strength ``Z_t`` (:attr:`~porosity_fe.MaterialProperties.sigma_3t`), which
+    #: only the FE path reads. No dataset has it: two series of curved-beam tests
+    #: support 11.6 and 12 to 14 (theory page on micromechanics), more than
+    #: transverse tension in the plane, whose value it had until 2026-12-30.
+    JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION: float = 10.0
     POWER_LAW_N_QI: dict[str, float] = {
         'compression': 2.8, 'tension': 1.8, 'shear': 3.5, 'ilss': 4.5,
         'transverse_tension': 4.5,
     }
     LINEAR_BETA_QI: dict[str, float] = {
-        'compression': 5.5, 'tension': 3.5, 'shear': 7.0, 'ilss': 9.0,
-        'transverse_tension': 9.0,
+        'compression': 5.5, 'tension': 3.5, 'shear': 5.3, 'ilss': 9.0,
+        'transverse_tension': 5.7,
     }
     #: How far the Judd-Wright coefficient of one published study is from the
     #: calibrated ``JUDD_WRIGHT_ALPHA_QI``, by mode: the root mean square of the
@@ -162,8 +171,8 @@ class Calibration:
     #: this table). It is the ``coef_cov='studies'`` of
     #: :func:`~porosity_fe.propagate_uncertainty` and changes no knockdown.
     JUDD_WRIGHT_ALPHA_STUDY_COV: dict[str, float] = {
-        'compression': 0.47, 'tension': 0.68, 'shear': 0.72, 'ilss': 0.45,
-        'transverse_tension': 0.61,
+        'compression': 0.47, 'tension': 0.68, 'shear': 0.67, 'ilss': 0.45,
+        'transverse_tension': 0.45,
     }
 
     # ------------------------------------------------------------------
@@ -339,7 +348,7 @@ def _layup_scales(material: MaterialProperties,
     ``a_fib`` solved so that ``alpha_blend(QI) == alpha_QI[mode]``. Only the
     Judd-Wright QI table enters, so the scale is the same for all three laws
     and for user overrides. It is clamped to ``max(a_2, a_6) / alpha_QI``
-    (the convex-combination bound: 2.56 for tension, 1.16 for compression),
+    (the convex-combination bound: 1.69 for tension, 1 for compression),
     continuous in ply angle, invariant to stacking order, and snapped to
     exactly 1.0 within ``_LAYUP_SCALE_TOL`` so QI permutations and
     in-plane-isotropic layups are bit-identical to QI.
@@ -502,11 +511,12 @@ class EmpiricalSolver:
             energy blend described on :class:`Calibration`; it equals 1.0
             for UD, cross-ply, QI and every in-plane isotropic layup, and
             rises to ``alpha_QI['transverse_tension'] / alpha_QI['tension']``
-            (2.56) and ``alpha_QI['shear'] / alpha_QI['compression']``
-            (1.16) for ``[90]_n``. Values above 1 are outside the validated
-            range: they are recorded in ``FailureResult.details`` and flagged
-            with a :class:`UserWarning`. The toughness modes are not keys:
-            they take no layup scale.
+            (1.69) for ``[90]_n`` in tension; in compression it is 1 on every
+            layup, the shear coefficient being below the compression one.
+            Values above 1 are outside the validated range: they are recorded
+            in ``FailureResult.details`` and flagged with a
+            :class:`UserWarning`. The toughness modes are not keys: they take
+            no layup scale.
         toughness_knockdown : ToughnessKnockdown
             The law of the toughness modes, resolved from the argument.
         matrix_energy_fraction : float

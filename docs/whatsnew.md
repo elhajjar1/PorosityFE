@@ -183,8 +183,8 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
 - **Fibre kinking (FE, opt-in)**: `failure_criterion='larc04'` runs the
   NASA LaRC04 criteria, in which the compressive strength of a porous ply
   follows from its shear strength and stiffness. From the calibrated shear
-  law alone it predicts the four compression datasets to 14.3 %, as well
-  as the compression law (14.1 %). See {doc}`theory/failure`, "LaRC04".
+  law alone it predicts the four compression datasets to 13.0 %, where the
+  compression law is 14.1 % off. See {doc}`theory/failure`, "LaRC04".
 - **Combined in-plane loading and failure envelopes (FE)**:
   `FESolver.in_plane` strains the coupon by any combination of N_x, N_y
   and N_xy from three solves, and `FESolver.failure_envelope` draws the
@@ -206,7 +206,7 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   specification governs.
 - **`validate_porosity --fe`** runs the FE solver against the strength
   and modulus datasets. The FE moduli are off by 7.6 % on average and the FE
-  first-ply-failure strengths by 15.1 %, against 14.3 % for the empirical laws
+  first-ply-failure strengths by 12.8 %, as the empirical laws are
   whose coefficients they use. The 1.2
   strength rule is off by 21.3 % (`--fe-strength stiffness`). See
   {doc}`theory/failure`, "Calibrated strengths", for the limits.
@@ -270,12 +270,16 @@ the {doc}`changelog`.
   its stiffness retention, so every failure index of a porous model rises
   and every first-ply-failure load falls. A quasi-isotropic T800/epoxy
   coupon at 3 % uniform voids kept 0.99 of its pristine first-ply-failure
-  load in compression and 1.00 in tension; it now keeps 0.80 and 0.79.
+  load in compression and 1.00 in tension; it now keeps 0.80 and 0.86.
   Stiffness, stresses, the knockdown and the fracture results do not depend on
   the rule.
   `strength_degradation='stiffness'` gives the old numbers, exactly. With
   `porosity_degradation='directional'` the direction-dependent strengths need
   it too: under the new default that option changes the stiffness only.
+- **Voids cost less in in-plane shear and transverse tension.** The Judd-Wright
+  coefficients are 6.0 and 6.6 (were 8.0 and 10.0), the highest that a checked study
+  supports: at 3 % voids 0.835 and 0.820 of the strength are left, not 0.787 and 0.741.
+  Both solvers use them. See {doc}`theory/empirical`, "Calibrated coefficients".
 - **Failure**:
   - Hashin sees the interlaminar stresses, with a delamination mode.
   - `tsai_wu_F12` is the normalized coefficient it was documented as.

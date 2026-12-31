@@ -44,6 +44,8 @@ SUPPORTED_FAILURE_CRITERIA: tuple[str, ...] = (
 #: whose calibrated Judd-Wright coefficient
 #: (:attr:`Calibration.JUDD_WRIGHT_ALPHA_QI`) degrades each ply strength,
 #: by the :class:`~porosity_fe.MaterialProperties` field of the strength.
+#: ``'interlaminar_tension'`` is not a mode of the empirical path: its
+#: coefficient is :attr:`Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION`.
 #: An interlaminar strength the material leaves unset is filled by a
 #: stand-in and still takes the coefficient of its own entry here
 #: (``sigma_3t``, ``tau_13``), not the stand-in's.
@@ -58,7 +60,7 @@ EMPIRICAL_STRENGTH_MODES: dict[str, str] = {
     'sigma_2c': 'shear',
     'tau_12': 'shear',
     'tau_ilss': 'ilss',
-    'sigma_3t': 'transverse_tension',
+    'sigma_3t': 'interlaminar_tension',
     'tau_13': 'ilss',
 }
 
@@ -110,7 +112,9 @@ def empirical_strength_factor(strength: str, elem_Vp: float) -> float:
     if strength not in EMPIRICAL_STRENGTH_MODES:
         raise ValueError(
             f"Unknown strength {strength!r}. Use one of {list(EMPIRICAL_STRENGTH_MODES)}.")
-    alpha = Calibration.JUDD_WRIGHT_ALPHA_QI[EMPIRICAL_STRENGTH_MODES[strength]]
+    mode = EMPIRICAL_STRENGTH_MODES[strength]
+    alpha = Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION \
+        if mode == 'interlaminar_tension' else Calibration.JUDD_WRIGHT_ALPHA_QI[mode]
     return float(_kd_judd_wright(float(elem_Vp), alpha))
 
 
@@ -365,7 +369,8 @@ def degraded_interlaminar_strengths(
     With ``strength_degradation='empirical'``, the default, both slots are
     always set too, with the same stand-ins, and each takes the calibrated factor of
     its own mode (:func:`empirical_strength_factor`) whatever strength
-    fills it: ``Z_t`` the transverse-tension law, ``S_13`` the
+    fills it: ``Z_t`` the interlaminar-tension law
+    (:attr:`Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION`), ``S_13`` the
     interlaminar-shear law. So the ``13`` shear follows the law fitted to
     short-beam tests whether or not the material sets ``tau_13``, and
     under every criterion; ``porosity_degradation`` changes no strength
@@ -522,7 +527,7 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple,
     in-plane shear, ``S23`` interlaminar shear. The void shape and
     ``porosity_degradation`` do not enter. On the validation database it
     brings the FE first-ply-failure strengths from a 21.3 % mean absolute
-    error to 15.1 %, against 14.3 % for the empirical solver itself
+    error to 12.8 %, the same as the empirical solver's
     (``validate_porosity --fe --fe-strength empirical``). The coefficients
     are fitted to laminate coupons up to 5 % voids and applied here to a
     ply at the local void content, an assumption; and a first-ply failure

@@ -66,22 +66,30 @@ voids. With a free intercept ({func}`~porosity_fe.fit_knockdown`) they support:
 | `tension` | 3.9 | 1.1 ± 0.4 | -0.5 ± 0.7 |
 
 The values in use take more off than these coupons lost: at 10 % voids they keep 0.50 and 0.68
-where the coupons kept about 0.75 and 0.84. That is the safe side. The coefficients have not been
+where the coupons kept about 0.75 and 0.84. That is the safe side. These two have not been
 changed; that is a decision for the owner of the calibration, with the other studies in view
-([below](#what-each-study-supports)). The paper has no shear or ILSS strengths, and the
-repository does not record what the values of those two modes were fitted to. Every
-quasi-isotropic and in-plane isotropic layup uses them unscaled.
+([below](#what-each-study-supports)). The paper has no shear or ILSS strengths.
+
+The coefficients of `shear` and `transverse_tension` are the highest that a study read from its
+paper supports up to 5 % voids, Stamopoulos et al. (2016) for both (5.96 and 6.56, and 5.27 and
+5.71 in the linear law). They were lowered to it by the owner's decision of 2026-12-30; until
+then they were 8.0 and 10.0, above every study, and `transverse_tension` was a copy of `ilss`. The
+power-law exponents were below that study's already and stay. What the `ilss` value was fitted to is
+not on record.
+
+Every quasi-isotropic and in-plane isotropic layup uses the coefficients unscaled.
 
 | Mode | $\alpha$ (Judd-Wright) | $n$ (power law) | $\beta$ (linear) |
 |---|---|---|---|
 | `compression` | 6.9 | 2.8 | 5.5 |
 | `tension` | 3.9 | 1.8 | 3.5 |
-| `shear` | 8.0 | 3.5 | 7.0 |
+| `shear` | 6.0 | 3.5 | 5.3 |
 | `ilss` | 10.0 | 4.5 | 9.0 |
-| `transverse_tension` | 10.0 | 4.5 | 9.0 |
+| `transverse_tension` | 6.6 | 4.5 | 5.7 |
 
-`transverse_tension` reuses the ILSS values because both fail by matrix
-and interface mechanisms.
+The tensile strength through the thickness ($Z_t$), which only the FE path reads, has a coefficient
+of its own, 10.0 (`Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION`): curved-beam tests lose more
+than transverse tension in the plane ({doc}`micromechanics`).
 
 **Validity.** The bound is $V_p \lesssim 0.05$, where most of the data lie. Above that
 the solver emits a `UserWarning`. Beyond the bound the compression law is
@@ -108,14 +116,15 @@ validation database on its own, up to 5 % voids and with a free void-free streng
 |---|---|---|---|---|---|
 | `compression` | 6.9 | 4 | 2.5 to 9.1 | 5.9 ± 3.6 | 0.47 |
 | `tension` | 3.9 | 7 | -0.5 to 5.9 | 2.0 ± 2.0 | 0.68 |
-| `shear` | 8.0 | 4 | -0.5 to 6.0 | 2.8 ± 2.9 | 0.72 |
+| `shear` | 6.0 | 4 | -0.5 to 6.0 | 2.8 ± 2.9 | 0.67 |
 | `ilss` | 10.0 | 17 | 2.3 to 14.2 | 7.2 ± 3.6 | 0.45 |
-| `transverse_tension` | 10.0 | 5 | 1.7 to 6.6 | 4.2 ± 1.9 | 0.61 |
+| `transverse_tension` | 6.6 | 5 | 1.7 to 6.6 | 4.2 ± 1.9 | 0.45 |
 
-None of the coefficients in use has been refitted to these studies. Those of compression, tension
-and interlaminar shear are within one standard deviation of the mean of theirs. Those of in-plane
-shear and transverse tension are above every study: on these laminates the law takes too much off
-in both. In tension six of the seven studies are below it, and the seventh is not checked against
+None of the coefficients in use is a mean of these studies. Those of compression, tension
+and interlaminar shear are within one standard deviation of it. Those of in-plane
+shear and transverse tension are the highest study's, so on the other laminates the law takes too much
+off. That is on purpose: with the mean of the studies 8 of the 26 strengths measured in those two
+modes up to 5 % voids would be more than 5 points below the law, against 3 now. In tension six of the seven studies are below it, and the seventh is not checked against
 its paper. What the table shows is how much one laminate
 differs from another: by about a half in most modes, and by as much as the
 mean is worth in tension and in-plane shear, where one in-plane study (carbon/PEEK) found no loss up to
@@ -135,11 +144,11 @@ study that follows the law and below 1 one that lost less
 
 | Voids from | Entries | Lowest to highest | Mean ± standard deviation |
 |---|---|---|---|
-| Added agent | 4 | 0.53 to 1.32 | 1.01 ± 0.36 |
+| Added agent | 4 | 0.71 to 1.32 | 1.05 ± 0.29 |
 | Atmospheric cure | 3 | 0.23 to 1.28 | 0.62 ± 0.57 |
-| Consolidation pressure | 22 | -0.13 to 1.52 | 0.50 ± 0.37 |
+| Consolidation pressure | 22 | -0.13 to 1.52 | 0.55 ± 0.39 |
 | Resin infusion | 2 | 0.40 to 0.74 | 0.57 ± 0.24 |
-| Not stated | 6 | 0.33 to 1.42 | 0.79 ± 0.42 |
+| Not stated | 6 | 0.44 to 1.42 | 0.81 ± 0.39 |
 
 *Consolidation pressure* is a lower or later pressure in the autoclave, press or die;
 *atmospheric cure* no more than a vacuum bag; *added agent* a blowing agent or water between
@@ -202,21 +211,22 @@ Properties of the scale:
 - It is 1 for UD, cross-ply, QI and every in-plane isotropic layup (for
   example $[0/\pm60]_s$, which has the same $A$ matrix as QI).
 - It is never below 1 and never above the matrix anchors,
-  $10/3.9 = 2.56$ for tension and $8/6.9 = 1.16$ for compression.
+  $6.6/3.9 = 1.69$ for tension. For compression it is 1 on every layup, because the shear
+  coefficient (6.0) is below the compression one (6.9).
 - It is continuous in ply angle and independent of stacking order.
 
 | Layup (T800/epoxy) | $s$ tension | $s$ compression |
 |---|---|---|
 | $[0]_n$, $[0/90]_s$, $[0_2/90]_s$, $[0/\pm15]_s$, QI, $[0/\pm60]_s$ | 1.00 | 1.00 |
-| $[\pm30]_{2s}$ | 1.55 | 1.08 |
-| $[\pm45]_{2s}$ | 1.94 | 1.14 |
-| $[90]_8$ | 2.56 | 1.16 |
+| $[\pm30]_{2s}$ | 1.27 | 1.00 |
+| $[\pm45]_{2s}$ | 1.48 | 1.00 |
+| $[90]_8$ | 1.69 | 1.00 |
 
 The per-mode values are on the solver's `layup_scale` attribute
 ({class}`~porosity_fe.EmpiricalSolver`).
 
 ```{note}
-**Scales above 1 are unvalidated.** None of the 30 bundled strength and
+**Scales above 1 are unvalidated.** None of the 32 bundled strength and
 modulus datasets is modelled with an angle-ply, off-axis or 90°-rich layup.
 Eighteen are entered as UD (including the three ±45 in-plane shear datasets, given in
 lamina axes, and the fabrics), seven are cross-ply, four are QI and one is a $[0/\pm45/0/90]_s$ laminate, and all of them get

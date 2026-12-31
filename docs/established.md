@@ -53,16 +53,18 @@ points up to 13 % voids:
 |---|---|---|---|---|
 | Tension | 7 | 8.9 % | 6.0 % | 15.5 % |
 | Compression | 4 | 14.1 % | 8.1 % | 32.1 % |
-| In-plane shear | 4 | 10.6 % | 11.2 % | 12.4 % |
-| Transverse tension | 5 | 18.4 % | 11.5 % | 35.4 % |
+| In-plane shear | 4 | 7.8 % | 9.6 % | 4.7 % |
+| Transverse tension | 5 | 9.1 % | 5.4 % | 17.6 % |
 | Interlaminar shear | 19 | 16.0 % | 9.1 % | 25.3 % |
-| All | 39 | 14.3 % | 9.0 % | |
+| All | 39 | 12.8 % | 8.0 % | |
 
-Assuming that voids do nothing is 25.2 % off over the same 39 sets. Two strengths fall short of
-the rule of this page. Transverse tension does not meet the rule: assuming no effect is 15.8 % off
-there, closer than the law. Tension does not meet the rule either: the law and assuming no effect
-are both 8.9 % off. In both the law takes too much off. The linear law is 20.6 % off over all sets
-and the power law 10.5 %.
+Assuming that voids do nothing is 25.2 % off over the same 39 sets. Tension does not meet the rule
+of this page: the law and assuming no effect are both 8.9 % off there, because the law takes too
+much off. The linear law is 18.2 % off over all sets and the power law 10.5 %.
+
+In-plane shear and transverse tension take the highest coefficient that a study read from its paper
+supports up to 5 % voids. Both were lowered in December 2026; before that they were above every study,
+and transverse tension was further off (18.4 %) than assuming no effect.
 
 The tension and compression coefficients were fitted to an earlier data file for the coupons
 of Elhajjar (2025), which did not hold the points of the paper. Against the coupons themselves,
@@ -70,23 +72,22 @@ digitized from the paper's figure, the law is 8.3 % off in tension and 17.4 % in
 on the other sets 9.1 % (six sets) and 12.9 % (three).
 
 **Which numbers were checked.** 36 of the 39 sets were read from the papers. On those
-the law is 14.9 % off, and 9.1 % over the points up to 5 % voids, where assuming no effect is
-13.1 % off. It is the closer of the two in compression and interlaminar shear there, about as
-far off in in-plane shear, and further off in tension and transverse tension, where it takes too
+the law is 13.3 % off, and 8.0 % over the points up to 5 % voids, where assuming no effect is
+13.1 % off. It is the closer of the two in every strength there but tension, where it takes too
 much off. The other three sets are not checked against their papers; the
 [README](https://github.com/elhajjar1/PorosityFE#validation) names the files.
 
 **Where not to use it.**
 
 - Beyond 5 % voids. The laws extrapolate there, and the solver warns. Of the 143
-  strengths measured there 130 are above the default law, some far above it: quasi-isotropic coupons (Cinquin
+  strengths measured there 129 are above the default law, some far above it: quasi-isotropic coupons (Cinquin
   et al. 2007) 79 to 83 % of their compressive strength at 7.8 to 11 % voids, where the
   law gives 46 to 58 %, and two tape laminates (Gagauz et al. 2017) 69 and 61 % of their
   interlaminar strength, where it gives 54 and 39 %. But a satin-weave fabric (Goodwin
   et al. 1997) kept up to 0.15 less than the law, so it is not a safe estimate there.
 - As if every laminate followed one coefficient. Fitted to each study on its own, the
   coefficient of interlaminar shear runs from 2 to 14 around the 10 used here, and in
-  in-plane shear and transverse tension every study is below the one in use
+  in-plane shear from no loss to the 6 in use
   ([What each study supports](theory/empirical.md#what-each-study-supports)).
   {func}`~porosity_fe.fit_knockdown` gives the one of your own coupons.
 - With the power law in compression or interlaminar shear, where the answer matters: its
@@ -177,10 +178,10 @@ the Tsai-Wu criterion:
 | Quantity | Sets of tests | Error |
 |---|---|---|
 | Moduli | 20 | 7.6 % |
-| Strengths (first-ply failure) | 39 | 15.1 % |
+| Strengths (first-ply failure) | 39 | 12.8 % |
 
-By strength the errors are 14.8 % in tension, 14.4 % in compression, 10.6 % in
-in-plane shear, 15.4 % in interlaminar shear and 18.4 % in transverse tension. Beyond 5 % voids
+By strength the errors are 10.4 % in tension, 14.2 % in compression, 7.8 % in
+in-plane shear, 15.3 % in interlaminar shear and 9.1 % in transverse tension. Beyond 5 % voids
 they grow as those of the empirical laws do. The ply strengths follow the empirical laws with the same coefficients,
 so this shows that the FE path reproduces those laws. It is not an
 independent check of them.

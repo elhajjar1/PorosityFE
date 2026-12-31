@@ -64,7 +64,7 @@ the flag of the nominal result.
 The scatter of your own coupons about a fitted law says how well the coefficient is
 known *for them*. For a laminate you have not tested, the question is how far its
 coefficient may be from the calibrated one, and the published studies answer that:
-their coefficients scatter by 45 % (interlaminar shear) to 72 % (in-plane shear)
+their coefficients scatter by 45 % (interlaminar shear, transverse tension) to 68 % (tension)
 about it ({doc}`empirical`, "What each study supports").
 
 ```python
@@ -75,8 +75,8 @@ propagate_uncertainty(0.03, 'T800_epoxy', 'ilss', vp_cov=0.1, coef_cov='studies'
 
 To see whether such a band holds a laminate it has not seen, every study was left out
 of the scatter it was compared with. Of the 196 strengths measured up to 5 % voids the
-5 to 95 % band then holds 52 %, against 21 % with the default CoV of 0.1, and 74 %
-against 61 % with a 5 % scatter of the strength added ({doc}`../research`, "Uncertainty of
+5 to 95 % band then holds 54 %, against 24 % with the default CoV of 0.1, and 75 %
+against 63 % with a 5 % scatter of the strength added ({doc}`../research`, "Uncertainty of
 the empirical knockdown", has the table by strength).
 
 Three limits. The scatter comes from 4 to 17 studies per mode, so it is itself

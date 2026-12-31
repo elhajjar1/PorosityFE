@@ -187,14 +187,14 @@ class TestLayupScale:
     @settings(max_examples=60, deadline=None)
     @given(layups, st.sampled_from(sorted(MATERIALS)))
     def test_scale_within_convex_bounds(self, layup, material_name):
-        """Fiber-direction modes: 1 <= scale <= max(matrix anchors) / alpha;
+        """Fiber-direction modes: 1 <= scale <= max(alpha, matrix anchors) / alpha;
         matrix modes: scale == 1, for any layup and material preset."""
         scales = _layup_scales(MATERIALS[material_name], layup)
         alpha = Calibration.JUDD_WRIGHT_ALPHA_QI
         for mode, scale in scales.items():
             if mode in Calibration.FIBER_DIRECTION_MODES:
                 anchors = Calibration.LAYUP_MATRIX_ANCHORS[mode]
-                upper = max(alpha[a] for a in anchors) / alpha[mode]
+                upper = max(alpha[a] for a in (mode, *anchors)) / alpha[mode]
                 assert 1.0 <= scale <= upper * (1 + 1e-12), (layup, mode, scale)
             else:
                 assert scale == 1.0, (layup, mode)

@@ -310,10 +310,10 @@ without warping: an unsymmetric laminate is not refused or warned about. See
 - **Porosity and strength.** Porosity enters the residual stress through
   the stiffness only, while $Y_t$ follows the calibrated transverse-tension
   law ({doc}`failure`, "Calibrated strengths"). So the residual failure index
-  rises with porosity: from 0.55 to 0.82 between $V_p = 0$ and 0.05 for the
-  cross-ply with `'hex8'` (0.59 to 0.89 with the default `'hex8i'`). At 5 %
-  voids the residual stress alone then brings the transverse plies close to first
-  failure. With `strength_degradation='stiffness'`, the default before
+  rises with porosity: from 0.55 to 0.67 between $V_p = 0$ and 0.05 for the
+  cross-ply with `'hex8'` (0.59 to 0.73 with the default `'hex8i'`). At 5 %
+  voids the residual stress alone then uses about 70 % of the capacity of the
+  transverse plies. With `strength_degradation='stiffness'`, the default before
   1.3.0, $Y_t$ falls more slowly than the residual $\sigma_{22}$, and the
   index of the same model falls slightly instead; do not read that as
   porosity being harmless under residual stress.

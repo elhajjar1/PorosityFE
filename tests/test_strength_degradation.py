@@ -38,7 +38,8 @@ from porosity_fe.fe import failure
 T800 = MATERIALS['T800_epoxy']
 SPHERE = (1.0, 1.0, 1.0)
 PENNY = (3.0, 3.0, 0.3)
-ALPHA = Calibration.JUDD_WRIGHT_ALPHA_QI
+ALPHA = {**Calibration.JUDD_WRIGHT_ALPHA_QI,
+         'interlaminar_tension': Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION}
 
 #: Field of each strength ``degraded_strengths`` returns, in its order.
 FIELDS = ('sigma_1t', 'sigma_1c', 'sigma_2t', 'sigma_2c', 'tau_12', 'tau_ilss')
@@ -69,16 +70,18 @@ class TestRule:
             'sigma_1t': 'tension', 'sigma_1c': 'compression',
             'sigma_2t': 'transverse_tension', 'sigma_2c': 'shear',
             'tau_12': 'shear', 'tau_ilss': 'ilss',
-            'sigma_3t': 'transverse_tension', 'tau_13': 'ilss'}
-        assert set(failure.EMPIRICAL_STRENGTH_MODES.values()) <= set(ALPHA)
+            'sigma_3t': 'interlaminar_tension', 'tau_13': 'ilss'}
+        assert set(failure.EMPIRICAL_STRENGTH_MODES.values()) - {'interlaminar_tension'} \
+            == set(Calibration.JUDD_WRIGHT_ALPHA_QI)
         for strength, mode in failure.EMPIRICAL_STRENGTH_MODES.items():
             assert failure.empirical_strength_factor(strength, 0.0) == 1.0
             for Vp in (0.005, 0.03, 0.05, 0.2):
                 assert failure.empirical_strength_factor(strength, Vp) == pytest.approx(
                     math.exp(-ALPHA[mode] * Vp), rel=1e-14)
         # The coefficients this rule was validated with.
-        assert ALPHA == {'compression': 6.9, 'tension': 3.9, 'shear': 8.0,
-                         'ilss': 10.0, 'transverse_tension': 10.0}
+        assert ALPHA == {'compression': 6.9, 'tension': 3.9, 'shear': 6.0,
+                         'ilss': 10.0, 'transverse_tension': 6.6,
+                         'interlaminar_tension': 10.0}
         assert failure.EMPIRICAL_STRENGTH_VP_MAX == 0.05
 
     def test_unknown_names_are_rejected(self):
@@ -136,22 +139,24 @@ class TestRule:
         assert [round(h / b, 3) for h, b in zip(heuristic, base, strict=True)] == \
             [1.0, 1.0, 0.959, 0.959, 0.959, 0.959]
         assert [round(e / b, 3) for e, b in zip(empirical, base, strict=True)] == \
-            [0.89, 0.813, 0.741, 0.787, 0.787, 0.741]
+            [0.89, 0.813, 0.82, 0.835, 0.835, 0.741]
 
     def test_strength_floor(self):
-        weak = dataclasses.replace(T800, sigma_2t=10.0)
+        weak = dataclasses.replace(T800, sigma_2t=0.5)
         st = failure.degraded_strengths(weak, SPHERE, 0.99,
                                         strength_degradation='empirical')
-        assert 10.0 * math.exp(-10.0 * 0.99) < Calibration.STRENGTH_FLOOR_MPA
+        assert 0.5 * math.exp(-ALPHA['transverse_tension'] * 0.99) \
+            < Calibration.STRENGTH_FLOOR_MPA
         assert st[2] == Calibration.STRENGTH_FLOOR_MPA
 
     def test_interlaminar_strengths(self):
         """Both slots are always filled and take the factor of their own
-        mode, ``Z_t`` the transverse-tension one and ``S_13`` the
+        mode, ``Z_t`` the interlaminar-tension one (not the transverse-tension
+        one, even when ``Y_t`` stands in for it) and ``S_13`` the
         interlaminar-shear one, whether the material sets the strength or
         the criterion's stand-in fills it, under either stiffness mapping."""
         Vp = 0.03
-        f_tt, f_ilss = (math.exp(-ALPHA[m] * Vp) for m in ('transverse_tension', 'ilss'))
+        f_tt, f_ilss = (math.exp(-ALPHA[m] * Vp) for m in ('interlaminar_tension', 'ilss'))
         mat = dataclasses.replace(T800, sigma_3t=50.0, tau_13=80.0)
         for mapping in ('isotropic', 'directional'):
             Zt, S13 = failure.degraded_interlaminar_strengths(
@@ -597,7 +602,7 @@ class TestFEThreading:
 
     def test_delamination_onset(self):
         """The onset check takes the rule of the solve by default and an
-        explicit one when given: ``Z_t`` follows the transverse-tension
+        explicit one when given: ``Z_t`` follows the interlaminar-tension
         law and the interlaminar shears the interlaminar-shear one."""
         from porosity_fe import delamination_onset
         pf, mesh = _coupon()
@@ -617,7 +622,7 @@ class TestFEThreading:
         e = d.evaluated
         vp = d.Vp[e]
         np.testing.assert_allclose(d.Zt[e], MAT4.sigma_2t * np.exp(
-            -ALPHA['transverse_tension'] * vp), rtol=1e-12)
+            -ALPHA['interlaminar_tension'] * vp), rtol=1e-12)
         np.testing.assert_allclose(d.S13[e], MAT4.tau_ilss * np.exp(-ALPHA['ilss'] * vp),
                                    rtol=1e-12)
         np.testing.assert_allclose(d.S23[e], MAT4.tau_ilss * np.exp(-ALPHA['ilss'] * vp),

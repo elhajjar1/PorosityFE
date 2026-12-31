@@ -99,18 +99,20 @@ Still open:
   coupons of Tang 1987 and Ghiorse 1993, if the papers give them
   (Olivier 1995, Liu 2006 and Stamopoulos 2016 do not, coupon by coupon); the three cross-ply sets lose more than anything explains.
 - **The default `--uq` band** (decision): it leaves out the error of the law, and holds
-  21 % of the measured strengths where it says 90. `coef_cov='studies'` (opt-in) holds 52 %;
+  24 % of the measured strengths where it says 90. `coef_cov='studies'` (opt-in) holds 54 %;
   whether it becomes the default is open.
 - **The coefficients themselves** (owner, #221): those of compression and tension were fitted to
   points that are not in the paper; its coupons, digitized from Fig. 5a, support 2.6 and 1.1. The
-  studies average 5.9 in compression (6.9 used), 2.0 in tension (3.9), 2.8 in in-plane shear (8.0), 7.2 in interlaminar shear (10.0)
-  and 4.2 in transverse tension (10.0). Interlaminar tension takes the last one too, and there two
-  curved-beam studies support 11.6 and 12 to 14: it needs its own if transverse tension is lowered. In-plane shear and transverse tension are above every study; beyond 5 % voids
-  the exponential law loses too much in most laminates. Nothing was refitted.
-- **Power-law exponents and the source of the shear and ILSS coefficients**
+  studies average 5.9 in compression (6.9 used), 2.0 in tension (3.9) and 7.2 in interlaminar shear (10.0).
+  In-plane shear and transverse tension were lowered from 8.0 and 10.0 to the highest checked study, 6.0 and 6.6
+  (your decision of 2026-12-30); interlaminar tension has its own coefficient since and keeps 10.0, where two
+  curved-beam studies support 11.6 and 12 to 14. By the same rule tension would go to 2.6, but dataset W, not
+  checked yet, supports 5.9: it waits for that paper. Beyond 5 % voids the exponential law loses too much in
+  most laminates.
+- **Power-law exponents and the source of the ILSS coefficient**
   (owner): the exponents are close to the studies in tension and across the fibres (1.8 against 1.9,
   4.5 against 4.1) and half in compression (2.8 against 5.8), and the power law is now the closest of
-  the three (10.5 against 14.3 % for Judd-Wright); the repository does not record what 8.0 and 10.0 were fitted to.
+  the three (10.5 against 12.8 % for Judd-Wright); the repository does not record what 10.0 was fitted to.
 - **Porous coupons with a hole** (data): no measured strength is in the database.
   Rubin and Jerina (1993), cited in the review of Mehdikhani et al. (2019), report
   open-hole compression up to 15 % voids; the paper is not open access.

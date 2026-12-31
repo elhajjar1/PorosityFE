@@ -168,9 +168,9 @@ class PlyDiscount:
 
     With in-plane ``resultants`` (gripped edges) the ultimate load of a
     laminate with fibres along the load hardly depends on it: 831, 836 and
-    854 MPa for a T800 quasi-isotropic laminate in tension that keeps 0.001,
-    0.05 and 0.2. A coupon with free edges depends on it strongly, 643, 781
-    and 826 MPa, because fibres that end at a free edge are loaded through
+    853 MPa for a T800 quasi-isotropic laminate in tension that keeps 0.001,
+    0.05 and 0.2. A coupon with free edges depends on it more, 703, 780
+    and 825 MPa, because fibres that end at a free edge are loaded through
     the matrix. Run a second value (``PlyDiscount(matrix=0.2)``) to see how
     much a result rests on it, or ``matrix_cracking='density'``, which works
     the fraction out.
