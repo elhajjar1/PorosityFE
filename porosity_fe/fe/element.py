@@ -133,8 +133,8 @@ class Hex8Element:
     """8-node isoparametric hexahedral element with porosity degradation.
 
     Instead of wrinkle-angle rotation (as in WrinkleFE), this element
-    degrades the stiffness matrix at each Gauss point using the local
-    porosity via Mori-Tanaka homogenization.
+    degrades the stiffness matrix at each Gauss point by the local
+    porosity, by the rule of ``porosity_degradation``.
 
     Parameters
     ----------
@@ -146,12 +146,14 @@ class Hex8Element:
         Ply orientation angle in degrees.
     node_porosities : np.ndarray
         Shape (8,) porosity volume fraction at each node.
-    void_shape_radii : tuple
-        (a1, a2, a3) void shape radii for Eshelby tensor.
+    void_shape_radii : tuple or None
+        (a1, a2, a3) void shape radii; ``None`` takes the shape
+        ``porosity_degradation`` was checked with.
     nu_m : float
         Matrix Poisson's ratio.
     C_m : np.ndarray
-        Shape (6, 6) isotropic matrix stiffness for Mori-Tanaka.
+        Shape (6, 6) isotropic matrix stiffness, for the Mori-Tanaka fallback
+        without a ``material``.
     is_void : bool, optional
         Explicit void element: near-zero isotropic stiffness.
     material : MaterialProperties, optional
@@ -188,7 +190,7 @@ class Hex8Element:
     compatible (standard) ``B``.
     """
 
-    # Near-zero stiffness for void elements (Pa, not MPa — ~6 orders softer)
+    # Near-zero stiffness of void elements, about 5 orders below a ply's E11
     VOID_MODULUS = 1.0  # MPa (effectively zero vs composite E11 ~ 161,000 MPa)
 
     def __init__(self, node_coords: np.ndarray, C_base: np.ndarray,
@@ -395,9 +397,9 @@ class Hex8Element:
         Steps:
         1. Interpolate porosity at this point from nodal values.
         2. Degrade individual composite engineering constants (E11, E22, G12, etc.)
-           via Mori-Tanaka + micromechanics rule-of-mixtures, so that porosity in
-           0-degree plies correctly yields different laminate stiffness reduction
-           than porosity in 90-degree plies.
+           by the rule of ``porosity_degradation``, so that porosity in 0-degree
+           plies yields a different laminate stiffness reduction than porosity in
+           90-degree plies.
         3. Rotate by ply angle about z-axis.
 
         Returns
@@ -409,7 +411,7 @@ class Hex8Element:
         if self.is_void:
             return self._void_C
 
-        # NON-VOID ELEMENTS: degrade by distributed microporosity via Mori-Tanaka
+        # NON-VOID ELEMENTS: degrade by distributed microporosity
         # 1. Interpolate porosity at this Gauss point
         if self._uniform_porosity is not None:
             Vp = self._uniform_porosity
@@ -419,8 +421,7 @@ class Hex8Element:
         Vp = max(0.0, min(Vp, VP_STIFFNESS_CLAMP))
 
         # 2. Component-wise degradation: degrade E11, E22, G12, etc. individually
-        #    This correctly captures that E11 (fiber-dominated) is barely affected
-        #    while E22/G12 (matrix-dominated) are strongly reduced by porosity.
+        #    (the matrix-dominated E22 and G12 lose more than the fibre-dominated E11).
         if self.material is not None:
             C_degraded = _degraded_composite_stiffness(
                 Vp, self.void_shape_radii, self.material,

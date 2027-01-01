@@ -4,14 +4,15 @@ A method is on this page for one of two reasons. Either its effect of
 porosity has been compared with tests on porous laminates, it is closer to
 them than assuming that voids do nothing and it accounts for most of the loss they
 show, or it is standard theory that assumes nothing further about porosity and is
-checked against an exact solution or a published benchmark. Everything
+checked against an exact solution or a published benchmark. Where one
+quantity that a method gives falls short of this, its section says so. Everything
 else is on the {doc}`research` page.
 
 Being here does not mean that a method is accurate, or that all of it has been
 checked: each section says how far off it was, which part has no test behind
 it, and where not to use it. The errors are mean absolute errors of the
 *share* of stiffness or strength kept, against each study's least porous
-coupons, averaged over the studies. Strengths in MPa are not compared: the
+coupons, averaged over the sets of tests. Strengths in MPa are not compared: the
 void-free strength is an input. All the tests are on carbon-fibre laminates.
 
 The snippets below share this laminate: eight quasi-isotropic plies of
@@ -69,7 +70,7 @@ and transverse tension was further off (18.4 %) than assuming no effect.
 The tension and compression coefficients were fitted to an earlier data file for the coupons
 of Elhajjar (2025), which did not hold the points of the paper. Against the coupons themselves,
 digitized from the paper's figure, the law is 8.3 % off in tension and 17.4 % in compression;
-on the other sets 9.1 % (six sets) and 12.9 % (three).
+on the other sets 9.0 % (six sets) and 12.9 % (three).
 
 **Which numbers were checked.** 36 of the 39 sets were read from the papers. On those
 the law is 13.3 % off, and 8.0 % over the points up to 5 % voids, where assuming no effect is
@@ -144,14 +145,15 @@ thickness.
 - For the shear modulus without your own data. It does not meet the rule of this page: the model is a little
   closer than assuming no effect, but takes 2.6 % off on average where the tests lost 9.6 %. The sets
   disagree: one (Stamopoulos et al. 2016) lost
-  21 % at 3.4 % voids where the model loses 4 %, another (Cinquin et al. 2007) 7 %
+  21 % at 3.4 % voids where the model loses 3 %, another (Cinquin et al. 2007) 7 %
   at 5.9 % voids where it loses 8 %, and a third (Saenz-Castillo et al. 2019) nothing at 2.7 %, where it loses 3 %.
   Most of what the first two lost was gone by 1.6 % voids, which no rule here gives.
   `porosity_degradation='diluted'` takes 6.2 % off on average and is about as far off point by point (9.7 %).
-- Through the thickness without the shape of your voids. The loss there depends on how flat they are: at 3 %
-  voids 9 % for round ones and 18 % for the default, three times as wide as high. An ultrasonic study found
+- Through the thickness without the shape of your voids. The loss there depends on how flat they are: of the
+  stiffness that ultrasound measures, 3 % voids take 9 % when they are round and 19 % with the default shape, three
+  times as wide as high. One ultrasonic study found
   35 % at 7.1 % voids, where the default gives 37 % and the shape in the CT scans, 1.9 to 1, gives 28 %; another
-  37 to 44 % at 6.5 %, where the default gives 35 %.
+  37 to 44 % at 6.5 %, where the default gives 34 %.
 
 Theory: [Micromechanics](theory/micromechanics.md#long-voids-in-the-ply-the-default) and
 {doc}`theory/laminate`.
@@ -186,12 +188,16 @@ they grow as those of the empirical laws do. The ply strengths follow the empiri
 so this shows that the FE path reproduces those laws. It is not an
 independent check of them.
 
+In tension the first-ply load falls short of the rule of this page: it is 12.5 % off, further than assuming
+that voids do nothing (8.9 %). The law takes too much off there, and in the three laminates that crack before they
+break the first ply to fail is a transverse one, which voids weaken more than the fibres.
+
 **Where not to use it.**
 
 - For the strength of a multidirectional laminate. The first ply to crack does
   not break it, which is why tension is further off here than with the
-  empirical law. Following the failures to the ultimate load, as `validate_porosity --fe` does without that option
-  (9.0 % off in tension), is a {doc}`research` method.
+  empirical law. Following the failures to the ultimate load, as `validate_porosity --fe` does without that option,
+  is a {doc}`research` method. In tension it is as far off as the empirical law and as assuming no effect, 8.9 %.
 - As a tested answer to where voids do most harm, or what flat voids cost. The
   model predicts both, but the tests here report an average void content only.
 - At the edges and the grips. The stress there depends on the mesh, so read
@@ -216,10 +222,10 @@ short_beam_shear(FESolver(beam, material, field).solve('ilss'), beam)
 
 Command line: `--fe ilss`.
 
-**How far off it was.** 15.4 % on 19 sets of interlaminar shear tests on porous
-laminates, with the coefficient of the empirical knockdown. Nine sets that go beyond
+**How far off it was.** 15.2 % on 19 sets of interlaminar shear tests on porous
+laminates, with the coefficient of the empirical knockdown; assuming no effect is 36.1 % off. Nine sets that go beyond
 5 % voids (Bender, Bowles, Costa's tape, Gagauz, Goodwin, Jeong's polyimide and Olivier's first prepreg)
-are 15 to 33 % off and the other ten 8.4 %.
+are 15 to 32 % off and the other ten 8.8 % on average.
 
 **Where not to use it.** For a first-ply load closer than about 5 %: it moves by
 that much with the mesh. The stresses right under the supports and the load do
@@ -315,8 +321,9 @@ residual stress measured in a porous laminate is compared.
   shrinkage, relaxation during the cool-down and moisture are left out, so
   treat the temperature change as an effective value.
 - As a test of how voids change the thermal expansion of a ply. It is taken as
-  that of the void-free ply. Theory puts the expansion across the fibres about 1 %
-  higher per 1 % voids, and the residual stress with it.
+  that of the void-free ply. In theory that is exact for the default, voids in a ply that is one
+  material across its fibres, and within 2.5 % at 5 % voids for voids that replace resin; no
+  measurement is compared.
 - For a preset without expansion coefficients. Only `AS4_3501_6_epoxy` has
   them; for the others give your own.
 - For an unsymmetric laminate that warps by more than a small part of its
@@ -359,7 +366,7 @@ from porosity_fe import open_hole_analysis
 plate = CompositeMesh.for_open_hole(field, material, hole_diameter=6.0,
                                     ply_angles=angles)
 hole = open_hole_analysis(FESolver(plate, material, field).solve('tension'), plate)
-hole.stress_concentration, hole.reference_stress_concentration           # 3.08, 3.09
+hole.stress_concentration, hole.reference_stress_concentration           # 3.07, 3.09
 ```
 
 Command line: `porosity-analyze --fe tension --open-hole 6`.
@@ -456,11 +463,12 @@ Abaqus or Nastran here.
 - As allowables. The strengths are averages from the calibrated laws; apply
   your own margins, or write the void-free ones with `strengths='pristine'`.
 - For the through-thickness constants of a card for solid elements, where they
-  matter: the model loses too little stiffness there.
+  matter, without the shape of your voids: they depend on it
+  ([Ply and laminate stiffness](#ply-and-laminate-stiffness)).
 - For the thermal expansion of the porous ply: the card has that of the
   void-free one.
 - For a hybrid laminate in one call. Write the cards of each of its materials.
 
-Theory: [Micromechanics](theory/micromechanics.md#ply-degradation-ratios) for
+Theory: [Micromechanics](theory/micromechanics.md#long-voids-in-the-ply-the-default) for
 the stiffness and [Calibrated strengths](theory/failure.md#calibrated-strengths-the-default)
 for the strengths.

@@ -130,9 +130,9 @@ class PorosityField:
     through-thickness profiles) with an optional list of explicit
     :class:`VoidGeometry` ellipsoids. The distributed profile is
     renormalized so its mean over ``z in [0, Lz]`` equals ``Vp``. This is
-    the porosity input consumed by :class:`CompositeMesh` (sampled at
-    every node) and by :class:`Hex8Element` (the Mori-Tanaka stiffness
-    degradation reads the per-node values from here).
+    the porosity input consumed by :class:`CompositeMesh`, which samples the
+    distributed part at every node and adds the discrete voids by their volume;
+    the elements degrade their stiffness and strengths by those nodal values.
 
     Parameters
     ----------
@@ -165,16 +165,17 @@ class PorosityField:
         The default stiffness rule (``porosity_degradation='long_voids'``) reads
         the width over the height, ``a2 / a3``: give ``(10, 2, 1)`` for voids
         twice as wide as high. By default (``None``) every rule takes the shape it
-        was compared with tests with: ``'flat'`` (three times as wide as high), or
-        a sphere for the rules from before.
+        was compared with tests with: ``'flat'`` (three times as wide as high) for
+        the default one, a sphere for the others.
     cluster_location : {'midplane', 'surface', 'quarter'}, optional
         Location of the Gaussian bump for ``distribution='clustered'``,
         expressed as a fraction of ``Lz``. ``'midplane'`` -> ``0.5``,
         ``'surface'`` -> ``0.0``, ``'quarter'`` -> ``0.25``. Ignored for
         the other distributions. Default ``'midplane'``.
     discrete_voids : list of VoidGeometry, optional
-        Explicit ellipsoidal voids superposed on the smooth profile
-        (their contribution is taken via ``max``, then clipped at 1.0).
+        Explicit ellipsoidal voids beside the smooth profile. A point inside
+        one has the void content 1 (:meth:`local_porosity`); a
+        :class:`CompositeMesh` adds each void by the volume it fills.
     seed : int, optional
         Recorded into provenance. The constructor is RNG-free, so it has no
         effect here: :meth:`random` draws the in-plane map from it and

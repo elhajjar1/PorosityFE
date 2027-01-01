@@ -341,7 +341,7 @@ def _build_strength_degradation_input() -> str:
               "solve. Calibrated empirical law (default): each ply strength "
               "follows the Judd-Wright law of its mode at the element's own "
               "void content. Stiffness heuristic: each strength follows the "
-              "square root of its stiffness retention, which is not fitted "
+              "square root of a stiffness retention, which is not fitted "
               "to tests and loses far less strength than the validation "
               "data. Only the FE failure indices, load factors and "
               "onset check change; the stiffness, the knockdown and the "
@@ -378,9 +378,11 @@ def _build_porosity_degradation_input(void_shape: str) -> str:
               "the plies. Isotropic: the voids replace resin; every "
               "modulus is that at the thickness of the void-free laminate. "
               "Directional: as isotropic, but the matrix keeps its directions, "
-              "so flat (penny) voids lie in the ply plane and weaken E33, G13, "
-              "G23 and the interlaminar strengths Z_t, S_13, S_23 more than the "
-              "in-plane properties (theory pages: Micromechanics, Failure). "
+              "so flat (penny) voids lie in the ply plane and weaken E33, G13 "
+              "and G23 more than the in-plane moduli; the interlaminar "
+              "strengths Z_t, S_13 and S_23 too, but only with the stiffness "
+              "heuristic as FE strength rule (theory pages: Micromechanics, "
+              "Failure). "
               + research_note("degradation_options", "Directional degradation")),
     )
     if choice in ("long_voids", "diluted"):
@@ -901,8 +903,8 @@ def _build_sidebar_inputs() -> dict | None:
                 "clustered (surface): Gaussian peak at the laminate "
                 "surface.\n"
                 "interface: comb of Gaussians at every ply-to-ply "
-                "interface (sigma = 0.35 * t_ply). Worst case for "
-                "ILSS when paired with penny voids.\n\n"
+                "interface (sigma = 0.35 * t_ply). Use when micrographs show "
+                "the voids between the plies.\n\n"
                 "Note: there is no preset literally named 'stack' — "
                 "the stacked / layered shapes are 'clustered' and "
                 "'interface'."
@@ -941,8 +943,9 @@ def _build_sidebar_inputs() -> dict | None:
             index=0,
             key="loading_select",
             help=(
-                "The empirical knockdowns of compression, tension, shear "
-                "and ILSS are always all computed; this selects the FE "
+                "The empirical knockdowns of compression, tension, shear, "
+                "ILSS and transverse tension are always all computed; this "
+                "selects the FE "
                 "solve and its bar in the chart. ILSS solves the ASTM D2344 "
                 "short-beam specimen (span 4h, length 6h, width 2h, roller "
                 "supports, loading-nose contact band) instead of the coupon "
@@ -979,8 +982,8 @@ def _build_sidebar_inputs() -> dict | None:
                 "and maximum stress separate the failure modes, and Hashin "
                 "includes a delamination-onset mode (interlaminar normal "
                 "and shear stress at the ply Gauss points against the "
-                "porosity-degraded transverse tensile and interlaminar "
-                "shear strengths). It screens initiation inside the plies; "
+                "porosity-degraded interlaminar tensile and shear "
+                "strengths). It screens initiation inside the plies; "
                 "an explicit delamination is the Delamination input below. "
                 "LaRC04 separates the modes too and takes fibre compression "
                 "as kinking: the compressive strength of the porous ply "

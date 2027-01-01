@@ -140,11 +140,13 @@ def fe_failure_summary(result: dict) -> tuple[list[tuple[str, str, str]],
     if crit == "hashin":
         parts.append(
             "Delamination onset is Hashin's interlaminar mode: "
-            "(σ33/Yt)² + (τ13² + τ23²)/S², at the ply Gauss points (inside "
+            "(σ33/Zt)² + (τ13² + τ23²)/S², at the ply Gauss points (inside "
             "the plies, not on the interfaces) against the porosity-"
-            "degraded transverse tensile strength and interlaminar shear "
-            "strength. The model has no explicit delamination, so it "
-            "screens initiation only.")
+            "degraded interlaminar tensile strength (the transverse one "
+            "stands in for it unless the material sets its own) and "
+            "interlaminar shear strength. It screens initiation only and is "
+            "no explicit delamination: one added to the model has its own "
+            "results.")
     elif crit == "larc04":
         parts.append(
             "Fibre compression is kinking: the fibres' small misalignment, "
@@ -251,8 +253,9 @@ def fe_flexure_summary(result: dict) -> tuple[list[tuple[str, str, str]], str] |
          "deflection once the transverse-shear deflection is taken out "
          "(Timoshenko). Uses the selected void shape and distribution."),
         ("CLT E_f (D matrix)", f"{clt / 1000.0:.1f} GPa",
-         "Classical lamination theory, E_f = 12 / (h³ d₁₁) with d = D⁻¹, "
-         "every ply as in the FE solve but at the specimen-average Vp, "
+         "Classical lamination theory, E_f = 12 / (h³ d₁₁) with d the "
+         "bending block of the inverse ABD matrix (D⁻¹ for a symmetric "
+         "layup), every ply as in the FE solve but at the specimen-average Vp, "
          "uniform through the thickness. The D-matrix "
          "flexural modulus is part of the validation set (README, "
          "Validation)."),

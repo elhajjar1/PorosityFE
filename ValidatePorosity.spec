@@ -1,7 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller spec for the standalone validate_porosity CLI.
 
-Bundles all 13 validation dataset JSONs and the schema file so the
+Bundles every validation dataset JSON and the schema file so the
 executable can run predictions offline against the reference database.
 
 Build:

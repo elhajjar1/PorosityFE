@@ -8,9 +8,11 @@ detail report.
 
 The last column says how the numbers of the file stand to the paper it cites:
 **checked** (read from the paper itself: its tables, figures or text; each file's
-`data_source` says which), **not checked**, or **does not match** (compared, and not the
-paper's data; the file waits for the measured points). **Removed** files are no longer in the
-database, and a paper that is **held back** was studied and not entered; for both the table says why.
+`data_source` says which. Two have a narrower source: B was read from the authors' NASA
+report of the same study, AB from the abstract of its paper), **not checked**, or
+**does not match** (compared, and not the paper's data; the file waits for the measured
+points). **Removed** files are no longer in the database, and a paper that is **held back** was
+studied and not entered; for both the table says why.
 
 | Letter | File | Fibre / matrix | Measures | Numbers against the paper |
 |---|---|---|---|---|
@@ -63,7 +65,10 @@ database, and a paper that is **held back** was studied and not entered; for bot
 | AU | `patlolla_2012` | Patlolla et al. 2012, SAMPE Fall Technical Conference | interlaminar tension of curved beams, a property the database has no key for; one void-poor and two porous panels of one layup, three porous ones of another, material not named | held back |
 
 The strength and modulus datasets behind the validation error in the
-[README](../README.md#validation) are A to AA, AK to AP, AS and AT; AB to AI measure interlaminar toughness and are
-reported apart. Four files of the same import as B, E, H, O, V, W, Y, Z and AA were replaced or removed
+[README](../README.md#validation) are A to X, AK to AP, AS and AT; AB to AI measure interlaminar toughness and are
+reported apart. AP is the only one with a hot, wet test: 82 °C after 30 days at 71 °C and 85 % relative
+humidity, on the panels that AO tested dry at room temperature.
+
+Four files of the same import as B, E, H, O, V, W, Y, Z and AA were replaced or removed
 before the letters were given: Jeong 1997 (now K, L and M), Liu 2006 (N), Olivier 1995 (Q and R) and
 Almeida 1994 (removed: flexural strength and fatigue only).

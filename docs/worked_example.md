@@ -24,8 +24,10 @@ the coefficient for interlaminar shear, 10.
 
 **What it shows.** The void content does order the measured strengths, to within the
 two that are level. But from 1.5 to 5.5 % voids the laminates lost 12 % where the law
-takes 33 %. Fitted to these five, the coefficient is 3.3 (95 % interval 1.5 to 5.2),
-below every study in the validation database
+takes 33 %. Fitted to these five, the coefficient is 3.3 (95 % interval 1.5 to 5.2).
+Fifteen of the seventeen sets of interlaminar shear tests in the validation database
+support a higher one. The two that do not are a fabric cured under a vacuum bag alone
+(Bender et al. 2020, 2.3) and coupons tested hot and wet (Koushyar et al. 2011, 2.5)
 ([What each study supports](theory/empirical.md#what-each-study-supports)).
 
 **What it does not show.** That the law is wrong by that much for one laminate. Each

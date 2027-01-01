@@ -175,9 +175,12 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
     """The ply constants and strengths at the void content ``Vp``.
 
     The stiffness is the one :class:`~porosity_fe.FESolver` gives an
-    element at that void content: Mori-Tanaka voids in the matrix, then the
-    ply constants through rule-of-mixtures and Halpin-Tsai ratios. The
-    engineering constants are read from its inverse.
+    element at that void content, by the same ``porosity_degradation``: by
+    default long voids along the fibres in a ply that is one material across
+    them; otherwise Mori-Tanaka voids in the matrix, then the ply constants
+    through rule-of-mixtures and Halpin-Tsai ratios. The engineering constants
+    are read from its inverse. With ``'long_voids'`` and ``'diluted'`` they go
+    with the thickness of the porous ply, not of a void-free one.
 
     Parameters
     ----------
@@ -188,7 +191,8 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
     void_shape : str or three floats, optional
         ``'flat'``, ``'spherical'``, ``'cylindrical'``, ``'penny'`` or the
         radii ``(a1, a2, a3)``, as for :class:`~porosity_fe.PorosityField`. By default
-        the shape the stiffness rule was checked with.
+        the shape the stiffness rule was checked with: ``'flat'`` for
+        ``'long_voids'``, a sphere for the others.
     porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         See :data:`~porosity_fe.PorosityDegradation`.
     strengths : {'degraded', 'pristine'}
@@ -213,7 +217,7 @@ def degraded_ply(material: MaterialProperties, Vp: float, *,
     >>> from porosity_fe import MATERIALS, degraded_ply
     >>> ply = degraded_ply(MATERIALS['T800_epoxy'], 0.03)
     >>> round(ply.retention['E11'], 4), round(ply.retention['E22'], 4)
-    (0.9995, 0.9456)
+    (0.97, 0.951)
     """
     if np.ndim(Vp) != 0:
         raise ValueError(f"Vp must be one void fraction; got {Vp!r}.")
@@ -744,8 +748,10 @@ def material_cards(material: MaterialProperties | PlyStack,
         ``'stiffness'``, the uncalibrated ``sqrt(stiffness retention)``
         heuristic; the header says which.
     void_shape : str or three floats, optional
-        The void shape. ``None`` (default) takes the field's, or
-        ``'spherical'`` for a void fraction.
+        The void shape. ``None`` (default) takes the field's. For a void
+        fraction, or a field without one, it is the shape the stiffness rule was
+        checked with (``'flat'`` for ``'long_voids'``, a sphere for the others);
+        the header names it.
     name : str
         Abaqus material name (default ``'POROUS_PLY'``); several materials
         are numbered ``name_1``, ``name_2``, ...

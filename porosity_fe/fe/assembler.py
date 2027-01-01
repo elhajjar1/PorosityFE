@@ -81,9 +81,9 @@ class GlobalAssembler:
     def create_element(self, elem_idx: int) -> Hex8Element:
         """Create a Hex8Element for the given element index.
 
-        Elements whose centroid falls inside a discrete void get is_void=True,
-        which sets their stiffness to near-zero (~1 MPa), creating an explicit
-        void inclusion in the mesh.
+        The elements of ``mesh.void_elements``, which discrete voids fill by at
+        least half, get is_void=True, which sets their stiffness to near-zero
+        (~1 MPa), creating an explicit void inclusion in the mesh.
         """
         if self._ply_retention is not None:
             raise NotImplementedError(

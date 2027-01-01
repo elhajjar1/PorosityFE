@@ -12,7 +12,7 @@
     },
     "format": {
       "type": "string",
-      "description": "Output payload identifier. Mirrors the FORMAT_* module constants in porosity_fe_analysis.py.",
+      "description": "Output payload identifier. Mirrors the FORMAT_* constants of porosity_fe/io.py.",
       "enum": [
         "porosity-fe.empirical-sweep",
         "porosity-fe.fe-fields",
@@ -82,7 +82,7 @@
         },
         "mode_maxima": {
           "type": ["object", "null"],
-          "description": "Each separate failure mode's maximum over the model (Hashin, max-stress; keys fiber_t, fiber_c, matrix_t, matrix_c, shear, delamination). The delamination entry is the stress-based initiation index at ply Gauss points; the model has no explicit delamination. null for Tsai-Wu, which does not separate modes. Added in schema_version 1.3.",
+          "description": "Each separate failure mode's maximum over the model (Hashin, max-stress, LaRC04; keys fiber_t, fiber_c, matrix_t, matrix_c, shear, delamination). The delamination entry is the stress-based initiation index at ply Gauss points, not the growth of an explicit delamination. null for Tsai-Wu, which does not separate modes. Added in schema_version 1.3.",
           "additionalProperties": {"type": ["number", "null"]}
         },
         "knockdown_factor": {
@@ -106,7 +106,7 @@
     },
     "solver": {
       "type": "object",
-      "description": "FE-field export: the settings of the solve. formulation, the element formulation ('hex8i', the default, or 'hex8'); porosity_degradation, how the local porosity degrades the ply stiffness (FESolver(porosity_degradation=...)): 'long_voids', the default, 'diluted', 'isotropic' or the uncalibrated 'directional', added in schema_version 1.3 (additive). A file without it was solved with 'isotropic', which load_results_from_json fills in. strength_degradation, the rule of the degraded ply strengths (FESolver(strength_degradation=...)): 'empirical', the default (the calibrated Judd-Wright law of each strength's mode at the element's void content), or 'stiffness' (the square root of the stiffness retention, the only rule before 1.3), added in schema_version 1.3 (additive); a file without it used 'stiffness'. void_shape_radii, the void shape [a1, a2, a3] the porosity field was given (along the fibres, across them, through the thickness; only the ratios matter); absent when it was given none and the stiffness rule took its own.",
+      "description": "FE-field export: the settings of the solve. formulation, the element formulation ('hex8i', the default, or 'hex8'); porosity_degradation, how the local porosity degrades the ply stiffness (FESolver(porosity_degradation=...)): 'long_voids', the default, 'diluted', 'isotropic' or the uncalibrated 'directional', added in schema_version 1.3 (additive). A file without it was solved with 'isotropic', which load_results_from_json fills in. strength_degradation, the rule of the degraded ply strengths (FESolver(strength_degradation=...)): 'empirical', the default (the calibrated Judd-Wright law of each strength's mode at the element's void content), or 'stiffness' (the square root of the stiffness retention, the only rule before 1.3), added in schema_version 1.3 (additive); a file without it used 'stiffness'. strength_porosity, the void content those strengths read: 'ply', the mean through the thickness of the element's ply; absent for the default 'element', its own. void_shape_radii, the void shape [a1, a2, a3] the porosity field was given (along the fibres, across them, through the thickness; only the ratios matter); absent when it was given none and the stiffness rule took its own.",
       "properties": {
         "formulation": {"type": "string"},
         "porosity_degradation": {"type": "string", "enum": ["isotropic", "directional", "diluted", "long_voids"]},
@@ -678,7 +678,7 @@
     },
     "failure_stress_MPa": {
       "type": "number",
-      "description": "Compressive failure stress in MPa."
+      "description": "Failure stress of the entry's loading mode, a positive magnitude in MPa."
     },
     "knockdown": {
       "type": "number",

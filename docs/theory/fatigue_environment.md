@@ -98,7 +98,7 @@ and their product. `porosity-analyze --cycles N` (with `--mean-stress`,
 `--stress-ratio`, `--compression-stress-ratio`, `--fatigue-porosity-slope`)
 and `--service-temperature` / `--moisture` / `--tg-dry` write it to
 `porosity_durability_<Vp>.json` and hold the allowable porosity of
-`--required-knockdown` at the same conditions; the app's Results tab has a
+`--required-knockdown` at the same conditions; the app's Research tab has a
 "Fatigue and environment" panel.
 
 ## Hygrothermal conditioning
@@ -109,21 +109,22 @@ Chamis (1983) matrix-property ratio, with the Springer rule of thumb for
 the wet glass transition:
 
 $$
-KD_\text{env} = \min\!\left(1,\ \sqrt{\frac{T_{g,\text{wet}} - T}{T_{g,\text{dry}} - T_\text{ref}}}\right),
+KD_\text{env} = \min\!\left(1,\ \sqrt{\frac{T_g(M) - T}{T_g(M_\text{ref}) - T_\text{ref}}}\right),
 \qquad
-T_{g,\text{wet}} = T_{g,\text{dry}} - 25\,M ,
+T_g(M) = T_{g,\text{dry}} - 25\,M ,
 $$
 
 with temperatures in °C and moisture $M$ in wt%. $T$ and $M$ come from
 `environment={'T': ..., 'M': ...}` or from the material's `T_service` /
-`M_service`; $T_\text{ref}$ defaults to 23 °C. If $T$, $M$ or
+`M_service`. The factor is 1 at the material's reference condition, `T_ref`
+(23 °C by default) and `M_ref` (0, dry). If $T$, $M$ or
 $T_{g,\text{dry}}$ is unset, the factor is 1. When the service temperature
-reaches $T_{g,\text{wet}}$, the factor is clamped to 0.01.
+reaches $T_g(M)$, the factor is clamped to 0.01.
 
-Tension is treated as fiber-dominated and always returns 1. Compression,
+Tension is treated as fibre-dominated and always returns 1. Compression,
 shear, ILSS and transverse tension get the full ratio. Compression is
-included because fiber microbuckling depends on the matrix shear
-stiffness; this is conservative for a fiber-failure mode.
+included because fibre microbuckling depends on the matrix shear
+stiffness; this is conservative for a fibre-failure mode.
 
 **Against one set of hot tests.** Wen et al. (2023)[^wen] tested a unidirectional T700/TDE-85 epoxy
 ($T_{g,\text{dry}}$ = 187 °C) at 23, 70, 120 and 170 °C. Share of the strength at 23 °C kept, read from

@@ -647,8 +647,11 @@ def delamination_growth(fe_solver: FESolver, /, loading: str, *, max_steps: int 
     >>> pf = PorosityField(mat, 0.02)
     >>> mesh = CompositeMesh.for_dcb(pf, mat, plane_strain=True, ny=1)
     >>> solver = FESolver(mesh, mat, pf, ply_angles='UD')
-    >>> growth = delamination_growth(solver, 'dcb', max_steps=10)  # doctest: +SKIP
-    >>> growth.critical_load, growth.crack_lengths  # doctest: +SKIP
+    >>> growth = delamination_growth(solver, 'dcb', max_steps=2)
+    >>> [round(float(a), 1) for a in growth.crack_lengths]     # mm
+    [50.0, 51.1, 52.2]
+    >>> [round(float(p), 1) for p in growth.critical_load]     # N
+    [74.3, 72.8, 71.4]
     """
     _check_common(fe_solver, loading, max_steps, max_area, release_tolerance, solve_kwargs)
     tol = max(float(release_tolerance), _TIE_TOLERANCE)

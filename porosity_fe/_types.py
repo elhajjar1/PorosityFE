@@ -70,11 +70,12 @@ FEFormulation = Literal['hex8', 'hex8i']
 #: (``V_f`` stays: the stiffness at the thickness of the void-free laminate); or
 #: ``'directional'``, as ``'isotropic'`` but keeping the transversely isotropic
 #: Mori-Tanaka tensor, which degrades each ply constant from its own matrix
-#: direction and scales ``Z_t``, ``S_13`` and ``S_23`` by their own stiffness
-#: ratios (delamination plan 1.4). The others scale every matrix strength by
-#: the in-plane ratio ``r_m``, so a void's shape changes the amount of the
-#: degradation but not its direction; ``'isotropic'`` and ``'directional'`` agree
-#: for spherical voids. Source of truth:
+#: direction (delamination plan 1.4), so that a void's shape changes the direction
+#: of the loss and not only its amount; the two agree for spherical voids. The ply
+#: strengths do not depend on it by default. Only with
+#: ``strength_degradation='stiffness'`` does ``'directional'`` scale ``Z_t``,
+#: ``S_13`` and ``S_23`` by their own stiffness ratios, where the others scale every
+#: matrix strength by the in-plane ratio ``r_m``. Source of truth:
 #: ``porosity_fe.homogenization.POROSITY_DEGRADATIONS``.
 PorosityDegradation = Literal['long_voids', 'diluted', 'isotropic', 'directional']
 #: The mapping behind a result or a saved scenario that does not record one: it was
@@ -87,7 +88,8 @@ _UNRECORDED_POROSITY_DEGRADATION: PorosityDegradation = 'isotropic'
 #: Judd-Wright law of its mode at the element's own void content
 #: (:func:`porosity_fe.fe.failure.degraded_strengths`); ``'stiffness'`` is
 #: the uncalibrated heuristic it replaced as the default in 1.3.0, which
-#: scales each strength by the square root of its stiffness retention. The
+#: scales each strength by the square root of a stiffness retention: that of the
+#: porous resin, by Mori-Tanaka, for the strengths across the fibres. The
 #: stiffness does not change with it.
 StrengthDegradation = Literal['empirical', 'stiffness']
 
@@ -121,7 +123,8 @@ def recorded_strength_porosity(strength_porosity: str) -> dict[str, str]:
 
 def recorded_void_shape(void_shape_radii: tuple | None) -> dict[str, list[float]]:
     """The entry an export takes for the void shape: none when none was given, so
-    a result without one used the shape its stiffness rule was checked with."""
+    a result without one used the shape its stiffness rule was checked with (and
+    a sphere for the strengths of ``strength_degradation='stiffness'``)."""
     return {} if void_shape_radii is None \
         else {'void_shape_radii': [float(r) for r in void_shape_radii]}
 

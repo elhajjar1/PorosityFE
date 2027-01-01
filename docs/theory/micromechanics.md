@@ -51,7 +51,7 @@ Three is a judgement, not a fit. What the papers with moduli say of their voids:
 
 | Study | Width over height |
 |---|---|
-| Olivier et al. 1995, two prepregs | 100 by 30 µm and 80 by 20 µm: 3.3 and 4 (the paper gives a length and a height, and sketches them across the fibres) |
+| Olivier et al. 1995, two prepregs | 100 by 30 µm and 80 by 20 µm at the highest void contents: 3.3 and 4; at 4 to 5 % voids 30 by 10 µm and 80 by 20 µm: 3 and 4 (the paper gives a length and a height, and sketches them across the fibres) |
 | Liu et al. 2018 | "between 1 and 3" for most, small voids inside the tows |
 | Ishii et al. 2016 (UTS50/135) | 1.9 on average by CT, by number; the larger voids are flatter |
 | Stamopoulos et al. 2016 | "large cross-sectional area and very small thickness" at the highest void content |
@@ -126,7 +126,7 @@ fell either, so they had probably not thickened, or the stresses were taken on a
 thickness; the paper does not say.
 
 In shear the studies disagree with each other more than with any rule: Stamopoulos et al. 2016 lost 21 % at 3.4 %
-voids, where the default gives 4 %, and Cinquin et al. 2007 7 % at 5.9 %, where it gives 8 %. On average the three
+voids, where the default gives 3 %, and Cinquin et al. 2007 7 % at 5.9 %, where it gives 8 %. On average the three
 lost 9.6 %. The default takes 2.6 % off, `'diluted'` 6.2 % and `'isotropic'` 3.3 %: closer in the mean loss, `'diluted'` is no
 closer point by point, because what the first two studies lost was mostly gone by 1.6 % voids.
 
@@ -139,10 +139,11 @@ show, 1.9 times as wide as high, it gives 0.72
 pressures: with 7.2 % voids the laminate was about 18 % thicker than without, more
 than the voids alone, because less resin bled out. Its failure *load* in tension fell
 by about 4 %, and they advise comparing fibre-dominated properties by the number of
-plies instead of the thickness. Two other papers in the validation database give the
+plies instead of the thickness. Three papers in the validation database give
 thicknesses: 8.4 % more at 4 to 5 % voids (Nettles 2013, sixteen plies cured at
-atmospheric pressure instead of 0.55 MPa) and 2.3 % more at about 5 % (Rojek et al.
-2019). So laminates have thickened by 0.5 to 2.5 % per 1 % voids, on both sides of the
+atmospheric pressure instead of 0.55 MPa), 2.3 % more at about 5 % (Rojek et al.
+2019), and 2.5 mm instead of 2 at 11.2 % voids instead of 1.2 (Jeong 1997, a carbon/PMR-15
+fabric). So laminates have thickened by 0.5 to 2.5 % per 1 % voids, on both sides of the
 1 % taken here. In the coupons of Rojek et al. the tensile modulus fell by 5.9 %, which
 the default gives (5.2 %) and `'isotropic'` does not (0.7 %).
 
@@ -154,7 +155,8 @@ matrix goes through rule-of-mixtures and Halpin-Tsai estimates, which give a *ra
 constant, and the ratios multiply the measured constants. That is the picture of voids
 smaller than the fibres. The estimates across the fibres
 also take the fibre to be as stiff there as along itself (230 GPa for T700, where a carbon fibre
-has 14 to 18[^fibre]): that gives a void-free $E_{22}$ about 80 % above the preset's, and puts the
+has 14 to 18[^fibre]): that gives a void-free $E_{22}$ 48 % above the preset's for T700 and up to
+105 % above it for the other carbon presets, and puts the
 loss across the fibres on the resin alone. The next four sections describe the first two rules, and
 [Directional degradation](#directional-degradation-opt-in) the third.
 
@@ -309,20 +311,23 @@ each study, and what each explanation could give at most:
 
 | Study | Measured | Softer resin and shear | Very flat voids | Added volume | Thickness as in Di Landro et al. |
 |---|---|---|---|---|---|
-| Stamopoulos 2016, UD, 3.4 % | 0.894 | 0.994 | 0.987 | 0.974 | 0.939 |
-| Tang 1987, UD, 5.0 % | 0.840 | 0.996 | 0.993 | 0.953 | 0.895 |
-| Olivier 1995, first prepreg, UD, 6.8 % | 0.957 | 0.985 | 0.969 | 0.935 | 0.860 |
-| Olivier 1995, second prepreg, UD, 8.4 % | 0.838 | 0.983 | 0.966 | 0.929 | 0.851 |
-| Liu 2006, 0/90, 3.1 % | 0.825 | 0.996 | 0.992 | 0.975 | 0.941 |
-| Liu 2004, 0/90, 8.0 % | 0.590 | 0.988 | 0.976 | 0.925 | 0.843 |
-| Ghiorse 1993, 0/90, 5.0 % | 0.735 | 0.997 | 0.996 | 0.955 | 0.899 |
+| Stamopoulos 2016, UD, 3.4 % | 0.894 | 0.994 | 0.987 | 0.974 | 0.940 |
+| Tang 1987, UD, 5.0 % | 0.840 | 0.996 | 0.993 | 0.953 | 0.896 |
+| Olivier 1995, first prepreg, UD, 6.8 % | 0.957 | 0.985 | 0.969 | 0.935 | 0.861 |
+| Olivier 1995, second prepreg, UD, 8.4 % | 0.838 | 0.983 | 0.966 | 0.929 | 0.855 |
+| Liu 2006, 0/90, 3.1 % | 0.825 | 0.994 | 0.990 | 0.975 | 0.942 |
+| Liu 2004, 0/90, 8.0 % | 0.590 | 0.981 | 0.969 | 0.925 | 0.845 |
+| Ghiorse 1993, 0/90, 5.0 % | 0.735 | 0.993 | 0.993 | 0.955 | 0.900 |
 
-Softer resin, transverse shear at the test's span (16 thicknesses where
-the paper gives none) and flat voids (radii 1 : 1 : 0.17) cannot do it: a 0° ply's bending stiffness is its fibres'. Only the
-thickness has the right size. With the 2.5 % per 1 % voids of Di Landro et al. it
-would account for the loss of Olivier's second prepreg, two thirds of that of Tang's laminate and half of
-that of Stamopoulos's, but
-Olivier's first prepreg, with smaller voids, lost less than the added volume alone gives. The three
+All shares are against the least porous laminate of the study. The first two explanations are lamination theory with the
+transverse shear of the beam ({doc}`fe`, "Flexure") at the test's span (16 thicknesses where
+the paper gives none), with `'isotropic'` and spheres, and with `'directional'` and flat voids (radii
+1 : 1 : 0.17). They cannot do it: a 0° ply's bending stiffness is its fibres'. The last two spread the same
+fibres over a thickness that grows by 1 % and by the 2.5 % of Di Landro et al. per 1 % voids. Only the
+thickness has the right size. At 2.5 % it
+would account for most of the loss of Olivier's second prepreg, two thirds of that of Tang's laminate and
+more than half of that of Stamopoulos's, but
+Olivier's first prepreg lost less than the added volume alone gives. The three
 cross-ply sets lose more than anything here explains. Two of them are of one laminate, whose panels lose only
 2 % in tension (Liu 2006); their flexural modulus also depends on more than the voids (0.81 at 1.2 % voids and 0.91 at
 1.3 % in one set), and their fibre content ran from 65 to 72 %. None of the seven datasets here records the thickness or the fibre
@@ -332,7 +337,8 @@ content of each porous coupon, so this is where the evidence ends.
 Zhang et al. (2026)[^zhang] give both for four vacuum-bag fabric laminates with 0.85 to
 2.8 % voids. The panels differ by 2 % in mean thickness (1.12 to 1.14 mm), which does not
 follow their void content, since the schedules bled different amounts of resin. The
-moduli in their figure differ by up to 23 %, where this model gives 2.4 %. A thickness
+moduli in their figure differ by up to 23 %, where this model gives 2.0 % (for a
+$[0/90]_s$ laminate of T700/epoxy). A thickness
 entered 8 % too high lowers a modulus by 21 %, and the curves of that laminate suggest its coupons
 were about that much thicker than its thickness map (our reading of the figures; the
 paper gives no coupon thicknesses). So the paper neither supports nor contradicts the
@@ -408,8 +414,9 @@ $2$-$3$ plane isotropic and softens $G_{23}$, the shear in that plane, more
 than $G_{12}$ and $G_{13}$. On the production meshes with uniform penny
 porosity at 3 % the short-beam (ILSS) knockdown drops from the 0.930 of `'isotropic'` to
 0.876 and the compression knockdown rises from 0.985 to 0.995, since flat voids
-parallel to the load hardly carry it; the solve costs the same. The
-interlaminar strengths follow the same tensor ({doc}`failure`).
+parallel to the load hardly carry it; the solve costs the same. With
+`strength_degradation='stiffness'` the interlaminar strengths follow the same tensor; with the default
+strength rule no strength depends on the mapping ({doc}`failure`).
 
 The mapping of a solve is recorded on the results,
 {attr}`FieldResults.porosity_degradation
@@ -419,8 +426,8 @@ block of the JSON export, next to the element formulation (schema 1.3,
 additive: {func}`~porosity_fe.load_results_from_json` gives a file written
 before the field existed `'isotropic'`, the only mapping then). The app
 offers it as the sidebar's "FE porosity degradation", and
-`porosity-analyze` as `--porosity-degradation` of its FE delamination
-solves ({doc}`../cli`). The directional mapping is not
+`porosity-analyze` as `--porosity-degradation` of all its FE
+solves and its material cards ({doc}`../cli`). The directional mapping is not
 calibrated against measured out-of-plane constants of porous laminates.
 
 **Penny-crack limit.** As the aspect ratio $\gamma = c/a$ of aligned
@@ -456,16 +463,18 @@ through-thickness stiffness $C_{33} = \rho V^2$ from ultrasonic velocity,
 curved-beam $Z_t$ (ASTM D6415) and V-notch $S_{13}$ (ASTM D5379). The
 ratios below are against each study's lowest-void specimen. The
 predictions use the void shape the study reports, or the assumption
-marked, with the preset closest to the material:
+marked, with the preset closest to the material. The columns are the values of
+`porosity_degradation=`; the strengths ($Z_t$, $Y_t$, $S_{13}$) are predicted with
+`strength_degradation='stiffness'`, the only rule under which they can depend on it:
 
 | Study | Property | Void content | Measured | Default | Diluted | Isotropic | Directional |
 |---|---|---|---|---|---|---|---|
 | Ishii et al. 2016[^ishii] (UTS50/135 UD) | $C_{33}$ (2.25 MHz) | 0 to 7.1 % | 0.648 at 7.1 % | 0.715 | 0.752 | 0.852 | 0.751 |
-| Jeong 1990[^jeong] (carbon/epoxy UD, QI) | $C_{33}$ (2 and 5 MHz) | 0.2 to 6.5 % | 0.56 to 0.63 at 6.5 % (UD) | 0.66 | 0.76 | 0.855 | 0.712 |
+| Jeong 1990[^jeong] (carbon/epoxy UD, QI) | $C_{33}$ (2 and 5 MHz) | 0.2 to 6.5 % | 0.56 to 0.63 at 6.5 % (UD) | 0.66 | 0.76 | 0.855 | 0.713 |
 | Aratama et al. 2017[^aratama] (UTS50/135 UD) | $Z_t$, curved beam | 0 to 6.0 % | 0.50 at 6.0 % | 0.933 | 0.933 | 0.933 | 0.872 |
-| Patlolla et al. 2012[^patlolla] (carbon/epoxy tape, 30 plies, four angles) | $Z_t$, curved beam | 0.5 to 5.8 % | 0.52 at 5.8 % | 0.929 | 0.929 | 0.929 | 0.929 |
-| Aratama et al. 2017 | $Y_t$, D3039 | 0 to 7.1 % | 0.76 at 7.1 % | 0.922 | 0.922 | 0.922 | 0.922 |
-| Ancelotti et al. 2010[^ancelotti] (F584 8HS fabric) | $S_{13}$, V-notch | 0.3 to 8.8 % | 0.838 at 8.8 % | 0.901 | 0.901 | 0.901 | 0.876 |
+| Patlolla et al. 2012[^patlolla] (carbon/epoxy tape, 30 plies, four angles) | $Z_t$, curved beam | 0.5 to 5.8 % | 0.52 at 5.8 % | 0.930 | 0.930 | 0.930 | 0.930 |
+| Aratama et al. 2019, the same laminates | $Y_t$, D3039 | 0 to 7.1 % | 0.73 at 7.1 % | 0.922 | 0.922 | 0.922 | 0.922 |
+| Ancelotti et al. 2010[^ancelotti] (F584 8HS fabric) | $S_{13}$, V-notch | 0.3 to 8.8 % | 0.838 at 8.8 % | 0.901 | 0.901 | 0.901 | 0.877 |
 
 Shapes, as radii (along the fibres, across them, through the thickness):
 
@@ -474,8 +483,8 @@ Shapes, as radii (along the fibres, across them, through the thickness):
 - **Ancelotti:** an assumed (1, 1, 0.5).
 - **Patlolla:** spheres; the shape is not given.
 
-The predictions are the library's own ratios, `T700_epoxy` standing in for
-UTS50.
+The predictions are the library's own ratios, with `T700_epoxy` standing in for
+UTS50 and for the strength tests, and `AS4_3501_6_epoxy` for Jeong's laminates.
 
 - **Stiffness.** The default is the closest of the four in both studies, and still loses a little too
   little. With its own shape instead of the CT one, three times as wide as high, it gives 0.63 for
@@ -494,23 +503,27 @@ UTS50.
   option to an rms error of 0.03 to 0.05. That is a fit to dynamic
   velocities and absorbs effects the smeared model leaves out, such as
   interply resin layers that thicken with porosity. It is not adopted.
-- **Strength.** No mapping comes near with the square-root rule, which reads the softening of the
+- **Strength.** No mapping comes near with the square-root rule of the table
+  (`strength_degradation='stiffness'`), which reads the softening of the
   resin whatever the mapping, and gives
-  about 1 to 2 % of $Y_t$ per 1 % voids against 3.8 % measured. Curved-beam
+  about 1 to 2 % of $Y_t$ per 1 % voids against 3.9 % measured. Curved-beam
   $Z_t$ falls 8.3 % per 1 % voids (Aratama) and 9 to 11 % (Patlolla), against about 1 % predicted. The
-  calibrated rule gives $Z_t$ a coefficient of its own, 10.0, which takes a little too
-  little: the two series support 11.6 and 12 to 14. That is the opposite of transverse tension
-  in the plane, where the studies average 4.2 and 6.6 is in use ({doc}`empirical`). The
+  calibrated rule, the default, does not read the mapping. It gives $Z_t$ a coefficient of its own, 10.0,
+  and keeps 0.55 where Aratama et al. measured 0.50 and 0.59 where Patlolla et al. measured 0.52. That takes a little too
+  little: the two series support 11.6 and 12 to 14. It is the opposite of transverse tension
+  in the plane, where the studies average 4.2 and 6.6 is in use ({doc}`empirical`): it keeps 0.63 of $Y_t$, against
+  0.73 measured. $S_{13}$ follows the law of interlaminar shear and keeps 0.43 at 8.8 % voids, against the 0.838 of
+  Ancelotti et al.'s fabric, far beyond the 5 % the law is calibrated to. The
   directional option's extra $Z_t$ penalty goes the right way: with the
   `penny` preset it matches the measured $Z_t / Y_t$ at 3 % voids, 0.855
   against 0.848, but not at 6 %.
 - **Not calibrated.** One study gives $Z_t$ and $Y_t$ on the same
-  laminates. The base strength rule would have to be calibrated before the
-  directional ratio, so neither is, and the directional mapping stays opt-in.
+  laminates. That is too little to calibrate the directional ratio on, so the
+  directional mapping stays opt-in.
 
 [^ishii]: Ishii, Y., Biwa, S., Kuraishi, A. (2016). Compos. Struct. 152, 645, doi:10.1016/j.compstruct.2016.05.054; author manuscript at hdl.handle.net/2433/230378.
 [^jeong]: Jeong, H. (1990). Ultrasonic characterization of elastic constants and defects in composite materials. PhD thesis, Iowa State University, doi:10.31274/rtd-180813-12812.
-[^aratama]: Aratama, S., Hashizume, Y., Koga, K., Nishikawa, M., Hojo, M. (2017). J. Japan Soc. Compos. Mater. 43(5), 181, doi:10.6089/jscm.43.181.
+[^aratama]: Aratama, S., Hashizume, R., Koga, K., Nishikawa, M., Hojo, M. (2017). J. Japan Soc. Compos. Mater. 43(5), 181, doi:10.6089/jscm.43.181.
 [^ancelotti]: Ancelotti Jr., A.C., Pardini, L.C., Bezerra, E.M., Roach, J.D. (2010). Materials Research 13(1), 63, doi:10.1590/S1516-14392010000100014.
 
 ## Verification against a periodic unit cell

@@ -3,8 +3,8 @@ PorosityFE documentation
 
 **PorosityFE** is a finite-element / micromechanics toolkit for analysing
 composite laminates with distributed and discrete porosity. It models the
-through-thickness porosity profile, degrades the lamina stiffness by
-micromechanics, and evaluates ply failure on a structured
+through-thickness porosity profile, lowers the stiffness and the strengths
+of every ply by its void content, and evaluates ply failure on a structured
 8-node hex mesh.
 
 This site documents the Python package ``porosity_fe``: the
@@ -44,8 +44,7 @@ A 2 %-porosity T800/epoxy laminate, compressed in displacement control:
 
    mat = MATERIALS["T800_epoxy"]
    field = PorosityField(mat, void_volume_fraction=0.02,
-                         distribution="uniform",
-                         void_shape="spherical")
+                         distribution="uniform")
    mesh = CompositeMesh(field, mat, nx=20, ny=8, nz=mat.n_plies)  # a layer per ply
    solver = FESolver(mesh, mat, field)
    result = solver.solve(loading="compression", applied_strain=-0.01)

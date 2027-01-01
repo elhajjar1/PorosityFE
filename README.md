@@ -65,7 +65,7 @@ The effect of voids rests on an assumption that no test here checks, or the test
 
 ### Inputs
 
-- **Porosity**: a void content with a uniform, clustered (midplane, surface, quarter) or interface-concentrated distribution through the thickness, and spherical, cylindrical or penny-shaped voids
+- **Porosity**: a void content with a uniform, clustered (midplane, surface, quarter) or interface-concentrated distribution through the thickness, and voids that are flat and long (the default, three times as wide as high), spherical, cylindrical or penny-shaped
 - **Materials**: nine presets (T800/epoxy, T700/epoxy, E-glass/epoxy, IM7/8551, T300/934, CF/PEEK, AS4/3501-6, HTA/EHkF420 and IM7/8552), or your own
 - **Two solvers**: empirical correlations (fast) and 3-D finite elements (detailed)
 
@@ -76,6 +76,8 @@ The effect of voids rests on an assumption that no test here checks, or the test
 
 ### Void Stress Concentration Field
 ![Void SCF](screenshots/void_scf.png)
+
+A void four times as long along the load as across it, in compression along `x`: the stress at its surface is up to 1.18 times the applied one. Loaded across its length, the same void gives 2.79. The factor is the exact elastic one for a void in the resin; how it dies away from the void is a sketch.
 
 ## Installation
 
@@ -135,8 +137,9 @@ FE solve. ILSS runs on the ASTM
 D2344 short-beam specimen. `flexure_3pt` and `flexure_4pt` are FE only
 (ASTM D7264 procedures A and B on the `CompositeMesh.for_flexure`
 specimen, span 32 thicknesses, 13 mm wide). They report the FE flexural
-modulus next to the lamination-theory (D-matrix) one, which always assumes
-spherical voids spread uniformly through the thickness. There is no
+modulus next to the lamination-theory (D-matrix) one, which takes the same
+stiffness rule and void shape but always spreads the voids uniformly through
+the thickness. There is no
 empirical flexure knockdown (see [Limitations](#limitations)).
 
 The Mesh and Stress tabs draw the mid-width section of the laminate with
@@ -182,7 +185,7 @@ Delamination inputs are opt-in and leave the default run unchanged:
   D6671 fracture specimens for test planning, with the crack length and
   the MMB mode ratio (which sets the lever length) as inputs.
 
-The Results tab's **Defects** block then gives the fracture load factor λ_c
+The Research tab's **Defects** block then gives the fracture load factor λ_c
 (the multiple of the analysis load at which the delamination starts to
 grow), its governing node and mode mixity ψ, the front table (G_I, G_II,
 G_III, G_T, ψ, the porosity and the toughness G_c, λ_c at each front node)
@@ -237,7 +240,7 @@ Community Cloud.
 ```bash
 porosity-analyze
 ```
-Runs the full analysis across 5 porosity levels (1%-8%) and 5 configurations and writes the JSON results; `--plots` adds the PNG figures (off by default, they are slow).
+Runs the full analysis across 5 porosity levels (1%-8%) and 6 configurations and writes the JSON results; `--plots` adds the PNG figures (off by default, they are slow).
 
 The laminate, the configurations and two further analyses are options:
 
@@ -249,7 +252,7 @@ porosity-analyze --vp 0.02 --layup "[0/45/-45/90]_2s" --t-ply 0.2 \
 
 - `--layup` takes `QI` (default), `UD` or laminate notation, and `--t-ply` the ply thickness in mm (of the porous laminate, voids included); the JSON records the laminate of each entry.
 - `--configs` selects among the six named configurations.
-- `--void-aspect RATIO` sets the width over the height of the voids for the FE solves and the material cards (3 without it).
+- `--void-aspect RATIO` sets the width over the height of the voids for the FE solves and the material cards (3 without it, under the default stiffness rule).
 - `--fe LOADING` adds an FE solve per configuration and level (`compression`, `tension`, `shear`, `ilss`, `flexure_3pt`, `flexure_4pt`), written to `porosity_fe_<loading>_<config>_<Vp>.json`.
 - `--required-knockdown R` adds the allowable porosity of the laminate (`porosity_allowable.json`): the largest void content at which each strength mode still retains the fraction `R` of its pristine strength.
 - `--buckling LOADING` (`compression` or `shear`) adds a linear buckling analysis of each configuration and level on the production coupon, against the void-free laminate (`porosity_buckling_<loading>_<config>_<Vp>.json`: the FE export with a `buckling` block of load factors, critical strain and stress, and the knockdown).
@@ -298,7 +301,7 @@ the scatter it is compared with. With an assumed 10 % (`--uq-coef-cov 0.10`) it 
 Each result also ranks the scattered inputs by their share of the
 scatter (`sensitivity`, Spearman and standardized rank regression), and the
 summary line names the input that drives each mode's failure stress. The
-web app's Results tab has the same analysis in an **Uncertainty** expander,
+web app's Research tab has the same analysis in an **Uncertainty** expander,
 with a knockdown histogram and the ranking. From Python:
 
 ```python
@@ -499,6 +502,7 @@ python examples/uniform_spherical.py
 | [`examples/interface_penny.py`](examples/interface_penny.py) | Interface-concentrated porosity with penny-shaped voids: the through-thickness profile and the empirical knockdowns, which depend only on the mean `Vp` (the FE comparison is in `distribution_comparison.py`). |
 | [`examples/discrete_voids.py`](examples/discrete_voids.py) | Explicit `VoidGeometry` ellipsoids on top of a low-uniform background; renders the SCF field around one void. |
 | [`examples/compute_degraded_clt_moduli.py`](examples/compute_degraded_clt_moduli.py) | CLT path: laminate effective moduli `(Ex, Ey, Gxy)` vs. `Vp` for a quasi-isotropic layup. |
+| [`examples/process_route.py`](examples/process_route.py) | Seven laminates from their process route to a predicted and a measured short-beam strength; the law is too severe on them (the docs page "Worked example"). |
 | [`examples/distribution_comparison.py`](examples/distribution_comparison.py) | Side-by-side `uniform` vs `clustered` vs `interface` at matched `Vp_mean`; shows empirical KDs collapse, FE KDs diverge (#83). |
 
 In addition to the `mode` / `model` kwargs shown above, `EmpiricalSolver.get_failure_load`
@@ -685,7 +689,8 @@ fe.ultimate_envelope(('Nx', 'Ny'))                      # around a plane of load
 
 The figure is the same laminate: its 90° plies crack at 400 MPa, the ±45°
 plies follow, and the fibres carry it to 831 MPa. Over the seven tension
-datasets the error falls from 12.5 % at first-ply failure to 9.0 %. What a
+datasets the error falls from 12.5 % at first-ply failure to 8.9 %, no closer than
+assuming that voids do nothing (8.9 % too). What a
 cracked ply keeps of its stiffness is an assumption (`PlyDiscount`, a
 thousandth by default): with gripped edges, as here, it hardly matters, but
 on a coupon with free edges (`progressive_failure('tension')`) it moves the
@@ -894,15 +899,15 @@ profile is normalized so that averaging it over the full thickness recovers
 
 Layup orientation enters the empirical path only for the fiber-direction
 modes (tension, compression); see [Layup scaling](#layup-scaling) below.
-Layups more matrix-dominated than QI under an `x` load (`[±45]`, `[90]`)
-get a larger, unvalidated knockdown; UD, cross-ply and QI layups use the
-QI coefficients unscaled.
+In tension, layups more matrix-dominated than QI under an `x` load (`[±45]`,
+`[90]`) lose more strength, by a scale that no test has checked; UD, cross-ply
+and QI layups, and every layup in compression, use the QI coefficients unscaled.
 
 ## Physics Models
 
 ### Empirical Strength Knockdown
 
-Both empirical models below take the **specimen-average** void volume fraction `Vp` as a dimensionless **fraction in `[0, 1]`** (e.g. 3% porosity → `Vp = 0.03`, never `Vp = 3.0`). Each returns a knockdown factor `KD ∈ (0, 1]` that multiplies the pristine strength `σ₀`.
+The three empirical laws below take the **specimen-average** void volume fraction `Vp` as a dimensionless **fraction in `[0, 1]`** (e.g. 3% porosity → `Vp = 0.03`, never `Vp = 3.0`). Each returns a knockdown factor `KD` between 0 and 1 that multiplies the pristine strength `σ₀`.
 
 **Judd-Wright** (exponential decay):
 ```
@@ -936,7 +941,7 @@ The compression and tension coefficients were fitted to an earlier data file for
 | ILSS              | 10.0 | 4.5 | 9.0 |
 | Transverse tension | 6.6 | 4.5 | 5.7 |
 
-These values sit inside published CFRP ranges: `alpha ≈ 1–3` for fiber-dominated tension and `5–10` for matrix-dominated ILSS / flexure; `n ≈ 1–2` for stiffness-like properties and `3–5` for compression / ILSS.
+Published CFRP ranges are `alpha ≈ 1–3` for fiber-dominated tension and `5–10` for matrix-dominated ILSS / flexure, and `n ≈ 1–2` for stiffness-like properties and `3–5` for compression / ILSS. The interlaminar shear values lie inside them. The tension `alpha` (3.9) lies above its range, and the compression `n` (2.8) just below.
 
 #### Layup scaling
 
@@ -976,7 +981,7 @@ values as `EmpiricalSolver.layup_scale`.
 |---|---|---|---|
 | UD, `[0/90]`, `[0_2/90]_s`, `[0/±15]_s`, QI, `[0/±60]_s` | 1.00 | 1.00 | 3.90 / 6.90 |
 | `[±30]_2s` | 1.27 | 1.00 | 4.96 / 6.90 |
-| `[±45]_2s` | 1.48 | 1.00 | 5.78 / 6.90 |
+| `[±45]_2s` | 1.48 | 1.00 | 5.77 / 6.90 |
 | `[90]_8`   | 1.69 | 1.00 | 6.60 / 6.90 |
 
 > **Scales above 1 are not validated.** None of the 32 strength and modulus
@@ -999,7 +1004,7 @@ remains available as a legacy descriptor.
 
 #### Validity bounds
 
-The coefficients are meant for `Vp ≲ 0.05`, where most of the data lie. Beyond that, both forms should be treated as extrapolations. `Vp` alone does not capture void *morphology* (size, aspect ratio, clustering), which is a known source of scatter — use the FE solver path when spatial stress-concentration detail is needed.
+The coefficients are meant for `Vp ≲ 0.05`, where most of the data lie. Beyond that, all three laws are extrapolations. `Vp` alone does not capture void *morphology* (size, aspect ratio, clustering), which is a known source of scatter — use the FE solver path when spatial stress-concentration detail is needed.
 
 #### Allowable porosity
 
@@ -1101,7 +1106,7 @@ result.failure_mode_maxima['fiber_c']      # the kinking index
 ```
 
 With the calibrated *shear* coefficient alone it gives a compression slope
-of 4.5 to 5.6 across the presets (the compression coefficient in use is
+of 4.6 to 5.6 across the presets (the compression coefficient in use is
 6.9, the studies average 5.9) and predicts the four compression datasets to
 12.8 %, where the compression law is 14.1 % off. Matrix compression is checked on the worst fracture
 plane, with friction. Shear is linear; see the
@@ -1112,8 +1117,8 @@ the sidebar's "FE failure criterion".
 ## Validation
 
 PorosityFE is validated against **32 experimental datasets**
-of strength and modulus from 21 publications: eleven journal papers, a thesis, eight papers
-of the ICCM and QNDE conferences and a NASA report. They cover carbon/epoxy
+of strength and modulus from 23 publications: eleven journal papers, a thesis, ten conference
+papers and a NASA report. They cover carbon/epoxy
 tape and fabric laminates, a carbon/epoxy with artificial porosity,
 carbon/PEEK, two carbon/polyimides and a carbon/vinyl ester. Eight exploratory interlaminar toughness datasets are reported
 separately (below). Validation is automated via the `validate_porosity`
@@ -1149,10 +1154,10 @@ Beyond 5 % voids 129 of the 143 measured strengths are above the law, some far a
 **Where it misses most.**
 
 - Interlaminar shear of laminates that are porous throughout: IM7/8552 and IMA/M21 with 5 to 12 % voids (Gagauz et al. 2017) kept 69 and 61 % of their strength where the law gives 54 and 39 %. AS4 fabric (Goodwin et al. 1997) follows it on average in a satin weave (loss 40 against 41 %) and loses less in a plain weave (24 against 39 %), whose voids were round. A carbon/polyimide fabric with round voids (Jeong 1997) kept 71 % at 11 % voids where the law gives 37 %; the tape of the same paper, with flat voids between the plies, follows it (2.4 % off). A unidirectional carbon/polyimide (Bowles and Frimpong 1992, 34 panels) kept 59 to 75 % at 8 to 12 % voids where the law gives 30 to 45 %. A fabric cured under a vacuum bag alone (Bender et al. 2020) kept 84 % at 6.5 % voids where it gives 53 %. A cross-ply (Liu, Guo and Zhang 2006) follows the law to 5 % voids and then stops losing: 0.60 kept at 13 %, where it gives 0.29.
-- Unidirectional tape cured at low or late pressure (Olivier et al. 1995, two prepregs). At 10 % voids the first kept 94 % of its strength along the fibres, 76 % across them and 74 % in interlaminar shear, where the law gives 68, 52 and 37 %. The second, whose voids were larger, lost more in shear (37 % at 8.4 % voids).
+- Unidirectional tape cured at low or late pressure (Olivier et al. 1995, two prepregs). At 10 % voids the first kept 94 % of its strength along the fibres, 76 % across them and 74 % in interlaminar shear, where the law gives 68, 52 and 37 %. The second lost more in shear (37 % at 8.4 % voids), which the paper puts down to larger voids.
 - Compression at high void content: the quasi-isotropic coupons of Cinquin et al. 2007, with voids from foaming agents, kept 0.79 to 0.83 at 7.8 to 11 % voids, where the law gives 0.46 to 0.58 (that set is 21.3 % off, 6.8 % over its points up to 2.1 %). The coupons of Elhajjar (2025) kept 0.72 to 0.94 at 6.5 to 11.5 % voids, where it gives 0.68 to 0.48 (17.4 % off).
-- In-plane shear, where the studies disagree most: ±45 coupons lost about 25 % by 0.8 % voids (Cinquin et al. 2007, 14.1 % off), nothing up to 2.7 % (Olivier et al. 2007, 8.4 %; Saenz-Castillo et al. 2019, AS4/PEEK, 7.0 %) or what the law says (Stamopoulos et al. 2016, 1.4 %; the coefficient is that study's).
-- Tension of laminates with 0° plies: a cross-ply at about 5 % voids (Rojek et al. 2019) lost 7 % where the law gives 18 %, and the quasi-isotropic coupons of Elhajjar (2025) nothing measurable up to 5 %.
+- In-plane shear, where the studies disagree most: ±45 coupons lost about 25 % by 0.8 % voids (Cinquin et al. 2007, 14.1 % off), 4 to 5 % by 2.6 % voids (Olivier et al. 2007, 8.4 % off), nothing up to 2.7 % (Saenz-Castillo et al. 2019, AS4/PEEK, 7.0 % off) or what the law says (Stamopoulos et al. 2016, 1.4 % off; the coefficient is that study's).
+- Tension of laminates with 0° plies: a cross-ply at about 5 % voids (Rojek et al. 2019) lost 7 % where the law gives 18 %, and the `[0/45/90/-45/0]_s` coupons of Elhajjar (2025) nothing measurable up to 5 %.
 - Transverse tension with long flat voids between the plies (Aratama et al. 2019): it lost 27 % at 7.1 % voids where the law gives 37 %. A tape with voids from low moulding pressure (Liu et al. 2018) lost 37 % at 9.3 % voids where it gives 43 %.
 
 Rojek et al. and Nettles (2013) have one porous laminate each, whose void content is approximate. Each file's `notes` say what its source leaves open.
@@ -1190,9 +1195,9 @@ The two aggregations differ because datasets carry very different numbers of poi
 | Strengths (ultimate load; interlaminar shear: first-ply failure) | 39 | 12.4% | 12.8% (Judd-Wright) |
 | All | 59 | 10.4% (13.4% point-weighted over 439 points) | 10.7% (14.1%) |
 
-The FE stiffness follows the data as well as laminate theory does, since both use the same porous ply. The FE strength error is 14.1 % in compression, 9.0 % in tension, 7.8 % in in-plane shear, 15.2 % in interlaminar shear and 9.1 % in transverse tension, averaged by dataset. The ply strengths take the coefficients of the empirical laws, so this shows that the FE path reproduces those laws; it is not a second check of them. `--fe-first-ply` compares the load at which the first ply fails (Tsai-Wu) instead: 13.0 % over the strengths and 12.5 % in tension, because a multidirectional laminate survives that load. The other strengths hardly move.
+The FE stiffness follows the data as well as laminate theory does, since both use the same porous ply. The FE strength error is 14.1 % in compression, 8.9 % in tension, 7.8 % in in-plane shear, 15.2 % in interlaminar shear and 9.1 % in transverse tension, averaged by dataset. The ply strengths take the coefficients of the empirical laws, so this shows that the FE path reproduces those laws; it is not a second check of them. `--fe-first-ply` compares the load at which the first ply fails (Tsai-Wu) instead: 13.0 % over the strengths and 12.5 % in tension, because a multidirectional laminate survives that load. The other strengths hardly move.
 
-The heuristic that was the default before 1.3.0 (`--fe-strength stiffness`; `FESolver(strength_degradation='stiffness')`) is off by 21.4 % on the strengths: it scales them by `sqrt(stiffness retention)`, which at 10 % voids leaves a unidirectional laminate 99.9 % of its tensile strength and a short beam 91 % of its interlaminar strength, where Olivier et al. 1995 measured 94 % and 74 %. It loses far too little in compression and interlaminar shear, and is as close as the default only in tension (8.9 %).
+The heuristic that was the default before 1.3.0 (`--fe-strength stiffness`; `FESolver(strength_degradation='stiffness')`) is off by 21.4 % on the strengths: it scales them by `sqrt(stiffness retention)`, which at 10 % voids leaves a unidirectional laminate 99.9 % of its tensile strength and a short beam 91 % of its failure load, where Olivier et al. 1995 measured 94 % and 74 %. It loses far too little in compression and interlaminar shear, and is as close as the default only in tension (8.9 %).
 
 **Interlaminar toughness (exploratory, not in the headline).** Eight more datasets measure the interlaminar toughness against void content: Hakim et al. 2017 (T700/EPON 828 DCB, static G_Ic 0.52 / 0.44 / 0.45 N/mm at 1.49 / 1.77 / 3.43 % voids, Table 1), Agius & Fox 2015 (G_IIc 21 % higher below 0.3 % voids than at 1.5 %, from the abstract), Olivier et al. 2007 (T700GC/M21 DCB, propagation G_Ic 0.348 / 0.266 N/mm at 0.1 / 5.09 % voids, the means of the Fig. 8 R-curves read from the PDF's vector graphics), Asp & Brandt 1997 (HTA/6376C DCB and ENF, void-free / 0.9 %: mode I initiation unchanged, propagation +74 %, mode II −8 %), Russell & Street 1982 (AS1/3501-6, 2.1 %: mode I initiation +5 %, mode II +12 %) Vorobyev et al. 2020 (infused UD carbon/epoxy DCB, G_Ic 0.25 / 0.13 / 0.11 N/mm at 0.41 / 1.12 / 5.23 %) and Carraro et al. 2015 (STS40 NCF/EC157 DCB, two files for the 0° and −45° interfaces, void-free against 1.9 % and 1.23 %: initiation 0.88 and 1.35 times the void-free value, propagation 1.32 and 1.61 times, read from the R-curves of Figs. 15 and 18). They run through the porosity-toughness law of the FE fracture outputs (`ToughnessKnockdown`, default `G_c = G_c0 exp(-b Vp)` with the uncalibrated placeholders `b_I = 6.2`, `b_II = 14`) and are reported in a section and summary line of their own: 22.50 % property-weighted, 25.40 % point-weighted over 10 entries and 16 points (baseline points left out). The studies contradict each other (toughness falls, holds or rises with voids; a least-squares b per mode and stage runs from −2.9 to 15.9, per study from −62 to 18.6), so the placeholders stay uncalibrated; see the delamination theory page. The headline above is unchanged by them. Each toughness block is tagged with its test stage (initiation / propagation) and starter crack (insert / precracked), `unspecified` where the source does not say. Abdelal 2013 (a dissertation, glass/epoxy) was examined and held back: its panels read 0.4–1.0 % voids by burn-off and 1.5–5.8 % by X-ray CT.
 
@@ -1205,7 +1210,7 @@ The heuristic that was the default before 1.3.0 (`--fe-strength stiffness`; `FES
 - Thermal residual stress is linear thermoelastic under a uniform effective `delta_T` (FE path only); chemical shrinkage, viscoelastic relaxation and moisture swelling are not modelled, and only `AS4_3501_6_epoxy` ships with lamina CTEs
 - Fatigue (log-linear S-N at R = 0.1) and hygrothermal knockdowns are screening-level, empirical path only. The opt-in Goodman mean-stress correction covers same-sign cycling only and is not calibrated against porous-laminate fatigue data; no porosity dependence of the S-N slope is shipped (`FatigueModel(porosity_slope=...)` takes the user's own)
 - The NCR's recommended porosity disposition path uses illustrative void-content and knockdown bands (`DispositionPolicy`), not a cited standard; the released drawing / process specification governs
-- Delamination: an explicit delamination can be placed at a ply interface (`Delamination`, `CompositeMesh(..., delaminations=...)`). The FE solve keeps its faces from interpenetrating (frictionless contact), reports the VCCT energy release rates G_I, G_II and G_III along the front (`FieldResults.crack_front`) and, when the material has interlaminar toughness (`G_Ic`, `G_IIc`, `bk_eta`; of the presets only `IM7_8552_epoxy` has them), the Benzeggagh-Kenane load factor at which growth starts (`FieldResults.fracture_load_factor`). It is linear fracture mechanics: the load factor is growth onset, and the load factor takes no buckling into account; the linear buckling analysis below gives the load at which a sublaminate buckles, but not the growth that drives. The growth analyses (`FESolver.delamination_growth`, `FESolver.fatigue_delamination_growth`) release the governing front nodes step by step on the same linear model: the critical load against the crack (stable or unstable), or the crack against the cycles by a Paris law normalized by the toughness at each front node, with coefficients you supply (none ship). No cohesive zone or R-curve, and the growth is resolved to the element length at the front. The DCB, ENF and MMB fracture specimens (`CompositeMesh.for_dcb` / `for_enf` / `for_mmb`, loading modes `'dcb'`, `'enf'`, `'mmb'`) reproduce the onset loads of Krueger's NASA benchmarks within 3 % (the reports' models are geometrically nonlinear, these linear); the multidirectional single-leg-bending benchmark matches its critical deflection to 4 % with the report's specimen dimensions but only to 7 % with those of its FE model figures, and the builders' default dimensions are a reading of ASTM D5528, D7905 and D6671 that was not checked against the standards. Planform fronts are staircases on the structured grid, so G scatters from node to node. `knockdown_decomposition` splits the FE knockdown into a porosity-only and a delamination-only part against the same pristine reference (two more solves); in a linear analysis an embedded delamination under in-plane load costs almost no stiffness, so its effect is in the fracture load factor. The app (sidebar "Delamination (FE)", Results tab "Defects") and `porosity-analyze --delamination` expose all of this, and the NCR summary reports a delamination's fracture margin (λ_c against a required load factor the user enters) with no recommended disposition path: no published acceptance numbers exist, so the MRB dispositions it. Initiation from an intact interface is screened by stress-based criteria only: the delamination mode of the FE Hashin criterion (`failure_criterion='hashin'`, at the ply Gauss points; see `FieldResults.failure_mode_maxima`) and the Brewer-Lagace (or Ye) criterion on the interface tractions averaged over one ply thickness (`delamination_onset`, `interface_tractions`), with an onset load factor. Both use porosity-degraded strengths: `sigma_2t` stands in for the through-thickness tensile strength and `tau_ilss` for the interlaminar shear strength unless `sigma_3t` and `tau_13` are set (no preset sets them); the free-edge stress they see is singular, so the averaged value depends on the averaging length and the mesh. Free-edge delamination has O'Brien's closed-form energy release rate (`obrien_edge_delamination`). The interface onset is in the app (opt-in) and, on request, in the JSON (`export_results(..., onset=...)`) and VTU (`to_vtu(..., onset=...)`) exports. Interface-clustered `penny` porosity is smeared porosity, not a delamination
+- Delamination: an explicit delamination can be placed at a ply interface (`Delamination`, `CompositeMesh(..., delaminations=...)`). The FE solve keeps its faces from interpenetrating (frictionless contact), reports the VCCT energy release rates G_I, G_II and G_III along the front (`FieldResults.crack_front`) and, when the material has interlaminar toughness (`G_Ic`, `G_IIc`, `bk_eta`; of the presets only `IM7_8552_epoxy` has them), the Benzeggagh-Kenane load factor at which growth starts (`FieldResults.fracture_load_factor`). It is linear fracture mechanics: the load factor is growth onset, and the load factor takes no buckling into account; the linear buckling analysis below gives the load at which a sublaminate buckles, but not the growth that drives. The growth analyses (`FESolver.delamination_growth`, `FESolver.fatigue_delamination_growth`) release the governing front nodes step by step on the same linear model: the critical load against the crack (stable or unstable), or the crack against the cycles by a Paris law normalized by the toughness at each front node, with coefficients you supply (none ship). No cohesive zone or R-curve, and the growth is resolved to the element length at the front. The DCB, ENF and MMB fracture specimens (`CompositeMesh.for_dcb` / `for_enf` / `for_mmb`, loading modes `'dcb'`, `'enf'`, `'mmb'`) reproduce the onset loads of Krueger's NASA benchmarks within 3 % (the reports' models are geometrically nonlinear, these linear); the multidirectional single-leg-bending benchmark matches its critical deflection to 4 % with the report's specimen dimensions but only to 7 % with those of its FE model figures, and the builders' default dimensions are a reading of ASTM D5528, D7905 and D6671 that was not checked against the standards. Planform fronts are staircases on the structured grid, so G scatters from node to node. `knockdown_decomposition` splits the FE knockdown into a porosity-only and a delamination-only part against the same pristine reference (two more solves); in a linear analysis an embedded delamination under in-plane load costs almost no stiffness, so its effect is in the fracture load factor. The app (sidebar "Delamination (FE)", Research tab "Defects") and `porosity-analyze --delamination` expose all of this, and the NCR summary reports a delamination's fracture margin (λ_c against a required load factor the user enters) with no recommended disposition path: no published acceptance numbers exist, so the MRB dispositions it. Initiation from an intact interface is screened by stress-based criteria only: the delamination mode of the FE Hashin criterion (`failure_criterion='hashin'`, at the ply Gauss points; see `FieldResults.failure_mode_maxima`) and the Brewer-Lagace (or Ye) criterion on the interface tractions averaged over one ply thickness (`delamination_onset`, `interface_tractions`), with an onset load factor. Both use porosity-degraded strengths: `sigma_2t` stands in for the through-thickness tensile strength and `tau_ilss` for the interlaminar shear strength unless `sigma_3t` and `tau_13` are set (no preset sets them); the free-edge stress they see is singular, so the averaged value depends on the averaging length and the mesh. Free-edge delamination has O'Brien's closed-form energy release rate (`obrien_edge_delamination`). The interface onset is in the app (opt-in) and, on request, in the JSON (`export_results(..., onset=...)`) and VTU (`to_vtu(..., onset=...)`) exports. Interface-clustered `penny` porosity is smeared porosity, not a delamination
 - Porosity and interlaminar toughness: the toughness at each crack-front node is knocked down by the porosity at the crack plane (`FESolver.solve(..., toughness_knockdown=...)`, `ToughnessKnockdown`; `toughness_knockdown_factor` for screening without FE), so interface-clustered voids lower `G_c` where the crack runs. The default law `G_c = G_c0 exp(-b Vp)` has **uncalibrated** placeholder coefficients (`b_I = 6.2`, `b_II = b_III = 14` per unit `Vp`, two-point estimates from three studies, data up to `Vp = 0.05`); every result they change carries `toughness_uncalibrated = True`. The law never raises the toughness, so it ignores the rise of mode I propagation toughness with voids (fibre bridging) that some studies report. Pass your own coefficients, the linear law, a callable, or `None` for the pristine toughness
 - **Flexural strength** was removed from the validation database in v1.1.1
   because 3-point bend failure involves mixed compression + interlaminar

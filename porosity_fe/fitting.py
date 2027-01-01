@@ -318,7 +318,7 @@ def fit_knockdown(Vp: Any, strength: Any, model: str = 'judd_wright', *,
     >>> fit = fit_knockdown(Vp, 80.0 * np.exp(-9.0 * Vp), mode='ilss')
     >>> round(fit.coefficient, 6), round(fit.pristine_strength, 6)
     (9.0, 80.0)
-    >>> fit.as_override()                       # doctest: +SKIP
+    >>> {mode: round(b, 6) for mode, b in fit.as_override().items()}
     {'ilss': 9.0}
     """
     if model not in _FIT_FORMS:

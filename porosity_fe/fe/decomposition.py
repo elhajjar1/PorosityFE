@@ -211,11 +211,20 @@ def knockdown_decomposition(
 
     Examples
     --------
-    >>> crack = Delamination.ellipse(11, center=(25.0, 10.0), half_size=(6.0, 4.0))
-    >>> mesh = CompositeMesh(pf, mat, nx=30, ny=10, nz=24, delaminations=[crack])
-    >>> parts = knockdown_decomposition(mesh, mat, pf, 'compression')  # doctest: +SKIP
-    >>> parts.total, parts.porosity_only, parts.delamination_only  # doctest: +SKIP
-    >>> parts.dominant                       # which defect costs more  # doctest: +SKIP
+    A coarse mesh, to keep the example quick:
+
+    >>> import dataclasses
+    >>> from porosity_fe import (MATERIALS, CompositeMesh, Delamination,
+    ...                          PorosityField, knockdown_decomposition)
+    >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
+    >>> pf = PorosityField(mat, 0.03)
+    >>> crack = Delamination.ellipse(3, center=(25.0, 10.0), half_size=(12.0, 6.0))
+    >>> mesh = CompositeMesh(pf, mat, nx=8, ny=4, nz=8, delaminations=[crack])
+    >>> parts = knockdown_decomposition(mesh, mat, pf, 'compression')
+    >>> round(parts.total, 3), round(parts.porosity_only, 3)
+    (0.968, 0.968)
+    >>> parts.dominant                       # which defect costs more
+    'porosity'
     """
     if loading == 'thermal':
         raise ValueError(

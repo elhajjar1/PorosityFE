@@ -51,8 +51,9 @@ def _build_overview_tab(result: dict | None, layup_for_title: str):
         solve. Configure the laminate and porosity field in the sidebar and
         press **Run analysis**.
 
-        The empirical knockdowns cover compression, tension, shear and ILSS
-        (all four, whichever mode is selected). The selected loading mode
+        The empirical knockdowns cover compression, tension, shear, ILSS and
+        transverse tension (all five, whichever mode is selected; the chart
+        shows the first four, the downloads all). The selected loading mode
         sets the FE solve: ILSS runs on the ASTM D2344 short-beam specimen,
         and the FE-only flexure modes on the ASTM D7264 three- or
         four-point specimen, with the FE flexural modulus shown next to the
@@ -69,7 +70,7 @@ def _build_overview_tab(result: dict | None, layup_for_title: str):
           label gives the factor)
         - **Results** — empirical knockdown bar chart with the FE stiffness
           knockdown overlaid, the results of the FE solve (failure,
-          short-beam, flexure and thermal residual stress), further analyses
+          short-beam and thermal residual stress), further analyses
           on request, and an optional mesh-convergence check
         - **Stress** — FE stress in the ply axes for a chosen component,
           opening on the one that governs the load case
@@ -78,8 +79,9 @@ def _build_overview_tab(result: dict | None, layup_for_title: str):
           validation summary (PDF / Markdown / JSON) with a recommended MRB
           disposition path
         - **Research** — the results of the methods listed as research
-          below: they may be right, but are not a basis for accepting a
-          part on their own
+          below, such as the flexure and delamination results of the FE
+          solve, buckling, failure envelopes and uncertainty: they may be
+          right, but are not a basis for accepting a part on their own
         """
     )
     _build_methods_expander()

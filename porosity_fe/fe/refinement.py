@@ -856,10 +856,13 @@ def refinement_study(
     refinement. The study reports them as ``'diverging'`` /
     ``'mesh-dependent'`` instead of extrapolating them, next to their
     interior counterparts, which leave out a fixed margin along the lateral
-    faces and converge when no singularity lies inside that region (on the
-    production geometry they do in compression; in ``'ilss'`` the region is
-    the specimen's shear spans clear of the supports and the loading nose,
-    and in flexure the span clear of the support and load lines).
+    faces and converge when no singularity lies inside that region. On the
+    production geometry in compression, with 3 % voids in the 24-ply T800
+    laminate and the default levels, their GCI is 0.5 and 0.7 % for uniform
+    voids, within the default ``tol``, and 1.1 and 1.4 % for voids gathered at
+    the mid-plane, just outside it. (In ``'ilss'`` the region is the
+    specimen's shear spans clear of the supports and the loading nose, and in
+    flexure the span clear of the support and load lines.)
     The theory page on the finite-element model ("Mesh convergence") has
     measured studies and a recommended resolution.
 
@@ -1016,8 +1019,18 @@ def refinement_study(
 
     Examples
     --------
-    >>> study = refinement_study(MATERIALS['T800_epoxy'], 0.03,
-    ...                          'compression')            # doctest: +SKIP
+    An 8-ply coupon on coarse meshes, to keep the example quick; leave out
+    ``resolutions`` to refine the production mesh:
+
+    >>> import dataclasses
+    >>> from porosity_fe import MATERIALS, refinement_study
+    >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
+    >>> study = refinement_study(mat, 0.03, 'compression',
+    ...                          resolutions=[(4, 2, 8), (8, 4, 8), (16, 8, 8)])
+    >>> [round(level.knockdown, 4) for level in study.levels]
+    [0.968, 0.9679, 0.9679]
+    >>> bool(study.convergence['knockdown'].converged)
+    True
     >>> print(study.summary())                              # doctest: +SKIP
     """
     log = logger.info if verbose else logger.debug

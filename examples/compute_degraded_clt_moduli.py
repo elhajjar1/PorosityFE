@@ -1,13 +1,14 @@
 """CLT path: laminate effective moduli ``(Ex, Ey, Gxy)`` vs porosity.
 
 Demonstrates the Classical Lamination Theory degradation path via
-:func:`compute_degraded_clt_moduli`. The function applies Mori-Tanaka
-stiffness degradation to a single ply (matrices in the Voigt order
-``[11, 22, 33, 23, 13, 12]`` with engineering shear convention — see the
-Notes block on :meth:`MaterialProperties.get_stiffness_matrix`), then
-builds the laminate A-matrix and extracts the in-plane effective moduli
-``Ex``, ``Ey``, ``Gxy``. Sweeps ``Vp`` over ``[0, 5%]`` and saves a plot
-of the three moduli vs. porosity, all normalized by their pristine values.
+:func:`compute_degraded_clt_moduli`. The function degrades the stiffness of
+a single ply by the default rule, long flat voids that thicken it (matrices
+in the Voigt order ``[11, 22, 33, 23, 13, 12]`` with engineering shear
+convention — see the Notes block on
+:meth:`MaterialProperties.get_stiffness_matrix`), then builds the laminate
+A-matrix and extracts the in-plane effective moduli ``Ex``, ``Ey``, ``Gxy``.
+Sweeps ``Vp`` over ``[0, 5%]`` and saves a plot of the three moduli vs.
+porosity, all normalized by their pristine values.
 
 Run from the repo root::
 

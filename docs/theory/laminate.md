@@ -21,7 +21,7 @@ $$
 where $\bar{\mathbf C}$ is the rotated stiffness and index 6 is the
 in-plane shear (Voigt slot 12).
 
-## A and D matrices
+## A, B and D matrices
 
 Plies of thickness $t$ are stacked from $z = -h/2$ to $z = h/2$ in the
 order given, with $h = n\,t$. With $z_k$ the mid-plane of ply $k$:
@@ -29,15 +29,18 @@ order given, with $h = n\,t$. With $z_k$ the mid-plane of ply $k$:
 $$
 \mathbf A = \sum_k \bar{\mathbf Q}_k\, t,
 \qquad
+\mathbf B = \sum_k \bar{\mathbf Q}_k\, t\, z_k,
+\qquad
 \mathbf D = \sum_k \bar{\mathbf Q}_k \left(t\, z_k^2 + \frac{t^3}{12}\right).
 $$
 
-The coupling matrix $\mathbf B$ is not formed, so the moduli below assume
-a symmetric layup.
+$\mathbf B$ couples stretching to bending; it is zero for a symmetric layup.
 
 ## Effective moduli
 
-With $\mathbf a = \mathbf A^{-1}$ and $\mathbf d = \mathbf D^{-1}$:
+With $\mathbf a = \mathbf A^{-1}$ and $\mathbf d$ the bending block of the inverse of
+$\begin{bmatrix}\mathbf A & \mathbf B\\ \mathbf B & \mathbf D\end{bmatrix}$
+($\mathbf D^{-1}$ for a symmetric layup):
 
 $$
 E_x = \frac{1}{h\, a_{11}}, \qquad
@@ -45,6 +48,9 @@ E_y = \frac{1}{h\, a_{22}}, \qquad
 G_{xy} = \frac{1}{h\, a_{66}}, \qquad
 E^{f}_x = \frac{12}{h^3\, d_{11}} .
 $$
+
+The in-plane moduli leave out $\mathbf B$: for an unsymmetric layup they are those of a laminate
+that is held flat. The flexural modulus is that of a beam free to stretch as it bends.
 
 The degraded variants evaluate the ply stiffness at the specimen-average
 $V_p$ by the rule of {doc}`micromechanics` (`porosity_degradation=`, `void_shape=`); the

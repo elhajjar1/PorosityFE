@@ -296,9 +296,10 @@ _DELAMINATION_SHAPES = {
 }
 
 
-#: Sidebar loading choices: ``cfg["loading_mode"]`` -> label. The four
-#: empirical modes are computed whichever is selected; the selection picks
-#: the FE solve. The flexure modes have no empirical counterpart.
+#: Sidebar loading choices: ``cfg["loading_mode"]`` -> label. The empirical
+#: modes (the first four and transverse tension) are computed whichever is
+#: selected; the selection picks the FE solve. The others have no empirical
+#: counterpart.
 _LOADING_LABELS = {
     "compression": "compression",
     "tension": "tension",

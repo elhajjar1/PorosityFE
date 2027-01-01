@@ -125,11 +125,12 @@ def load_dataset_register() -> list:
 
 
 # Mapping from a dataset's (fiber, matrix) pair to a named preset in
-# ``porosity_fe_analysis.MATERIALS``.  Every dataset shipped under
-# ``validation/datasets/`` MUST have an entry here; ``resolve_material`` now
-# raises ``KeyError`` on a missing key rather than silently defaulting to
-# ``T700_epoxy`` (issue #34).  When adding a new dataset, add the matching
-# preset to ``MATERIALS`` first, then map it here.
+# ``porosity_fe.MATERIALS``.  Every strength or modulus dataset shipped under
+# ``validation/datasets/`` MUST have an entry here (the toughness ones need
+# none); ``resolve_material`` raises ``KeyError`` on a missing key rather than
+# silently defaulting to ``T700_epoxy`` (issue #34).  When adding a new dataset,
+# map its pair to the closest preset by the modulus class of the fibre and the
+# kind of matrix, or add a preset to ``MATERIALS`` first if none is close.
 #
 # Generic "Carbon / epoxy" labels (Jeong 1997, Olivier 1995) are mapped to
 # ``T700_epoxy`` only because the source papers do not name the fibre or
@@ -182,8 +183,9 @@ _FIBER_MATRIX_TO_PRESET = {
 def resolve_material(dataset: Dict[str, Any], strict: bool | None = None) -> MaterialProperties:
     """Build a MaterialProperties instance from a dataset's material block.
 
-    Selects the closest preset from ``MATERIALS`` based on fiber/matrix, then
-    overrides ``n_plies`` and ``fiber_volume_fraction`` from the dataset.
+    Takes the preset of ``MATERIALS`` that ``_FIBER_MATRIX_TO_PRESET`` names for
+    the fiber and the matrix, then overrides ``n_plies`` and
+    ``fiber_volume_fraction`` from the dataset.
 
     Behaviour as of issue #34: a missing (fiber, matrix) entry in
     ``_FIBER_MATRIX_TO_PRESET`` is now always a hard ``KeyError`` — the prior
@@ -208,8 +210,8 @@ def resolve_material(dataset: Dict[str, Any], strict: bool | None = None) -> Mat
         When the ``(fiber, matrix)`` pair is not present in
         ``_FIBER_MATRIX_TO_PRESET``.  The message names the dataset, the
         missing key, and the available presets so the fix is mechanical:
-        add a ``MATERIALS`` entry in ``porosity_fe_analysis.py`` and map it
-        in ``_FIBER_MATRIX_TO_PRESET``.
+        map the pair to the closest preset in ``_FIBER_MATRIX_TO_PRESET``
+        (adding one to ``porosity_fe/materials.py`` if none is close).
     """
     if strict is not None:
         warnings.warn(
@@ -588,8 +590,9 @@ def predict_fe(dataset: Dict[str, Any], prop_key: str, vp_pcts,
       ``ultimate=False`` so is every strength.
     - ``strength_degradation`` is the solver's: by default each
       ply strength follows the calibrated Judd-Wright law of its mode,
-      whose coefficients were fitted to these data, so the comparison shows
-      how well the FE path reproduces them. ``'stiffness'`` runs the
+      the law the empirical path is compared with on the same data, so the
+      comparison shows how well the FE path reproduces that law and is not an
+      independent check. ``'stiffness'`` runs the
       heuristic ``sqrt(stiffness retention)`` instead, which is not fitted
       to coupon data; the moduli do not depend on the rule.
     - ``failure_criterion`` is the solver's: by default maximum stress for the
@@ -680,8 +683,10 @@ def summarize_mae(results: Dict[str, Any]) -> Dict[str, float]:
     weight — this is what the README headline traditionally reports. The
     point-weighted form weights each individual (Vp, normalized) measurement
     equally — the more standard convention in regression-error reporting.
-    They typically differ by ~0.5 percentage points because datasets carry
-    very different numbers of points. See issue #36.
+    They differ because datasets carry very different numbers of points: in the
+    bundled database the largest sets, with 16 to 35 points, reach far beyond 5 %
+    voids, where the laws are further off, and the point-weighted number is the
+    higher one. See issue #36.
 
     Returns a dict with both numbers, the count of entries, and the
     individual extremes.
@@ -755,7 +760,8 @@ def study_coefficients(results: Dict[str, Any], model: str = 'judd_wright',
     """The coefficient of a knockdown law that each study supports on its own.
 
     By loading mode: ``{'calibrated', 'studies', 'mean', 'std', 'cov'}``. ``studies`` has
-    one entry per dataset with at least two void contents up to ``bound_pct``:
+    one entry per dataset (one material and test condition: a paper may give
+    several) with at least two void contents up to ``bound_pct``:
     the ``coefficient`` of :func:`porosity_fe.fit_knockdown` (free void-free
     strength, so the baseline coupons are a point like the others), its
     ``standard_error`` (``None`` for two points, which any law fits exactly),
@@ -1137,9 +1143,9 @@ def _emit_per_paper_band_pngs(results: Dict[str, Any], output_dir: str) -> list:
     """Emit one ``validation_<dataset>_band.png`` per dataset that has a band.
 
     Each PNG shows the predicted curve, the +/-1-sigma Vp band, and the
-    experimental points (with error bars when the dataset provides
-    ``standard_deviation`` / ``error_bar``).  Strength-only — modulus
-    properties skip the FE+CLT sensitivity which is not closed form yet.
+    experimental points, without error bars (the uncertainties a dataset
+    records are not drawn).  Strengths and toughnesses only: the moduli have
+    no such band.
 
     Returns the list of PNG paths written.
     """
@@ -1651,9 +1657,9 @@ _FE_NOTE_RULES = {
         "The ply strengths take the solver's default strength "
         "rule, `strength_degradation='empirical'`: each follows the "
         "calibrated Judd-Wright law of its mode at the element's void content. "
-        "The coefficients were fitted to these laminate data, so the strength "
-        "rows show how well the FE path reproduces them, not an independent "
-        "check."),
+        "These are the laws of the empirical predictions above, with the same "
+        "coefficients, so the strength rows show how well the FE path reproduces "
+        "them and are not an independent check."),
     'stiffness': (
         "With `strength_degradation='stiffness'` the ply strengths scale with the "
         "heuristic sqrt(stiffness retention), which is not fitted to coupon "

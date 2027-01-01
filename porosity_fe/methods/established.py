@@ -54,7 +54,7 @@ ESTABLISHED: tuple[Method, ...] = (
             "moves the in-plane moduli but sets the loss through the thickness. The flexural "
             "modulus is a research method. The shear modulus does not meet the rule of this "
             "section: the tests lost 9.6 % on average and the model takes 2.6 % off. One of the "
-            "three sets lost 21 % at 3.4 % voids, against 4 % here."),
+            "three sets lost 21 % at 3.4 % voids, against 3 % here."),
         entry_points=('compute_degraded_clt_moduli', 'compute_clt_effective_modulus',
                       'degraded_ply'),
         options=('--porosity-degradation', '--void-aspect'),
@@ -76,9 +76,10 @@ ESTABLISHED: tuple[Method, ...] = (
             "that fit; it is not an independent check."),
         limits=(
             "First-ply failure is not the strength of a multidirectional laminate, which carries "
-            "more. How the result depends on where the voids are and on their shape is a "
-            "prediction that no test here checks. Read the interior values: the maxima at edges "
-            "and grips depend on the mesh."),
+            "more. The first-ply load in tension does not meet the rule of this section: it is "
+            "12.5 % off, further than assuming no effect (8.9 %). How the result depends on where "
+            "the voids are and on their shape is a prediction that no test here checks. Read the "
+            "interior values: the maxima at edges and grips depend on the mesh."),
         entry_points=('FESolver.solve', 'FieldResults', 'refinement_study'),
         options=('--fe', '--fe-criterion'),
         docs='theory/failure#calibrated-strengths-the-default',
@@ -91,9 +92,9 @@ ESTABLISHED: tuple[Method, ...] = (
             "Builds the short beam of ASTM D2344 and solves it loaded as in the test, for the "
             "apparent interlaminar shear strength."),
         evidence=(
-            "15.4 % off on 19 sets of interlaminar shear tests on porous laminates, with the "
-            "coefficient of the empirical knockdown: 8.4 % on ten of them and 15 to 33 % on "
-            "nine that go beyond 5 % voids."),
+            "15.2 % off on 19 sets of interlaminar shear tests on porous laminates, with the "
+            "coefficient of the empirical knockdown, where assuming no effect is 36.1 %: 8.8 % on "
+            "ten of them and 15 to 32 % on nine that go beyond 5 % voids."),
         limits=(
             "The first-ply load is good to about 5 %, because it moves with the mesh. The "
             "stresses right under the supports and the load do not settle at all. The model has no "
@@ -156,8 +157,9 @@ ESTABLISHED: tuple[Method, ...] = (
         limits=(
             "Linear and elastic, with one temperature change for the whole laminate: cure "
             "shrinkage, relaxation and moisture are left out. The thermal expansion of a ply is "
-            "taken as that of the void-free one, which theory supports within 2.5 % up to 5 % "
-            "voids. Of the presets only AS4/3501-6 has expansion coefficients."),
+            "taken as that of the void-free one, which is what theory gives for the default long "
+            "voids; no measurement of it is compared. Of the presets only AS4/3501-6 has expansion "
+            "coefficients."),
         entry_points=('FESolver.solve', 'InPlaneResponse.thermal_expansion'),
         options=('--delta-t',),
         docs='theory/thermal#verification',

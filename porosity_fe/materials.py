@@ -21,10 +21,12 @@ class MaterialProperties:
     """Composite material properties with constituent data for micromechanics.
 
     Bundles the lamina-level orthotropic stiffness, the longitudinal /
-    transverse / shear strength allowables (used by the Tsai-Wu failure
-    criterion in :class:`Hex8Element`), the ply / laminate geometry and the
-    constituent (matrix + fiber) data needed by the Mori-Tanaka
-    homogenization for porosity degradation. All stress / modulus inputs are
+    transverse / shear strength allowables (used by the FE failure criteria
+    and by the empirical solver), the ply / laminate geometry and the
+    constituent (matrix + fiber) data. The default stiffness rule
+    (``porosity_degradation='long_voids'``) does not read the constituents;
+    the others do, by Mori-Tanaka voids in the matrix, and so does
+    ``strength_degradation='stiffness'``. All stress / modulus inputs are
     in **MPa** and all lengths are in **mm**; Poisson ratios and the fiber
     volume fraction are dimensionless fractions.
 
@@ -66,8 +68,9 @@ class MaterialProperties:
     n_plies : int
         Number of plies in the laminate (positive integer).
     matrix_modulus : float
-        Matrix (resin) Young's modulus ``E_m``, in MPa, used by the
-        Mori-Tanaka homogenization in :class:`Hex8Element`.
+        Matrix (resin) Young's modulus ``E_m``, in MPa, read like the other
+        constituent data by the Mori-Tanaka homogenization of the stiffness
+        rules other than the default.
     matrix_poisson : float
         Matrix Poisson's ratio ``nu_m`` (dimensionless, in
         ``(-1, 0.5)``).
@@ -104,9 +107,10 @@ class MaterialProperties:
         thermal / cure-residual-stress load case
         (``FESolver.solve(loading='thermal', delta_T=...)`` or ``delta_T=``
         on a mechanical mode); without ``delta_T`` they change no result.
-        Held at the pristine value: porosity barely changes the ply CTE (an
-        empty void does not change the free thermal expansion of the matrix
-        around it).
+        Held at the pristine value: an empty void does not change the free
+        thermal expansion of the material around it. For the default stiffness
+        rule, voids in a ply that is one material across its fibres, that is
+        exact; the theory page on thermal stress has the others.
     alpha_3 : float, optional
         Through-thickness CTE in 1/K, positive. ``None`` (default) uses
         ``alpha_2`` (transverse isotropy of a UD tape); see
@@ -145,17 +149,21 @@ class MaterialProperties:
         interactions built on ``F_33``), Hashin's delamination mode,
         maximum stress and the interface onset criteria
         (:func:`~porosity_fe.delamination_onset`). The compressive
-        allowable of ``sigma_33`` stays ``sigma_2c``. Degraded by the same
-        porosity ratio ``r_m`` as the other matrix strengths. Positive and
-        finite.
+        allowable of ``sigma_33`` stays ``sigma_2c``. Porosity degrades it by
+        the Judd-Wright law of interlaminar tension, whether it is set or
+        ``sigma_2t`` stands in for it (:data:`porosity_fe.StrengthDegradation`;
+        with ``'stiffness'``, by the ratio of the other matrix strengths).
+        Positive and finite.
     tau_13 : float, optional
         Interlaminar shear strength ``S_13`` (the ``1-3`` plane of the ply),
         in MPa. ``None`` (default) keeps each criterion's historical
         stand-in, which differ: Tsai-Wu and maximum stress check
         ``tau_13`` against ``tau_12``, Hashin's delamination mode and the
         interface onset criteria against ``tau_ilss``. When set, every
-        criterion uses it for ``tau_13``. Degraded by ``r_m``. Positive and
-        finite.
+        criterion uses it for ``tau_13``. Porosity degrades it by the law of
+        interlaminar shear, whether it is set or another strength stands in for
+        it (with ``strength_degradation='stiffness'``, by the ratio of the other
+        matrix strengths). Positive and finite.
     sigma_2t_in_situ, tau_12_in_situ : float, optional
         Transverse tensile and in-plane shear strengths (MPa) of the ply held
         between others, where they are higher than on a unidirectional

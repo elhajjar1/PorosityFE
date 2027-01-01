@@ -487,11 +487,12 @@ def write_pvd(filename: str | os.PathLike,
     One file per porosity level, stepped through by ``Vp``:
 
     >>> paths = []
-    >>> for vp, result in zip(levels, results):    # your own FE solves
-    ...     path = f"vp_{vp:.3f}.vtu"
+    >>> for vp, mesh, result in solves:            # doctest: +SKIP
+    ...     path = f"vp_{vp:.3f}.vtu"              # your own FE solves
     ...     result.to_vtu(mesh, path)
     ...     paths.append(path)
-    >>> write_pvd("sweep.pvd", paths, timesteps=levels)
+    >>> write_pvd("sweep.pvd", paths,              # doctest: +SKIP
+    ...           timesteps=[vp for vp, _, _ in solves])
     """
     filename = Path(filename)
     paths = [Path(p) for p in files]

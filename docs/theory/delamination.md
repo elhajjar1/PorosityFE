@@ -555,7 +555,7 @@ analysis with `'separated'`.
   interface, planform, position and full size in mm on the FE mesh), the
   toughness (`G_Ic`, `G_IIc`, optionally `G_IIIc`, and $\eta$; of the
   presets only `IM7_8552_epoxy` has them) and the porosity knockdown of the toughness (the placeholder
-  exponential law, none, or your `b_I`, `b_II`). The Results tab's
+  exponential law, none, or your `b_I`, `b_II`). The Research tab's
   **Defects** block shows the front table and $G_T$ and $\psi$ along the
   front, the fracture load factor with the governing node and its mode
   mixity, the knockdown decomposition, and a warning whenever
@@ -567,7 +567,7 @@ analysis with `'separated'`.
   planning (the crack length and the MMB mode ratio, which sets the lever
   by {func}`~porosity_fe.mmb_lever_length`, are inputs) and report the
   compliance and the critical load $P_c = \lambda_c P$ at mid-width. The
-  Results tab's **Delamination growth (FE)** panel grows the analysis'
+  Research tab's **Delamination growth (FE)** panel grows the analysis'
   crack on demand, quasi-statically or by a Paris law with your
   coefficients under a peak given as a fraction of the static critical
   load, with a table and a plot of the critical load (or the crack against
@@ -976,8 +976,8 @@ The front reads the porosity field itself on the crack plane
 ({meth}`CompositeMesh.field_porosity <porosity_fe.CompositeMesh.field_porosity>`),
 not the stiffness field the mesh scales so the FE volume average of the
 `'interface'` profile is the requested $V_p$ (plan item 0.4), so the local
-$V_p$ of that profile, about $1.25\,V_p$ on an interface, does not depend
-on the mesh. A discrete {class}`~porosity_fe.VoidGeometry` that
+$V_p$ of that profile, $1.2$ to $1.35\,V_p$ on an interface (the fewer plies,
+the higher), does not depend on the mesh. A discrete {class}`~porosity_fe.VoidGeometry` that
 contains a front node sets $V_p = 1$ there, far beyond the data.
 
 **Calibration status: uncalibrated.** No published $G_c(V_p)$ relation

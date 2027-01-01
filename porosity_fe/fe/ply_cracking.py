@@ -45,8 +45,9 @@ thin plies crack too early unless it carries in-situ ones
 
 **What is left out.** Cracks are taken to run across the whole width, at
 once. Cracks held closed (compression across the fibres) carry compression
-but no shear. There is no thermal residual stress, no delamination growing
-from the crack tips and no stress concentration on the neighbours' fibres.
+but no shear. There is no delamination growing from the crack tips and no
+stress concentration on the neighbours' fibres. The residual stress of a cure
+enters only when the analysis is given a ``delta_T``.
 """
 
 from __future__ import annotations

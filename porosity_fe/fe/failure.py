@@ -50,9 +50,10 @@ SUPPORTED_FAILURE_CRITERIA: tuple[str, ...] = (
 #: stand-in and still takes the coefficient of its own entry here
 #: (``sigma_3t``, ``tau_13``), not the stand-in's.
 #: ``sigma_2c`` has no dataset and takes the in-plane shear coefficient,
-#: transverse compression being a matrix shear failure; another choice
-#: moves the validation error of the FE strengths by 0.03 percentage
-#: points at most (theory page on failure).
+#: transverse compression being a matrix shear failure; the coefficient of
+#: compression or of transverse tension instead moves the validation error of
+#: the FE strengths by less than 0.01 percentage points (theory page on
+#: failure).
 EMPIRICAL_STRENGTH_MODES: dict[str, str] = {
     'sigma_1t': 'tension',
     'sigma_1c': 'compression',
@@ -249,9 +250,11 @@ ScalarInterlaminar = tuple[float | None, float | None]
 #: for Tsai-Wu and maximum stress, the short-beam ``tau_ilss`` for Hashin's
 #: delamination mode and for the interface onset criteria of
 #: :mod:`porosity_fe.fe.interlaminar` (theory page on failure, "Strengths
-#: and their fallbacks"). Only ``porosity_degradation='directional'``
-#: resolves the stand-in here; the isotropic default leaves it to each
-#: criterion, unchanged.
+#: and their fallbacks"). The stand-in is resolved here, and takes the
+#: porosity factor of ``S_13``, under the default
+#: ``strength_degradation='empirical'``; under ``'stiffness'`` only with
+#: ``porosity_degradation='directional'`` or in-situ strengths, and is left to
+#: each criterion otherwise.
 _S13_STAND_IN: dict[str, str] = {
     'tsai_wu': 'tau_12',
     'max_stress': 'tau_12',
@@ -264,12 +267,14 @@ _S13_STAND_IN: dict[str, str] = {
 
 def _strength_ratios(material: MaterialProperties, void_shape_radii: tuple | None,
                      elem_Vp: float) -> tuple[float, float]:
-    """Porosity retention ratios ``(r_matrix, r_fiber)`` of the strengths.
+    """Porosity retention ratios ``(r_matrix, r_fiber)`` of the strengths under
+    ``strength_degradation='stiffness'``.
 
     See :func:`degraded_strengths` for the rule; both are 1.0 at
-    ``elem_Vp <= 1e-12``. The same for either ``porosity_degradation``:
+    ``elem_Vp <= 1e-12``. The same for every ``porosity_degradation``:
     the directional mapping changes only the interlaminar ratios of
-    :func:`_interlaminar_strength_ratios`.
+    :func:`_interlaminar_strength_ratios`. Without ``void_shape_radii`` the
+    voids are spheres here, whatever shape the stiffness rule takes.
     """
     mat = material
     C_m_pristine = mat.get_isotropic_matrix_stiffness()
@@ -299,7 +304,8 @@ def _interlaminar_strength_ratios(
         porosity_degradation: PorosityDegradation = _DEFAULT_POROSITY_DEGRADATION,
         ) -> tuple[float, float, float]:
     """Porosity retention ratios ``(r_Zt, r_S13, r_S23)`` of the interlaminar
-    strengths ``Z_t``, ``S_13`` and ``S_23`` (and of ``Z_c``).
+    strengths ``Z_t``, ``S_13`` and ``S_23`` (and of ``Z_c``) under
+    ``strength_degradation='stiffness'``.
 
     Without ``'directional'`` all three are the matrix ratio ``r_m`` of
     :func:`_strength_ratios`, whatever the void shape. With
@@ -345,6 +351,20 @@ def degraded_interlaminar_strengths(
         ) -> tuple[float | None, float | None]:
     """Porosity-degraded optional interlaminar strengths ``(Z_t, S_13)``.
 
+    With ``strength_degradation='empirical'``, the default, both slots are
+    always set: ``Z_t`` is ``MaterialProperties.sigma_3t``, or its stand-in
+    ``sigma_2t``; ``S_13`` is ``tau_13``, or the stand-in of ``criterion``
+    (:data:`_S13_STAND_IN`: ``tau_12`` for ``'tsai_wu'`` and
+    ``'max_stress'``, ``tau_ilss`` for ``'hashin'``, ``'larc04'``,
+    ``'brewer_lagace'`` and ``'ye'``). Each takes the calibrated factor of
+    its own mode (:func:`empirical_strength_factor`) whatever strength
+    fills it: ``Z_t`` the interlaminar-tension law
+    (:attr:`Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION`), ``S_13`` the
+    interlaminar-shear law. So the ``13`` shear follows the law fitted to
+    short-beam tests whether or not the material sets ``tau_13``, and
+    under every criterion; ``porosity_degradation`` changes no strength
+    then.
+
     With ``strength_degradation='stiffness'`` and a ``porosity_degradation``
     other than ``'directional'``:
     ``MaterialProperties.sigma_3t`` and ``tau_13`` scaled by the same
@@ -356,25 +376,12 @@ def degraded_interlaminar_strengths(
     maximum stress, ``S_13 = S_23`` (``tau_ilss``) for Hashin's delamination
     mode and the interface onset criteria. ``criterion`` is ignored.
 
-    With ``'directional'`` both slots are always set, so that the criteria
-    use the direction-aware ratios of :func:`_interlaminar_strength_ratios`
-    for the through-thickness quantities: ``Z_t`` is ``sigma_3t``, or its
-    stand-in ``sigma_2t``, scaled by ``r_Zt``; ``S_13`` is ``tau_13``, or
-    the stand-in of ``criterion`` (:data:`_S13_STAND_IN`: ``tau_12`` for
-    ``'tsai_wu'`` and ``'max_stress'``, ``tau_ilss`` for ``'hashin'``,
-    ``'brewer_lagace'`` and ``'ye'``), scaled by ``r_S13``. For spherical
-    voids both ratios equal ``r_m`` and the criteria give what they give
-    without the override.
-
-    With ``strength_degradation='empirical'``, the default, both slots are
-    always set too, with the same stand-ins, and each takes the calibrated factor of
-    its own mode (:func:`empirical_strength_factor`) whatever strength
-    fills it: ``Z_t`` the interlaminar-tension law
-    (:attr:`Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION`), ``S_13`` the
-    interlaminar-shear law. So the ``13`` shear follows the law fitted to
-    short-beam tests whether or not the material sets ``tau_13``, and
-    under every criterion; ``porosity_degradation`` changes no strength
-    then.
+    With ``'stiffness'`` and ``'directional'`` both slots are always set, with
+    the stand-ins above, so that the criteria use the direction-aware ratios of
+    :func:`_interlaminar_strength_ratios` for the through-thickness
+    quantities: ``Z_t`` is scaled by ``r_Zt`` and ``S_13`` by ``r_S13``. For
+    spherical voids both ratios equal ``r_m`` and the criteria give what they
+    give without the override.
 
     Both slots are set too for a material with in-situ strengths, from its
     own ``sigma_2t`` and ``tau_12`` or ``tau_ilss``: neighbouring plies do not
@@ -385,11 +392,12 @@ def degraded_interlaminar_strengths(
     material : MaterialProperties
         Pristine ply properties.
     void_shape_radii : tuple
-        Void shape of the Mori-Tanaka degradation.
+        Void shape of the Mori-Tanaka degradation of ``'stiffness'``.
     elem_Vp : float
         Void volume fraction in [0, 1].
     porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
-        Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
+        Keyword-only; see :data:`porosity_fe.PorosityDegradation`. Read with
+        ``'stiffness'`` only.
     criterion : str, optional
         Keyword-only. The criterion the strengths are for, needed with
         ``'directional'`` or ``'empirical'`` when ``tau_13`` is ``None`` to
@@ -400,8 +408,9 @@ def degraded_interlaminar_strengths(
     Returns
     -------
     (Zt_s, S13_s) : tuple of float or None
-        Degraded strengths in MPa, ``None`` where not supplied
-        (``'stiffness'`` with ``'isotropic'`` only).
+        Degraded strengths in MPa, ``None`` where the material leaves the
+        strength unset (only with ``'stiffness'``, a ``porosity_degradation``
+        other than ``'directional'`` and no in-situ strengths).
 
     Raises
     ------
@@ -477,18 +486,34 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple | N
     """Return per-element porosity-degraded ply strengths.
 
     Implements the strength-degradation block shared by all failure
-    criteria. Fiber-direction strengths (``Xt``, ``Xc``) follow the rule-
-    of-mixtures fiber ratio (matrix porosity has only a weak indirect
-    effect via ``E_m_eff``); transverse and shear strengths
-    (``Yt``, ``Yc``, ``S12``, ``S23``) follow the Mori-Tanaka matrix
-    stiffness ratio. Strengths are clamped to a small numerical floor so
-    the per-criterion polynomial cannot divide by zero.
+    criteria, by either rule of ``strength_degradation``. Strengths are clamped
+    to a small numerical floor so the per-criterion polynomial cannot divide by
+    zero.
 
-    Scaling rule
-    ------------
-    Per-component strengths are scaled by the square root of the
-    corresponding stiffness retention ratio. Concretely, for the
-    matrix-dominated components::
+    Calibrated rule (``'empirical'``, the default)
+    ----------------------------------------------
+    Each strength takes the calibrated Judd-Wright law of its mode at the
+    element's void content, ``exp(-alpha Vp)``
+    (:func:`empirical_strength_factor`, :data:`EMPIRICAL_STRENGTH_MODES`):
+    ``Xt`` the tension coefficient, ``Xc`` compression, ``Yt`` transverse
+    tension, ``S12`` and ``Yc`` in-plane shear, ``S23`` interlaminar shear.
+    The void shape and ``porosity_degradation`` do not enter. On the
+    validation database the FE first-ply-failure strengths have a mean
+    absolute error of 13.0 % with it and of 21.2 % with ``'stiffness'``
+    (``validate_porosity --fe --fe-first-ply``; 39 sets of tests); the
+    ultimate loads, which are what the coupon tests measure, 12.4 % and
+    21.4 %, against 12.8 % for the empirical solver, whose coefficients these
+    are. The coefficients are fitted to laminate coupons up to 5 % voids and
+    applied here to a ply at the local void content, an assumption; and a
+    first-ply failure is not a laminate's strength.
+
+    Stiffness heuristic (``'stiffness'``)
+    -------------------------------------
+    Per-component strengths are scaled by the square root of a stiffness
+    retention ratio. Fiber-direction strengths (``Xt``, ``Xc``) follow the
+    rule-of-mixtures fiber ratio (matrix porosity has only a weak indirect
+    effect via ``E_m_eff``); transverse and shear strengths (``Yt``, ``Yc``,
+    ``S12``, ``S23``) follow the Mori-Tanaka matrix stiffness ratio::
 
         r_matrix = sqrt(C_eff[0, 0] / C_pristine[0, 0])
         Yt  = sigma_2t  * r_matrix
@@ -499,8 +524,8 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple | N
     and analogously for the fiber-direction components via a rule-of-
     mixtures effective-modulus ratio (also taken under a square root).
 
-    With ``porosity_degradation='directional'`` (keyword-only; the other
-    two follow the rule above) the interlaminar shear strength takes
+    With ``porosity_degradation='directional'`` (keyword-only; the others
+    follow the rule above) the interlaminar shear strength takes
     its own direction's ratio, ``S23 = tau_ilss * r_S23`` with ``r_S23 =
     r_matrix sqrt(rho_44 / rho_66)`` of :func:`_interlaminar_strength_ratios`,
     and :func:`degraded_interlaminar_strengths` always supplies ``Z_t`` and
@@ -508,41 +533,24 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple | N
     and ``r_S13``. The in-plane and fibre strengths keep the rule above.
     For spherical voids every ratio is ``r_matrix`` and nothing changes.
 
-    Heuristic correlation: per-component strength scales as the square
-    root of the stiffness retention ratio. Loosely motivated by Puck-
-    style strength-stiffness coupling (Puck & Schurmann 2002), but not
-    directly derived from a published model, and 21.2 % off the strengths
-    measured on porous laminates (39 sets of tests). Alternative
-    scalings exist in the literature -- e.g. linear (``r``), quadratic
-    (``r**2``), and Davila-style critical-element forms.
+    Loosely motivated by Puck-style strength-stiffness coupling (Puck &
+    Schurmann 2002), but not directly derived from a published model.
+    Alternative scalings exist in the literature -- e.g. linear (``r``),
+    quadratic (``r**2``), and Davila-style critical-element forms.
 
-    Calibrated rule (the default)
-    -----------------------------
-    The ratios above are those of ``strength_degradation='stiffness'``.
-    ``'empirical'``, the default, replaces every one by the calibrated
-    Judd-Wright law of the strength's mode at the element's void content,
-    ``exp(-alpha Vp)`` (:func:`empirical_strength_factor`,
-    :data:`EMPIRICAL_STRENGTH_MODES`): ``Xt`` the tension coefficient,
-    ``Xc`` compression, ``Yt`` transverse tension, ``S12`` and ``Yc``
-    in-plane shear, ``S23`` interlaminar shear. The void shape and
-    ``porosity_degradation`` do not enter. On the validation database it
-    brings the FE first-ply-failure strengths from a 21.2 % mean absolute
-    error to 13.0 %, about the empirical solver's
-    (``validate_porosity --fe --fe-first-ply``). The coefficients
-    are fitted to laminate coupons up to 5 % voids and applied here to a
-    ply at the local void content, an assumption; and a first-ply failure
-    is not a laminate's strength.
-
-    ``Yt`` and ``S12`` start from the material's in-situ strengths
-    (``sigma_2t_in_situ``, ``tau_12_in_situ``) where it sets them, and take the
-    same factor.
+    In-situ strengths
+    -----------------
+    Under either rule ``Yt`` and ``S12`` start from the material's in-situ
+    strengths (``sigma_2t_in_situ``, ``tau_12_in_situ``) where it sets them, and
+    take the same factor.
 
     FE vs. empirical divergence
     ---------------------------
-    The empirical solver uses calibrated knockdown forms (Judd-Wright,
-    power-law, linear) for the same physical effect; the two paths use
-    fundamentally different mathematical forms, so FE and empirical
-    predictions may diverge for the same ``(layup, Vp)``. This is by
+    The empirical solver applies a knockdown once, to the laminate, at the
+    specimen-average void content, with a layup scale and by any of three laws
+    (Judd-Wright, power-law, linear). Here a coefficient acts on one ply strength
+    at the local void content, and a criterion combines the ply stresses, so FE
+    and empirical predictions may diverge for the same ``(layup, Vp)``. This is by
     design -- see the README section on Solver Selection (FE vs.
     empirical) for guidance on which path to trust for which question.
 
@@ -614,7 +622,8 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
     """Evaluate the chosen failure criterion at every Gauss point.
 
     Dispatches to :func:`evaluate_tsai_wu`, :func:`evaluate_hashin`,
-    or :func:`evaluate_max_stress` element by element. Per-element
+    or :func:`evaluate_max_stress` element by element, or to
+    :func:`porosity_fe.fe.larc.larc04_modes` for all of them. Per-element
     strength degradation is computed once via :func:`degraded_strengths`
     and reused by the per-criterion polynomials.
 
@@ -633,8 +642,10 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         :class:`~porosity_fe.PlyStack` takes ``element_material_ids``, and
         every element is checked against its own material.
     void_shape_radii : tuple
-        Void shape used by the Mori-Tanaka strength degradation.
-    criterion : {'tsai_wu', 'hashin', 'max_stress'}
+        Void shape of the strength degradation; read with
+        ``strength_degradation='stiffness'``, and by ``'larc04'`` for the
+        shear stiffness.
+    criterion : {'tsai_wu', 'hashin', 'max_stress', 'larc04'}
         Failure criterion to apply.
     void_elements : array-like of int, optional
         Geometric void elements (``CompositeMesh.void_elements``). They are
@@ -644,13 +655,15 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
         If given (an empty dict to fill), it receives the per-element
         maximum over the Gauss points of every separate mode, one
         ``(n_elem,)`` array per key of :data:`MODE_KEYS` (0.0 for skipped
-        void elements), for ``'hashin'`` and ``'max_stress'``. Tsai-Wu does
-        not separate modes and leaves it empty.
+        void elements), for ``'hashin'``, ``'max_stress'`` and ``'larc04'``.
+        Tsai-Wu does not separate modes and leaves it empty.
     porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
-        Keyword-only. ``'directional'`` degrades ``Z_t``, ``S_13`` and
-        ``S_23`` by their own stiffness ratios
+        Keyword-only. Changes a strength only with
+        ``strength_degradation='stiffness'``, where ``'directional'`` degrades
+        ``Z_t``, ``S_13`` and ``S_23`` by their own stiffness ratios
         (:func:`degraded_interlaminar_strengths`,
-        :func:`degraded_strengths`); the other two do not. Pass the value the solve used.
+        :func:`degraded_strengths`); under ``'larc04'`` it also sets the
+        porous ply's shear stiffness. Pass the value the solve used.
     element_material_ids : np.ndarray, optional
         Keyword-only ``(n_elem,)`` index of each element's material in
         ``material.materials`` (``CompositeMesh.elem_material_ids``);
@@ -674,9 +687,9 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
     mode_indices : dict
         Per-mode breakdown at the element/GP where ``max_fi`` is
         attained. Keys: ``'max_fi'``, ``'fiber_t'``, ``'fiber_c'``,
-        ``'matrix_t'``, ``'matrix_c'``, ``'shear'``. For Tsai-Wu the
-        per-mode entries are ``NaN`` (the coupled polynomial does not
-        separate modes).
+        ``'matrix_t'``, ``'matrix_c'``, ``'shear'``, ``'delamination'``. For
+        Tsai-Wu the per-mode entries are ``NaN`` (the coupled polynomial does
+        not separate modes).
     """
     if criterion not in SUPPORTED_FAILURE_CRITERIA:
         raise ValueError(
@@ -757,10 +770,10 @@ def evaluate_failure(stress_local: np.ndarray, porosity: np.ndarray,
                                  **{k: float(by_point[k][worst]) for k in MODE_KEYS}}
         return max_fi, per_elem_fi, best_mode_indices
 
-    # The optional interlaminar strengths reach the criteria only when the
-    # material sets one, or when the directional degradation or the
-    # empirical strength rule supplies them with their own ratios, so the
-    # default calls are unchanged.
+    # The interlaminar strengths reach the criteria when the empirical
+    # strength rule (the default) or the directional degradation supplies
+    # them with their own ratios, or when the material sets one; otherwise
+    # every criterion keeps its stand-in.
     opted_in = (_has_interlaminar(material) or porosity_degradation == 'directional'
                 or strength_degradation == 'empirical')
     # The strengths depend on the element only through its porosity, so they

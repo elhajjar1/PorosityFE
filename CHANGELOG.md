@@ -12,6 +12,10 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **The numbers the documentation quotes are checked** (#286). `scripts/doc_numbers.py` computes about 1,100 of them again and
+  compares each with the sentence or table row it stands in; the CI job `doc_numbers` runs it, and the quick cases run in
+  the test matrix. Changing a default now names every quoted number that moved. The examples in the docstrings
+  run as tests too (`tests/test_docstrings.py`).
 - **What the fibre-kinking prediction takes for granted, on record.** With the measured, curved shear law of
   IM7/8552 the loss `'larc04'` predicts in compression depends on what voids do to the curved part: 13 % at 3 % voids if it shrinks
   with the shear strength, which is what the linear law amounts to, 4 % if only the stress in it rises, 1 % if it stays. No test tells which,
@@ -2018,6 +2022,17 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **The documentation says what today's package does** (#282, #283, #284). No computed result changes. Besides many
+  numbers left from earlier defaults:
+  - "What's new in 1.3" lists every change of a result, and its ways back to the 1.2 rules were run against code of that
+    version: the old FE strengths need `porosity_degradation='isotropic'` as well as `strength_degradation='stiffness'`.
+  - Conclusions that no longer held: what the numbers of a random void map explain of a strength (most of it, not almost nothing);
+    how the strengths of whole plies and of elements compare on a fine mesh; which loads decide the path of an NCR (compression
+    after interlaminar shear); how much random voids scatter the strength beside a hole (no more than without one).
+  - The first-ply load in tension is further off (12.5 %) than assuming that voids do nothing (8.9 %), and the
+    Established page says so. The database does hold a hot, wet test (dataset AP), not yet compared with the
+    temperature and moisture factor.
+  - The README's figure of the stress around a void showed a formula that is no longer in the code.
 - **Command-line options that were accepted and did nothing** (#279). Nothing changes in a run that uses none of them:
   - `--in-situ` now reaches `--material-cards`. The cards had the ply's own strengths, without a word: for IM7/8552
     in `[0/90]_s` a transverse strength of 53 MPa at 3 % voids where the in-situ ones are 67 and 83. `material_cards`
@@ -2616,7 +2631,7 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Changed
 - **`validate_porosity --fe` compares coupon strengths with the ultimate load by default**, which is what the tests
-  measured, not with the load at which the first ply fails: tension 12.5 to 9.0 %, all FE strengths 13.0 to 12.4 %, all entries
+  measured, not with the load at which the first ply fails: tension 12.5 to 8.9 %, all FE strengths 13.0 to 12.4 %, all entries
   10.85 to 10.43 %. Compression, shear and transverse tension hardly move, and the interlaminar shear strength stays the
   first-ply-failure load of the short beam. In tension that is still no closer than assuming no effect of voids (8.9 %).
   - `--fe-first-ply` (`run_all_datasets_fe(ultimate=False)`) gives the old comparison. The numbers of the established FE coupon solve
@@ -2650,7 +2665,7 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     stiffness in compression (0.960), a short beam 0.902 (0.919).
   - **First-ply failure in tension comes earlier**, because the stiffer 90° plies carry more: 0.828 of the pristine load
     (was 0.861). In compression 0.812 (0.805). The ultimate loads with gripped edges do not move (0.890). FE strengths
-    over the database 12.8 to 13.0 %, of which tension 10.4 to 12.5 % at first-ply failure and 9.0 % as before at the
+    over the database 12.8 to 13.0 %, of which tension 10.4 to 12.5 % at first-ply failure and 8.95 % as before at the
     ultimate load. FE moduli 7.6 to 6.6 %. With a cure residual stress voids cost more: the documented AS4 laminate
     keeps 0.671 of its first-ply load in tension (was 0.771).
   - **For the old numbers** give `porosity_degradation='diluted'` (or `'isotropic'`) and no void shape: each rule then takes the
@@ -2691,8 +2706,10 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   - **The strength through the thickness keeps 10.0.** The FE path gave `sigma_3t` the transverse-tension
     coefficient. It now has its own, `Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION`, because curved-beam tests
     support 11.6 and more.
-  - **For the old numbers** pass `judd_wright_alpha={'shear': 8.0, 'transverse_tension': 10.0}` to
-    `EmpiricalSolver`. The FE path has no such argument.
+  - **For the old numbers** pass `judd_wright_alpha={'shear': 8.0, 'transverse_tension': 10.0}` and
+    `linear_beta={'shear': 7.0, 'transverse_tension': 9.0}` to `EmpiricalSolver`; the power law did not change. That
+    leaves the tension scale of a layup such as `[90]_8` at the new value, which a `'tension'` entry can
+    make up for. The FE path has no such argument.
   - `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV`: in-plane shear 0.72 to 0.67, transverse tension 0.61 to 0.45.
     The FE regression baseline was regenerated: 2,199 of its 15,191 values moved, all of them failure indices and
     first-ply-failure load factors.
@@ -2742,8 +2759,10 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   `degraded_ply`, the low-level functions of `fe.failure`, the CLI, the app
   and `validate_porosity --fe`. It was the `'stiffness'` heuristic, the square
   root of a stiffness retention, which stays selectable everywhere and gives
-  the earlier numbers exactly (the FE regression check with it forced passes
-  against the old baseline with a deviation of 0).
+  the earlier numbers exactly together with
+  `porosity_degradation='isotropic'`, the default stiffness rule of the time (the
+  FE regression check with it forced passes against the old baseline with a
+  deviation of 0).
   - **Why.** Over the 27 strength entries of the validation database the
     heuristic is off by 21.7 % and the calibrated rule by 6.7 %, against
     6.0 % for the empirical solver. Its coefficients were fitted to these

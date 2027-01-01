@@ -129,7 +129,8 @@ def run_analysis(cfg: dict) -> dict:
     ``fe_specimen``; ``fe_flexure`` holds the classical-lamination-theory
     flexural modulus to compare the FE ``effective_modulus`` with (see
     :func:`_clt_flexure_reference`), ``None`` for the other modes. The
-    empirical results cover the four empirical modes whatever is selected.
+    empirical results cover the five empirical strength modes whatever is
+    selected.
 
     ``fe_solve_time_s`` is the wall time of the FE solve (s), which the
     mesh-convergence check scales for its time estimate.
@@ -151,7 +152,8 @@ def run_analysis(cfg: dict) -> dict:
     coupon, or the ILSS / flexure specimen), which then reports the crack
     front (``fe_field.crack_front``) and, with the toughness of
     ``cfg["G_Ic"]``, ``cfg["G_IIc"]``, ``cfg["bk_eta"]`` (and optionally
-    ``cfg["G_IIIc"]``, N/mm; no preset has them), the fracture load factor,
+    ``cfg["G_IIIc"]``, N/mm; of the presets only ``IM7_8552_epoxy`` has its
+    own), the fracture load factor,
     the toughness knocked down by porosity with ``cfg["toughness_law"]``.
     ``delamination`` is the delamination of the mesh (``None`` without one,
     and for the fracture modes). With ``cfg["knockdown_split"]`` the
@@ -522,8 +524,8 @@ def _clt_flexure_reference(material, angles, vp: float, loading: str,
     """Classical-lamination-theory flexural modulus to compare a flexure FE solve with.
 
     :func:`compute_degraded_clt_flexural_modulus` (``E_f = 12 / (h^3 d_11)``
-    from the D matrix, every ply at the specimen-average ``vp``, a fraction) at
-    ``vp`` and at zero porosity. It takes the FE solve's ``porosity_degradation`` and
+    from the inverse ABD matrix, every ply at the specimen-average ``vp``, a
+    fraction) at ``vp`` and at zero porosity. It takes the FE solve's ``porosity_degradation`` and
     void shape, and does not know the through-thickness distribution.
     """
     porous = compute_degraded_clt_flexural_modulus(
@@ -650,7 +652,7 @@ def fe_vtu_bytes(result: dict) -> bytes:
 
 
 # ----------------------------------------------------------------------
-# Linear buckling (on demand, from the Results tab)
+# Linear buckling (on demand, from its panel)
 # ----------------------------------------------------------------------
 
 #: Load cases the buckling panel analyses (the coupon's in-plane ones).
@@ -723,11 +725,13 @@ def growth_unavailable_reason(result: dict) -> str | None:
         return ("Delamination growth needs a mechanical load; the thermal-only "
                 "solve has none.")
     if fe.crack_front is None:
-        return ("Delamination growth needs a delamination: add one in the Defects "
-                "panel of the sidebar, or run a DCB, ENF or MMB specimen.")
+        return ("Delamination growth needs a delamination: add one under "
+                "'Delamination (FE)' in the sidebar, or run a DCB, ENF or MMB "
+                "specimen.")
     if fe.fracture_load_factor is None:
         return ("Delamination growth needs the interlaminar toughness (G_Ic, "
-                "G_IIc, η): enter it in the Defects panel of the sidebar.")
+                "G_IIc, η): enter it under 'Interlaminar toughness (FE)' in the "
+                "sidebar.")
     return None
 
 
@@ -836,7 +840,7 @@ def run_fe_uq_cached(cfg_key: tuple, params: tuple, _result: dict) -> FEUncertai
 
 
 # ----------------------------------------------------------------------
-# Open-hole notch (on demand, Results tab)
+# Open-hole notch (on demand, from its panel)
 # ----------------------------------------------------------------------
 
 #: The standards' open-hole coupon (ASTM D5766 / D6484), mm.
@@ -983,7 +987,7 @@ def run_open_hole_cached(cfg_key: tuple, params: tuple, _result: dict) -> dict:
 
 
 # ----------------------------------------------------------------------
-# Hybrid laminate (on demand, Results tab)
+# Hybrid laminate (on demand, from its panel)
 # ----------------------------------------------------------------------
 
 #: Load cases of the panel: the coupon's in-plane ones, and the short beam.

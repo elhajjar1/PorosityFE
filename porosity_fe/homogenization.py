@@ -1,4 +1,5 @@
-"""Mori-Tanaka homogenization, MT-cache, and CLT effective moduli."""
+"""Stiffness of a ply with voids (long voids along the fibres, or Mori-Tanaka
+voids in the resin) and the CLT effective moduli of a laminate."""
 
 from __future__ import annotations
 
@@ -285,7 +286,8 @@ def _check_porosity_degradation(porosity_degradation: str) -> str:
 def _isotropic_matrix_constants(C_eff: np.ndarray, nu_m: float
                                 ) -> tuple[float, float, float]:
     """``(E_m*, G_m*, nu_m*)`` of the isotropic (Voigt-average) projection
-    of the Mori-Tanaka tensor ``C_eff`` (``porosity_degradation='isotropic'``).
+    of the Mori-Tanaka tensor ``C_eff`` (``porosity_degradation='isotropic'``
+    and ``'diluted'``).
 
     For spherical voids ``C_eff`` is isotropic and this returns its Lame
     constants exactly; cylindrical / penny voids give an anisotropic
@@ -399,8 +401,9 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple | None,
        (E11*, E22*, G12*, etc.), applied to the measured ply constants
     3. Builds the full 6x6 stiffness from those degraded constants.
 
-    This correctly captures that porosity (matrix voids) barely affects
-    fiber-dominated E11 but strongly degrades matrix-dominated E22 and G12.
+    There the voids lower the matrix-dominated E22 and G12, and hardly the
+    fibre-dominated E11 unless they thicken the ply (``'diluted'``: about 1 %
+    per 1 % voids, as by default).
 
     Parameters
     ----------
@@ -414,7 +417,8 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple | None,
         mapping was checked with: three times as wide as high for
         ``'long_voids'``, a sphere for the others.
     mat : MaterialProperties
-        Material with constituent properties (E_f, E_m, V_f, etc.).
+        Material; its constituent properties (E_f, E_m, V_f, etc.) are read
+        by the mappings other than the default.
     porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}, optional
         Keyword-only, default ``'long_voids'`` (above). ``'isotropic'`` takes the isotropic
         (Voigt-average) projection of the Mori-Tanaka tensor, so one
@@ -428,9 +432,11 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple | None,
         (``xi = 1``) with their own matrix shear modulus; ``nu12`` and
         ``nu13`` by rule of mixtures with ``nu*_12`` and ``nu*_13``;
         ``nu23`` unchanged. For spherical voids the Mori-Tanaka tensor is
-        isotropic and the two mappings agree to round-off; for penny
-        (oblate) and cylindrical voids only ``'directional'`` weakens the
-        out-of-plane constants more than the in-plane ones (see the theory
+        isotropic and these two mappings agree to round-off; for penny
+        (oblate) and cylindrical voids ``'directional'`` weakens the
+        out-of-plane constants more than the in-plane ones, as
+        ``'long_voids'`` does for voids wider than high, and
+        ``'isotropic'`` does not (see the theory
         page on micromechanics). ``'diluted'`` is the isotropic mapping of a
         ply whose voids add to its volume instead of replacing resin: the
         porous ply's fibre volume fraction is ``V_f (1 - Vp)``. The constants
@@ -476,7 +482,8 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple | None,
 
     # The porous matrix constants each ply constant is degraded from:
     # (E*_1, E*_2, E*_3, G*_23, G*_13, G*_12, nu*_12, nu*_13). The isotropic
-    # projection uses one E_m*, G_m* and nu_m* for every direction.
+    # projection ('isotropic', 'diluted') uses one E_m*, G_m* and nu_m* for
+    # every direction.
     if porosity_degradation == 'directional':
         (E1_eff, E2_eff, E3_eff, G23_eff, G13_eff, G12_eff,
          nu12_eff, nu13_eff) = _directional_matrix_constants(C_eff, nu_m)
@@ -533,12 +540,12 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple | None,
     # --- Step 3: Apply ratios to actual measured properties ---
     E11_deg = mat.E11 * r_E11
     E22_deg = mat.E22 * r_E22
-    E33_deg = mat.E33 * r_E33  # the ratio of E22 for 'isotropic'
+    E33_deg = mat.E33 * r_E33  # the ratio of E22 but for 'directional'
     G12_deg = mat.G12 * r_G12
-    G13_deg = mat.G13 * r_G13  # the ratio of G12 for 'isotropic'
+    G13_deg = mat.G13 * r_G13  # the ratio of G12 but for 'directional'
     G23_deg = mat.G23 * r_G23
     nu12_deg = mat.nu12 * r_nu12
-    nu13_deg = mat.nu13 * r_nu13  # the ratio of nu12 for 'isotropic'
+    nu13_deg = mat.nu13 * r_nu13  # the ratio of nu12 but for 'directional'
     nu23_deg = mat.nu23  # weakly affected, keep constant
 
     # --- Step 4: Build compliance matrix from degraded constants ---
@@ -560,7 +567,7 @@ def _degraded_composite_stiffness(Vp: float, void_shape_radii: tuple | None,
         # pristine value this needs nu23^2 < E22* / E33*, which only a flat
         # void normal to the transverse in-plane axis (radii like
         # (3, 0.3, 3), a transverse-crack shape) breaks, at Vp >= 0.4; the
-        # three preset shapes pass for every preset up to Vp = 0.99.
+        # shapes of VOID_SHAPES pass for every preset up to Vp = 0.99.
         try:
             np.linalg.cholesky(S)
         except np.linalg.LinAlgError:
@@ -737,8 +744,8 @@ def compute_degraded_clt_moduli(material: MaterialProperties | PlyStack,
                                 ) -> dict[str, float]:
     """Compute effective laminate in-plane moduli (Ex, Ey, Gxy) with porosity.
 
-    Uses Mori-Tanaka-degraded ply stiffness via _degraded_composite_stiffness,
-    then builds the CLT A-matrix to extract effective moduli.
+    Degrades the ply stiffness by the rule of ``porosity_degradation``, as the
+    FE path does, then builds the CLT A-matrix to extract effective moduli.
 
     Parameters
     ----------
@@ -748,14 +755,16 @@ def compute_degraded_clt_moduli(material: MaterialProperties | PlyStack,
         is then tiled to its plies.
     ply_angles : list of float  (degrees)
     Vp : float  void volume fraction in [0, 1] (a percent raises ValueError)
-    method : str  ignored (kept for API symmetry); always uses Mori-Tanaka.
+    method : str  ignored (kept for API symmetry): ``porosity_degradation`` sets
+        the rule.
     porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
         Keyword-only; see :data:`porosity_fe.PorosityDegradation`.
         ``'long_voids'`` (default) and ``'diluted'`` give the moduli that a test on
         the porous laminate gives, which divides by its own, larger thickness.
     void_shape : str or three floats, optional
         Keyword-only; as for :class:`~porosity_fe.PorosityField`. By default the shape
-        the rule was checked with (three times as wide as high for ``'long_voids'``).
+        the rule was checked with (three times as wide as high for ``'long_voids'``,
+        a sphere for the others).
 
     Returns
     -------
@@ -796,7 +805,8 @@ def compute_degraded_clt_flexural_modulus(material: MaterialProperties | PlyStac
                                           ) -> dict[str, float]:
     """Compute effective laminate flexural modulus Ef_x with porosity.
 
-    Uses the CLT D-matrix (bending stiffness) to compute the flexural modulus.
+    From the inverse of the CLT ABD matrix, so that an unsymmetric layup, whose
+    bending couples to stretching, gets the modulus of a free beam.
 
     Parameters
     ----------
@@ -804,7 +814,7 @@ def compute_degraded_clt_flexural_modulus(material: MaterialProperties | PlyStac
         As for :func:`compute_degraded_clt_moduli`.
     ply_angles : list of float  (degrees)
     Vp : float  void volume fraction in [0, 1] (a percent raises ValueError)
-    method : str  ignored; always uses Mori-Tanaka.
+    method : str  ignored: ``porosity_degradation`` sets the rule.
     porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}
     void_shape : str or three floats, optional
         Keyword-only; both as for :func:`compute_degraded_clt_moduli`.

@@ -145,16 +145,16 @@ clustered and interface penny voids at 3 %) from `'hex8'` to `'hex8i'`:
 | Quantity | $30 \times 10 \times 12$ | $30 \times 10 \times 24$ |
 |---|---|---|
 | compression, tension, shear knockdown | within $10^{-4}$ | within $10^{-4}$ |
-| compression maximum failure index | $-13$ to $-14$ % | $-8$ to $-12$ % |
+| compression maximum failure index | $-9$ to $-15$ % | $-18$ to $-26$ % |
 
 The compression maximum failure index sits at the constrained corners. On
 the default ASTM D2344 specimen of the same cases ($24 \times 8 \times 24$,
 element length $h/4$; see [Short-beam shear](#short-beam-shear-ilss)) the
-ILSS knockdown moves by $-0.0001$ to $+0.0003$, the peak
-$\lvert\tau_{13}\rvert$ drops by 32 to 35 % (the parasitic Gauss-point
-shear of `'hex8'`), the domain first-ply-failure load factor falls by 6 to
-7 % and the interior one rises by 1.4 to 1.6 %; the mid-plane shear at the
-quarter span changes by 0.2 %. The elements are short there, so locking
+ILSS knockdown moves by $-0.0003$ to $+0.0006$, the peak
+$\lvert\tau_{13}\rvert$ drops by 32 to 38 % (the parasitic Gauss-point
+shear of `'hex8'`) and the interior first-ply-failure load factor rises by 1.6 to 3.3 %;
+the domain one changes by $-7.3$ to $+2.3$ %, and the mid-plane shear at the
+quarter span by 0.2 to 0.3 %. The elements are short there, so locking
 costs little stiffness.
 Assembly costs more, because the condensation runs once per assembly (cached with
 $\mathbf K$): about $+0.1$ s at 3,600 elements and $+0.2$ s at 7,200. A
@@ -216,13 +216,9 @@ $\mathbf K_{ff}$ is solved by sparse LU or by conjugate gradients; see
 [Linear solvers and memory](#linear-solvers-and-memory).
 
 ```{note}
-Before the ASTM D2344 rework, `ilss` was a three-point bend of whatever
-coupon the mesh was, with both bottom end edges pinned in $x, y, z$: on
-the 50 mm coupon a span of 11.4 thicknesses, mostly flexure, and a tied
-arch (horizontal reaction about $4P$, deflection about half the simply
-supported one). The closest model now is `'flexure_3pt'` on
-`CompositeMesh.for_flexure(field, material, span=50.0, width=20.0,
-overhang=0.0)`, on rollers instead of pinned edges.
+`ilss` is the short-beam test, not a bend of the whole coupon. For that use
+`'flexure_3pt'` on `CompositeMesh.for_flexure(field, material, span=50.0,
+width=20.0, overhang=0.0)`.
 ```
 
 ## Linear solvers and memory
@@ -427,22 +423,22 @@ orthotropic material $K_s = \tfrac56 G_{13} h$. At 32:1 transverse shear is
 and its uncertainty smaller still. The D7264 and D790 moduli omit it and
 read lower by that fraction. The model compares with the
 classical-lamination-theory modulus
-$E_f = 12 / (h^3 d_{11})$, $d = D^{-1}$
+$E_f = 12 / (h^3 d_{11})$, $d$ the bending block of the inverse $ABD$ matrix
 ({func}`~porosity_fe.compute_degraded_clt_flexural_modulus`). On the
 default D7264 meshes of the 24-ply T800 preset (`'hex8i'`, uniform
-spherical porosity):
+porosity):
 
 | Laminate | $V_p$ | $E_f / E_f^\text{CLT}$, 3-point | 4-point | knockdown | $E_f / E_{f,0}$ | CLT $D_{11}^*$ ratio |
 |---|---|---|---|---|---|---|
 | UD | 0 | 1.0015 | 1.0010 | 1 | 1 | 1 |
-| UD | 0.05 | 1.0015 | 1.0010 | 0.9959 | 0.9993 | 0.9993 |
+| UD | 0.05 | 1.0016 | 1.0010 | 0.9447 | 0.9501 | 0.9500 |
 | QI | 0 | 0.9888 | 0.9884 | 1 | 1 | 1 |
-| QI | 0.05 | 0.9876 | 0.9872 | 0.9869 | 0.9882 | 0.9894 |
+| QI | 0.05 | 0.9877 | 0.9872 | 0.9441 | 0.9463 | 0.9474 |
 | $[0/90/0/90]_{s3}$ | 0 | 1.0012 | 1.0008 | 1 | 1 | 1 |
 
 The knockdown is a compliance ratio, so it also carries the shear
 deflection, which degrades faster with porosity than the bending stiffness
-($K_s$ drops about 8.5 % at $V_p = 0.05$); it sits a little below the bending
+($K_s$ drops about 17 % at $V_p = 0.05$); it sits a little below the bending
 stiffness ratio, which the modulus ratio $E_f / E_{f,0}$ follows.
 
 The QI shortfall is the free edge, not the mesh or the shear correction.
@@ -482,7 +478,7 @@ elements across the width, which under-resolves the free-edge band.)
 **Peak stresses.** Line loads and line supports are singular, so the
 stresses right under them grow with refinement. At 32:1 first-ply failure
 is governed by the bending stress next to the load line, and the effect
-is small: the three-point first-ply-failure load of the QI preset is
+is small: the three-point first-ply-failure load of the void-free QI preset is
 585, 582 and 580 N at element lengths of 3.5, 2.2 and 1.1 mm, and 588 to
 581 N with the load spread over a 2 mm band (`load_width=2.0`). Shorter
 spans concentrate more of the failure index under the load; use a band
@@ -499,16 +495,14 @@ around each contact line goes, not the whole cross-section as in the
 short-beam region: in three-point bending the bending stress peaks at
 mid-span, so the tension face under the load must stay in. On the default
 specimen of the 24-ply T800 QI laminate ($V_p = 0.03$) the interior
-maximum failure index is 0.993 of the domain maximum in both procedures;
-dropping whole cross-sections within $h/2$ of the load would leave 0.949
-in three-point bending. The rest is the free-edge band of the QI
-laminate (about one thickness wide, see above), where the bottom-ply
-stress rises toward the side faces. The margin keeps the edge itself out;
-refining across the width resolves more of the band's tail, so the
-interior maximum creeps up by about half a percent per level: 0.1241,
-0.1257, 0.1263 and 0.1269 at $P = 100$ N, three-point, on
+maximum failure index is the domain maximum in both procedures: it is in the 90° ply
+next to the tension face, in transverse tension, and varies by under 2 % across the width.
+Dropping whole cross-sections within $h/2$ of the load would leave 0.953 of it
+in three-point bending. The
+interior maximum creeps up by 0.2 to 1.1 % per level: 0.1548,
+0.1566, 0.1574 and 0.1582 at $P = 100$ N, three-point, on
 $48 \times 4$, $72 \times 6$, $96 \times 8$ and $120 \times 10$ (all
-$\times 24$), and 0.0616, 0.0621, 0.0623 and 0.0625 four-point. A side
+$\times 24$), and 0.0764, 0.0771, 0.0773 and 0.0776 four-point. A side
 margin of $h$ instead of $h/2$ does not converge faster (the value jumps
 whenever a column of elements crosses the margin), so the flexure default
 matches the short-beam one.
@@ -531,8 +525,7 @@ Every ply gets its own element layer and the in-plane element length is
 $h/4$ by default: $24 \times 8 \times n_\text{plies}$ elements, for the
 24-ply T800 preset a $26.4 \times 8.8 \times 4.39$ mm specimen on a 17.6 mm
 span (16,875 degrees of freedom; a first solve with the pristine reference
-takes about 8.5 s, a repeat 0.6 s, against 17 s and 0.9 s for the former
-bend of the $30 \times 10 \times 24$ coupon).
+takes about 8.5 s, a repeat 0.6 s).
 
 **No size effect.** Two geometrically similar beams give the same strength here, because the
 first failure depends on the stress alone. In tests thicker beams are weaker: Hao et al.
@@ -566,8 +559,8 @@ presets. It is an estimate (the laminate is stiffer in plane than
 $E_{33}$, which narrows the contact; damage under the nose near failure
 widens it); `load_width` sets it explicitly. On the default mesh the band
 is narrower than an element, so it loads the nearest node lines. Its width
-matters little: $w = 0$, 0.77 and 2.2 mm give knockdowns of 0.9295, 0.9314
-and 0.9339 at uniform $V_p = 0.06$.
+matters little: $w = 0$, 0.77 and 2.2 mm give knockdowns of 0.8220, 0.8276
+and 0.8346 at uniform $V_p = 0.06$.
 
 **Beam theory is approximate at four thicknesses.** D2344 reports the
 short-beam strength $F_\text{sbs} = 0.75\,P_\text{max}/(b h)$, the peak of
@@ -588,8 +581,8 @@ The QI limit is its lamination-theory profile; the measurement reads the
 element means next to the mid-plane, $1 - \tfrac43 (\Delta z/h)^2 = 0.998$
 of an exact parabola here. At 4:1 the value is mesh-converged: element
 lengths $h/4$, $h/6$ and $h/8$ give 0.908, 0.909 and 0.910 for UD. Porosity
-moves it a little (0.908 at uniform $V_p = 0.06$, 0.898 for midplane
-clustering, QI). Next to the nose and the supports the contact stresses
+moves it a little (0.906 at uniform $V_p = 0.06$, 0.879 for midplane
+clustering at 0.03, QI). Next to the nose and the supports the contact stresses
 dominate.
 
 **Interior region.** The line supports and the nose concentrate stress, so
@@ -600,12 +593,13 @@ axial modes: elements at least `interior_margin` (default $h/2$) from both
 support lines, from the edges of the loading band and from the side faces,
 with the overhangs left out
 ({func}`porosity_fe.fe.short_beam.interior_element_mask`). On the QI
-preset the interior first ply to fail is a 90° ply near the bottom face
+preset with uniform voids the interior first ply to fail is a 90° ply near the bottom face
 under transverse tension, at the edge of the region nearest the nose, where
-the bending moment peaks; the interior load factor moves by a few percent
-with the mesh (373, 403 and 389 at uniform $V_p = 0.03$ for element
+the bending moment peaks; the interior load factor moves by 3 to 8 %
+with the mesh (304, 327 and 316 at uniform $V_p = 0.03$ for element
 lengths $h/4$, $h/6$ and $h/8$; see also "Mesh convergence") because the
-region's edge falls on different element centroids. With Hashin,
+region's edge falls on different element centroids. With voids clustered at the
+mid-plane the plies there fail first, under interlaminar shear. With Hashin,
 delamination governs on the default mesh.
 
 **Outputs.** {func}`~porosity_fe.short_beam_shear` returns a
@@ -623,35 +617,30 @@ production coupon, a `for_flexure` specimen) raises a `ValueError` that
 says how to build the specimen, before anything is assembled. Snapping the
 supports to node lines of the coupon would give a different test: on the
 $30 \times 10$ production coupon the nearest node lines make the span
-$4.17h$ and the knockdown at uniform $V_p = 0.06$ 0.9359 instead of 0.9314
-(6 % of the stiffness loss), and the snapped span would change with the
+$4.17h$ and the knockdown at uniform $V_p = 0.06$ 0.8395 instead of 0.8276
+(7 % of the stiffness loss), and the snapped span would change with the
 mesh. To run the test on another mesh, set `mesh.ilss_geometry` to a
 {class}`~porosity_fe.FlexureGeometry` with the supports on node lines. The
 app, the examples and {func}`~porosity_fe.refinement_study` build the
 specimen themselves.
 
-**Result change.** T800 QI, the four production cases, from the former
-pinned bend of the $30 \times 10 \times 24$ coupon to the D2344 specimen:
+**What the voids cost.** T800 QI on the default specimen, the four production cases:
 
 | Case | knockdown | first-ply-failure load factor (interior), $P = 10$ N | apparent $F_\text{sbs}$ at interior first-ply failure (MPa) |
 |---|---|---|---|
-| uniform $V_p = 0.03$ | 0.9812 → 0.9654 | 174 (383) → 248 (373) | 32.7 → 72.6 |
-| uniform $V_p = 0.06$ | 0.9625 → 0.9314 | 169 (376) → 243 (370) | 32.1 → 72.0 |
-| midplane clustered 0.03 | 0.9829 → 0.9666 | 178 (386) → 252 (371) | 32.9 → 72.2 |
-| interface penny 0.03 | 0.9573 → 0.9202 | 173 (374) → 249 (378) | 31.9 → 73.5 |
-
-The interface row predates the renormalization of the `interface` profile
-to its requested volume average (delamination plan 0.4), which lowered the
-porosity the FE sees in that case: on the D2344 specimen today it gives a
-knockdown of 0.9307, a first-ply-failure load factor of 249 (378), and an
-apparent $F_\text{sbs}$ of 73.4 MPa.
+| no voids | 1 | 253 (376) | 73.1 |
+| uniform $V_p = 0.03$ | 0.9080 | 199 (304) | 59.0 |
+| uniform $V_p = 0.06$ | 0.8276 | 156 (244) | 47.4 |
+| midplane clustered 0.03 | 0.9230 | 245 (273) | 53.1 |
+| interface penny 0.03 | 0.8064 | 211 (301) | 58.5 |
 
 The short beam is shear dominated, and porosity degrades the transverse
-shear stiffness faster than the fibre-dominated bending stiffness, so the
-knockdown drops by 0.016 to 0.037. The old bend failed first at its pinned
-edges and load line, far below the shear the specimen carries now; the
-peak $\lvert\tau_{13}\rvert$ goes from about $5.9$ to $1.5$ times
-$0.75 P / (b h)$.
+shear stiffness faster than the fibre-dominated bending stiffness, so it loses more
+stiffness than the coupon in compression (0.968 with the clustered voids, "Mesh convergence")
+or the long beam in flexure (0.987). At the same 3 %, flat (penny) voids at the interfaces cost the
+most stiffness, and voids at the mid-plane, where the shear peaks, the most strength away from
+the contacts. The peak $\lvert\tau_{13}\rvert$, under the nose, is 1.6 to 1.8 times
+$0.75 P / (b h)$ on the default mesh.
 
 ## Open-hole coupons
 
@@ -709,10 +698,10 @@ strength is degraded too and it fails first: 6 % voids within 5 mm of the
 hole's centre lower $K_T$ and the first-ply failure load against the same
 average spread evenly (`tests/test_open_hole.py`). With
 {func}`~porosity_fe.fe_porosity_uncertainty` (`open_hole=`) the random voids
-at the edge spread the failure load further than on the plain coupon: nearly
-twice the CoV on an 8-ply QI coupon (0.61 % against 0.35 % with the defaults
-before 1.3.0), while $K_T$
-barely moves.
+at the edge set the first-ply failure load. On an 8-ply $[0/45/-45/90]_s$ T800/epoxy laminate in
+compression (3 % voids, CoV 0.5, 5 mm, 20 draws, seed 0) it scatters with a CoV of 7 %, about as
+on the plain coupon (8 %). Its average stays within 1 % of the value with uniform voids, while the
+plain coupon, which fails at the worst spot anywhere, averages 18 % below. $K_T$ scatters by 0.8 %.
 
 **Verification.** The isotropic plate gives 3.045 against Heywood's 3.094
 (−1.6 %) on the default mesh, and the 8-ply QI laminate gives 3.067 (−0.9 %).
@@ -839,9 +828,9 @@ from above with `nx`.
 
 Porosity lowers the buckling load through the degraded stiffness of each
 element, so the FE path sees where the voids are. On an 8-ply cross-ply
-strip with 4 % voids the critical load keeps 91.8 % of the void-free value
-with the voids clustered at the surfaces, 95.6 % with uniform voids and
-98.5 % with them at the mid-plane: the bending stiffness loses most where the
+strip with 4 % voids the critical load keeps 92.1 % of the void-free value
+with the voids clustered at the surfaces, 95.8 % with uniform voids and
+98.6 % with them at the mid-plane: the bending stiffness loses most where the
 voids are near the surfaces. The two strips have the same thickness. A part
 that is thicker *because* of its voids does not buckle earlier than it would
 have without them.
@@ -861,7 +850,7 @@ the sublaminate into the base laminate).
 The analysis is linear: no imperfection, no post-buckling path, no
 thermal residual stress (`delta_T` is refused), and no growth of the
 delamination it buckles. `porosity-analyze --buckling` and the app's
-Results tab (Linear buckling) run it against the void-free laminate.
+Research tab (Linear buckling) run it against the void-free laminate.
 
 ## Combined in-plane loading and failure envelopes
 
@@ -931,7 +920,7 @@ are the four uniaxial ones and the rest spaced evenly along the pristine
 outline, so a long thin envelope (a unidirectional ply's) has points along
 its whole length.
 
-On the production mesh of the 8-ply quasi-isotropic T800/epoxy coupon at
+On the production mesh of an 8-ply $[0/45/-45/90]_s$ T800/epoxy coupon at
 3 % voids (Tsai-Wu, interior elements), the first-ply-failure load over
 the pristine laminate's is:
 
@@ -996,7 +985,7 @@ them, against strengths of 57 and 47 MPa.
 
 The JSON export is `save_failure_envelope_to_json` (format
 `porosity-fe.failure-envelope`), the CLI `porosity-analyze --envelope
-Nx-Ny`, and the app's Results tab has the panel "First-ply-failure
+Nx-Ny`, and the app's Research tab has the panel "First-ply-failure
 envelope (FE)".
 
 ## Stress recovery and export
@@ -1090,7 +1079,7 @@ held at one element layer per ply. Three reasons:
   ("Element formulations"), and one `'hex8i'` element per ply is already
   fine through the thickness: on the production geometry below, doubling
   $n_z$ to 48 at $30 \times 10$ moves the compression knockdown by
-  $4 \times 10^{-5}$ and the interior failure index by 0.3 %.
+  $4 \times 10^{-5}$ and the interior failure index by 0.6 %.
 - Cost. The sparse LU fill grows as about $8\, n_\text{dof}^{1.5}$, so
   every refined axis is expensive.
 
@@ -1161,33 +1150,28 @@ Three levels cannot always tell a singularity from meshes still too
 coarse for the asymptotic trend; when the interior counterpart converges,
 the singular reading is the right one.
 
-**What converges and what does not.** The failure indices and load factors
-of the tables below, and of the short-beam comparison above, were computed
-with `strength_degradation='stiffness'`, the default before 1.3.0
-({doc}`failure`), and everything with voids in the verification tables of this page
-with `porosity_degradation='isotropic'`, the default before 1.3.0 too
-({doc}`micromechanics`). Today's defaults change their level (the compression
-knockdown below is 0.968 with them, not 0.992), not how they converge. T800/epoxy QI (24 plies,
+**What converges and what does not.** T800/epoxy QI (24 plies,
 $h = 4.39$ mm), midplane-clustered $V_p = 0.03$, `'hex8i'`, Tsai-Wu,
-default study ($n_z = 24$, interior margin 4.39 mm; wall times on a 4-core
-Linux machine). Compression at
+default study ($n_z = 24$, interior margin 4.39 mm; wall times on one core
+of a Linux machine). Compression at
 $\varepsilon = -1$ %:
 
 | Quantity | $30 \times 10$ | $45 \times 15$ | $60 \times 20$ | Study |
 |---|---|---|---|---|
-| knockdown | 0.992437 | 0.992410 | 0.992393 | changes 0.36 %, 0.22 % of $1 - KD$, $p = 0.38$: not converged at 1 % ($KD \pm 1.8 \times 10^{-4}$) |
-| effective modulus (MPa) | 60,803 | 60,765 | 60,738 | changes below 0.1 %: converged |
-| maximum failure index | 1.229 | 1.388 | 1.739 | +11 %, +20 %: diverging, mesh-dependent |
-| interior maximum failure index | 1.195 | 1.145 | 1.133 | $p = 3.2$, extrapolate 1.126, GCI 0.8 %: converged |
-| first-ply-failure load factor | 0.873 | 0.836 | 0.731 | diverging, mesh-dependent |
-| interior first-ply-failure load factor | 0.890 | 0.916 | 0.922 | $p = 3.1$, extrapolate 0.926, GCI 0.6 %: converged |
-| wall time (s) | 15 | 63 | 252 | |
+| knockdown | 0.96817 | 0.96814 | 0.96812 | changes below 0.1 % of $1 - KD$: converged |
+| effective modulus (MPa) | 59,316 | 59,279 | 59,253 | changes below 0.1 %: converged |
+| maximum failure index | 2.402 | 3.112 | 3.587 | +23 %, +13 %, $p = 0.17$: mesh-dependent |
+| interior maximum failure index | 1.811 | 1.755 | 1.737 | $p = 2.2$, extrapolate 1.717, GCI 1.4 %: not converged at 1 % |
+| first-ply-failure load factor | 0.657 | 0.552 | 0.486 | −19 %, −14 %, $p = 0.34$: mesh-dependent |
+| interior first-ply-failure load factor | 0.673 | 0.688 | 0.693 | $p = 2.1$, extrapolate 0.699, GCI 1.1 %: not converged at 1 % |
+| wall time (s) | 9 | 42 | 184 | |
 | peak memory, estimated / measured (GB) | 0.76 / 0.76 | 1.9 / 1.5 | 3.9 / 3.4 | |
 
 The domain maximum sits at the gripped corners, where the stress is
-singular; it grows faster with each refinement and has no mesh-converged
-value. The interior values converge from above, so a coarse mesh is
-conservative for them here. The knockdown and modulus barely move: they are
+singular; it keeps growing with refinement and has no mesh-converged
+value. The interior values converge at second order, and from the safe side, so a coarse mesh is
+conservative for them here: on the finest mesh they are within 1.2 % of the
+extrapolate. The knockdown and modulus barely move: they are
 integrals of the field.
 
 ILSS at $P = -10$ N, on the D2344 specimen
@@ -1197,55 +1181,56 @@ and the loading band and from the side faces):
 
 | Quantity | $24 \times 8$ | $36 \times 12$ | $48 \times 16$ | Study |
 |---|---|---|---|---|
-| knockdown | 0.96657 | 0.96720 | 0.96750 | changes −1.9 %, −0.92 % of $1 - KD$, $p = 1.1$, extrapolate 0.96828, GCI 3 %: not converged at 1 % ($KD \pm 0.001$) |
-| maximum failure index ($10^{-3}$) | 2.588 | 2.450 | 2.885 | non-monotone, not converged |
-| interior maximum failure index ($10^{-3}$) | 1.652 | 1.486 | 1.551 | non-monotone, 4.2 %: not converged |
-| first-ply-failure load factor | 251.8 | 272.6 | 229.5 | non-monotone, not converged |
-| interior first-ply-failure load factor | 371.2 | 401.8 | 387.3 | non-monotone, 3.7 %: not converged |
-| wall time (s) | 8.6 | 41 | 123 | |
+| knockdown | 0.92299 | 0.92431 | 0.92492 | changes −1.7 %, −0.82 % of $1 - KD$, $p = 1.2$, extrapolate 0.92646, GCI 2.6 %: not converged at 1 % ($KD \pm 0.002$) |
+| maximum failure index ($10^{-3}$) | 2.629 | 2.478 | 2.919 | non-monotone, not converged |
+| interior maximum failure index ($10^{-3}$) | 1.699 | 1.531 | 1.598 | non-monotone, 4 to 11 %: not converged |
+| first-ply-failure load factor | 244.9 | 243.7 | 228.0 | −0.5 %, −6.9 %: diverging, mesh-dependent |
+| interior first-ply-failure load factor | 273.4 | 273.3 | 273.3 | changes below 0.03 %: converged |
+| wall time (s) | 4 | 22 | 65 | |
 
 The loading band takes the load-line singularity out of the problem, but
 the supports stay line supports, whose indentation compliance converges
-slowly, so the knockdown still moves by about $3 \times 10^{-4}$ per level
-(0.0017 between the default mesh and the extrapolate, 5 % of the stiffness
-loss). The domain extremes sit under the nose and at the supports. The
-interior region no longer contains a singularity, but its governing
-element is a 90° ply near the bottom face at the edge of the region next
-to the nose, where the bending moment peaks; which centroid falls just
-outside the margin changes with the mesh, so the interior values move by
-about 4 % without a trend. Read them as values to about ±5 %. (On the
-former pinned bend of the coupon the interior first-ply-failure load
-factor fell from 385 to 323 over the same kind of study, diverging.)
+slowly, so the knockdown still moves by about $6 \times 10^{-4}$ in the last step
+(0.0035 between the default mesh and the extrapolate, 5 % of the stiffness
+loss). With the voids at the mid-plane the plies there fail first, under
+interlaminar shear, and the interior load factor does not depend on the
+mesh. The interior failure index at this small load is another
+element's: a 90° ply near the bottom face at the edge of the region next
+to the nose, where the bending moment peaks. Which centroid falls just
+outside the margin changes with the mesh, so it moves by
+4 to 11 % without a trend. With uniform voids that ply also fails first, and the interior load
+factor moves with it (304, 327 and 316 on the three meshes): read it to about ±8 %.
 
 Three- and four-point flexure at $P = -10$ N, on the D7264 specimen
 ([Flexure](#flexure); default base $48 \times 4 \times 24$, interior margin
 $h/2 = 2.2$ mm around the support and load lines and from the side faces;
-about two minutes per procedure):
+about a minute per procedure):
 
 | Quantity | $48 \times 4$ | $72 \times 6$ | $96 \times 8$ | Study |
 |---|---|---|---|---|
-| 3-point flexural modulus (MPa) | 65,157 | 65,075 | 65,042 | changes below 0.13 %: converged |
-| 3-point maximum failure index ($10^{-3}$) | 11.645 | 11.718 | 11.769 | $p \approx 0$: not converged |
-| 3-point interior maximum failure index ($10^{-3}$) | 11.564 | 11.718 | 11.769 | $p = 2.1$, extrapolate 11.831, GCI 0.7 %: converged |
-| 3-point interior first-ply-failure load factor | 58.76 | 58.32 | 58.09 | $p = 0.8$, GCI 1.9 %: not converged |
-| 4-point flexural modulus (MPa) | 65,132 | 65,055 | 65,024 | changes below 0.12 %: converged |
-| 4-point interior maximum failure index ($10^{-3}$) | 5.929 | 5.989 | 6.003 | $p = 3.2$, extrapolate 6.012, GCI 0.2 %: converged |
-| 4-point interior first-ply-failure load factor | 113.94 | 113.70 | 113.57 | $p = 0.85$, GCI 0.5 %: converged |
+| 3-point flexural modulus (MPa) | 64,953 | 64,872 | 64,839 | changes below 0.13 %: converged |
+| 3-point maximum failure index ($10^{-3}$) | 12.009 | 12.088 | 12.141 | $p = 0.18$: not converged |
+| 3-point interior maximum failure index ($10^{-3}$) | 11.930 | 12.088 | 12.141 | $p = 2.1$, extrapolate 12.204, GCI 0.6 %: converged |
+| 3-point interior first-ply-failure load factor | 57.08 | 56.66 | 56.43 | $p = 0.66$, GCI 2.5 %: not converged |
+| 4-point flexural modulus (MPa) | 64,925 | 64,849 | 64,818 | changes below 0.12 %: converged |
+| 4-point interior maximum failure index ($10^{-3}$) | 6.113 | 6.176 | 6.190 | $p = 3.3$, extrapolate 6.198, GCI 0.2 %: converged |
+| 4-point interior first-ply-failure load factor | 110.77 | 110.50 | 110.35 | $p = 0.70$, GCI 0.8 %: converged |
 
-The knockdown moves by about $2 \times 10^{-5}$ in both procedures (0.992039,
-0.992032, 0.992016 three-point), 0.2 % of the stiffness loss and below the
-tolerance; the study still reports it as not converged because its
-second change is larger than its first. Beyond the coarsest level the
+The knockdown moves by about $10^{-5}$ in both procedures (0.98700,
+0.98702, 0.98701 three-point), 0.1 % of the stiffness loss: converged. Beyond the coarsest level the
 domain and interior maxima coincide: the peak is on the tension face
 near mid-span (three-point) or between the load lines (four-point),
 inside the region, and the domain maximum on the coarsest mesh is the
 element beside the side face. The three-point interior load factor still
-drifts by about 0.4 % per level; read it to about ±2 %.
+drifts by about 0.4 % per level; read it to about ±2.5 %.
 
 Thermal residual stress (AS4/3501-6 QI, $h = 3$ mm,
-$\Delta T = -157$ K, the compression meshes): the domain maximum failure index grows
-at the free edges (0.735, 0.776, 0.801: mesh-dependent), and the interior
-one is non-monotone (0.685, 0.706, 0.669: not converged). These meshes
+$\Delta T = -157$ K, the same voids and meshes): the domain maximum failure index grows
+at the free edges (1.05, 1.07, 1.11: mesh-dependent), and the interior
+one falls by 0.5 and 0.7 % per level (1.023, 1.018, 1.010: small steps, but they do not
+shrink, so not converged). An index above 1 means that in the void-rich plies at the
+mid-plane the residual stress alone reaches the criterion; without voids it is 0.73 and 0.69 on the
+coarsest mesh. These meshes
 have elements 13 to 7 ply thicknesses long, where `'hex8i'` carries an
 oscillation in from the free edges ({doc}`thermal`, "Caveats").
 
@@ -1260,23 +1245,23 @@ Every field is also on {class}`~porosity_fe.RefinementStudy`,
 
 **Production resolution.** The production default is
 $30 \times 10 \times n_\text{plies}$, one element layer per ply ($n_z$
-capped at 48). It was $30 \times 10 \times 12$, which does not resolve the
-24-ply presets: in-plane refinement at $n_z = 12$ converges the compression
-interior failure index (1.477, 1.472, 1.472), but to the value of a
+capped at 48). A mesh of $30 \times 10 \times 12$ does not resolve the
+24-ply presets: in-plane refinement at $n_z = 12$ hardly moves the compression
+interior failure index (1.999, 1.998, 1.996), but it is the value of a
 different laminate:
 
 | T800 QI, $V_p = 0.03$ clustered | $30 \times 10 \times 12$ | $30 \times 10 \times 24$ | $60 \times 20 \times 24$ (extrapolate) |
 |---|---|---|---|
-| compression knockdown | 0.99218 | 0.99244 | 0.99239 |
-| compression interior maximum failure index | 1.477 | 1.195 | 1.133 (1.126) |
-| compression maximum failure index | 2.13 | 1.23 | 1.74 (mesh-dependent) |
-| first compression solve, incl. pristine reference | 4.7 s | 14.5 s | 252 s |
+| compression knockdown | 0.96754 | 0.96817 | 0.96812 |
+| compression interior maximum failure index | 1.999 | 1.811 | 1.737 (1.717) |
+| compression maximum failure index | 3.30 | 2.40 | 3.59 (mesh-dependent) |
+| first compression solve, incl. pristine reference | 3 s | 9 s | 184 s |
 
 One element layer per ply at the production in-plane size puts the
-knockdown within $2 \times 10^{-4}$ of the finest mesh and the interior
-failure index 6 % above its extrapolate, at three times the cost of
+knockdown within $10^{-4}$ of the finest mesh and the interior
+failure index 5 % above its extrapolate, at three times the cost of
 $n_z = 12$; $45 \times 15 \times n_\text{plies}$ brings the interior index
-within 2 % (one minute, 1.5 GB). Read failure from the interior
+within 2 % (under a minute, 1.5 GB). Read failure from the interior
 quantities: the domain maximum is mesh-dependent at every resolution.
 (`ilss` does not use this mesh: it solves the short-beam specimen, whose
 default resolution is discussed above.)

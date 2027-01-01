@@ -49,24 +49,29 @@ is exactly $\bar V_p$; the factor is
 0.2 % of $\bar V_p$). Point values on an interface plane, the toughness at
 a crack front and the interface onset strengths, read the unscaled field
 there ({meth}`CompositeMesh.field_porosity <porosity_fe.CompositeMesh.field_porosity>`),
-about $1.25\,\bar V_p$, so they do not depend on the mesh.
+$1.23\,\bar V_p$ on those presets, so they do not depend on the mesh.
 
 **The strengths need several element layers per ply.** With one layer per ply (the
 default mesh) every node inside the laminate sits on an interface, so the `interface`
 profile comes out nearly even: only the two outer plies differ. The stiffness does not
-care; the first-ply-failure strength does. Share kept at 3 % voids, 8-ply T800/epoxy:
+care; the first-ply-failure strength does. Share of the first-ply-failure *load* that 8-ply
+T800/epoxy keeps at 3 % voids, as in {doc}`failure`: the interior of the $[0/45/-45/90]_s$
+coupon in compression, and of the UD short beam:
 
-| Element layers per ply | QI, compression: even | at the interfaces | at the midplane | UD short beam: even | at the interfaces | at the midplane |
+| Element layers per ply | Compression: even | at the interfaces | at the midplane | Short beam: even | at the interfaces | at the midplane |
 |---|---|---|---|---|---|---|
-| 1 | 0.837 | 0.893 | 0.984 | 0.749 | 0.721 | 0.561 |
-| 2 | 0.837 | 0.854 | 0.991 | 0.748 | 0.720 | 0.530 |
-| 4 | 0.837 | 0.823 | 0.993 | 0.748 | 0.698 | 0.522 |
+| 1 | 0.812 | 0.873 | 0.956 | 0.749 | 0.721 | 0.561 |
+| 2 | 0.812 | 0.836 | 0.964 | 0.748 | 0.720 | 0.530 |
+| 4 | 0.812 | 0.803 | 0.962 | 0.748 | 0.698 | 0.522 |
 
-With one layer, voids at the interfaces even seem to help in compression. Use
-`nz = 4 * n_plies` or more to compare placements, and read the result as a sensitivity:
-no test here checks it ({doc}`../research`, "Where the voids are, and their shape").
+(The coupon is loaded by a strain, so its share is that of the load factor times the stiffness
+knockdown.) With one layer, voids at the interfaces seem to cost much less in compression than
+even ones; with four they cost slightly more, and finer layers add to it: on 12 x 6 elements in
+the plane four layers give 0.800 and eight 0.783. Use `nz = 4 * n_plies` or more to compare
+placements, and read the result as a sensitivity: no test here checks it ({doc}`../research`,
+"Where the voids are, and their shape").
 
-With that, the low FE stiffness of a short beam with interface penny porosity is the void
+The low FE stiffness of a short beam with interface penny porosity is the void
 shape, not the location: at 3 %, on the default specimen of the 24-ply T800 preset, the
 knockdowns are 0.908 for uniform voids of the default shape, 0.913 for the same voids at the
 interfaces, 0.799 for uniform penny voids and 0.806 for interface
@@ -141,26 +146,35 @@ stiffness and the ply strengths of each element follow the local porosity,
 so a hot spot raises the failure index where it sits. The empirical
 failure load uses the specimen average alone, so a map changes it only
 through its mean, and its per-node knockdown field shows the pattern. For
-the zone above on the 50 x 20 mm T700 coupon in compression (mean 1.62 %),
-the FE first-ply-failure load of the interior is 26 % below that of a uniform
-1.62 %, because the strength law is read at the zone's 6 % (beyond the 5 % it
-is fitted to). The stiffness knockdown is the same to four digits, and the
-empirical knockdowns are identical. With
-`strength_degradation='stiffness'` ({doc}`failure`) the zone costs 1.1 %.
+the zone above on the 50 x 20 mm quasi-isotropic coupon of the T700 preset in
+compression (mean 1.62 %), the FE first-ply-failure load of the interior is 25 %
+below that of a uniform 1.62 %, because the strength law is read at the zone's
+6 % (beyond the 5 % it is fitted to). The stiffness knockdown hardly moves
+(0.9824 against 0.9827), and the empirical knockdowns are identical. With
+`strength_degradation='stiffness'` ({doc}`failure`) the zone costs 0.8 %.
 
 ## Void shapes
 
-The `void_shape` sets the ellipsoid used for the Eshelby tensor in the
-micromechanics (see {doc}`micromechanics`). Only the ratios of the radii
-matter. The named shapes in {data}`~porosity_fe.VOID_SHAPES` are:
+The `void_shape` is the ellipsoid that stands for the voids of the smooth
+profile in the stiffness ({doc}`micromechanics`). Only the ratios of the radii
+matter, and how much of them is read depends on `porosity_degradation`. The
+default rule, `'long_voids'`, takes every void as long and reads the width over
+the height alone, $a_2/a_3$; the older rules put the whole ellipsoid in the
+Eshelby tensor. The strengths read the shape only with
+`strength_degradation='stiffness'` ({doc}`failure`).
 
-| Name | Radii $(a_1, a_2, a_3)$ | Meaning |
-|---|---|---|
-| `spherical` | $(1, 1, 1)$ | Equiaxed voids |
-| `cylindrical` | $(3, 1, 1)$ | Voids elongated along the fibers ($x$) |
-| `penny` | $(3, 3, 0.3)$ | Flat voids in the ply plane, thin through the thickness |
+The named shapes in {data}`~porosity_fe.VOID_SHAPES`, with the radii along the
+fibres ($x$), across them in the ply plane and through the thickness, are:
 
-An explicit `(a1, a2, a3)` tuple is also accepted.
+| Name | Radii $(a_1, a_2, a_3)$ | $a_2/a_3$ | Meaning |
+|---|---|---|---|
+| `flat` | $(10, 3, 1)$ | 3 | Long voids along the fibres, three times as wide as high |
+| `spherical` | $(1, 1, 1)$ | 1 | Equiaxed voids |
+| `cylindrical` | $(3, 1, 1)$ | 1 | Voids elongated along the fibres, as wide as high |
+| `penny` | $(3, 3, 0.3)$ | 10 | Flat round voids in the ply plane, thin through the thickness |
+
+An explicit `(a1, a2, a3)` tuple is also accepted. Without a `void_shape` each
+rule takes its own: `flat` for the default, `spherical` for the others.
 
 ## Discrete voids
 
@@ -176,18 +190,22 @@ holds the void's volume (within 3 %) whatever its size and wherever it lies
 between the nodes, and a node deep inside a void is at 1. A void smaller than
 the elements therefore adds its small volume to the porosity around it and
 nothing else: its stress concentration is not in the mesh (the factor below
-gives it). Until version 1.3 the void was tested at points, the element centres
-and the nodes, and a void far smaller than the elements did nothing, or emptied
-a node or a whole element, by where it happened to fall: a 0.05 mm void on a
-node took 31 % of the first-ply-failure load of a coupon.
+gives it).
 
 Two limits remain. The outline of a resolved void is a staircase. And the
 first-ply-failure load next to one depends on the mesh, because the elements
 around it carry part of its volume as porosity and the stress at its edge rises
-as the mesh is refined: for a 18 by 12 by 0.8 mm void in an 8-ply coupon the
-stiffness kept settles (0.918, then 0.921 on a finer mesh) but the load at
-first failure keeps falling. Read stiffness and stress fields from a model with
-discrete voids, not a strength.
+as the mesh is refined. For an 18 by 12 by 0.8 mm void at the centre of an 8-ply
+quasi-isotropic T700/epoxy coupon in compression:
+
+| Elements | Stiffness kept | First-ply-failure load kept, interior |
+|---|---|---|
+| 30 x 10 x 8 | 0.908 | 0.055 |
+| 30 x 10 x 16 | 0.922 | 0.065 |
+| 60 x 20 x 16 | 0.926 | 0.018 |
+
+The stiffness settles; the load does not. Read stiffness and stress fields from a
+model with discrete voids, not a strength.
 
 ### Stress concentration factor
 
