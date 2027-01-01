@@ -976,8 +976,8 @@ The front reads the porosity field itself on the crack plane
 ({meth}`CompositeMesh.field_porosity <porosity_fe.CompositeMesh.field_porosity>`),
 not the stiffness field the mesh scales so the FE volume average of the
 `'interface'` profile is the requested $V_p$ (plan item 0.4), so the local
-$V_p$ of that profile, about $1.25\,V_p$ on an interface, does not depend
-on the mesh. A discrete {class}`~porosity_fe.VoidGeometry` that
+$V_p$ of that profile, $1.2$ to $1.35\,V_p$ on an interface (the fewer plies,
+the higher), does not depend on the mesh. A discrete {class}`~porosity_fe.VoidGeometry` that
 contains a front node sets $V_p = 1$ there, far beyond the data.
 
 **Calibration status: uncalibrated.** No published $G_c(V_p)$ relation

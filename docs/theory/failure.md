@@ -67,9 +67,9 @@ such mode. Nothing new is fitted.
 | $S_{12}$, $Y_c$ | in-plane shear | 6.0 | 0.835 | 0.959 |
 | $S_{23}$, $S_{13}$ | interlaminar shear | 10.0 | 0.741 | 0.959 |
 
-(The last column is T800/epoxy with spherical voids.) In December 2026 the coefficients of
-transverse tension and in-plane shear were lowered from 10.0 and 8.0, which were above every
-study, to the highest that a study supports ({doc}`empirical`). $Z_t$ kept 10.0, because
+(The last column is T800/epoxy with spherical voids.) The coefficients of transverse tension
+and in-plane shear are the highest that a study supports ({doc}`empirical`). $Z_t$ has a
+higher one than $Y_t$, because
 curved-beam tests support 11.6 and 12 to 14 ({doc}`micromechanics`). The void shape and
 `porosity_degradation` do not enter the strengths under this rule; they
 still set the stiffness. Three choices go beyond the calibration:
@@ -80,8 +80,7 @@ still set the stiffness. Three choices go beyond the calibration:
 - **Transverse compression.** No dataset measures $Y_c$. It takes the
   in-plane shear coefficient, transverse compression being a matrix shear
   failure. Giving it the compression or the transverse-tension coefficient
-  instead moves the overall error below by less than 0.01 percentage points
-  (12.75 to 12.76 %).
+  instead moves the overall errors below by less than 0.01 percentage points.
 - **Interlaminar strengths.** $Z_t$ and $S_{13}$ take the coefficient of
   their own mode whether the material sets `sigma_3t` / `tau_13` or a
   stand-in fills them
@@ -102,9 +101,9 @@ and at the first ply failure (`--fe-first-ply`):
 | Property | Datasets | Calibrated rule, ultimate load | first ply | Stiffness heuristic, ultimate load | first ply | Empirical solver |
 |---|---|---|---|---|---|---|
 | Compression | 4 | 14.1 % | 14.1 % | 21.8 % | 21.8 % | 14.1 % |
-| Tension | 7 | 9.0 % | 12.5 % | 8.9 % | 7.7 % | 8.9 % |
+| Tension | 7 | 8.9 % | 12.5 % | 8.9 % | 7.7 % | 8.9 % |
 | In-plane shear | 4 | 7.8 % | 7.8 % | 13.1 % | 13.1 % | 7.8 % |
-| Interlaminar shear (first ply in both) | 19 | 15.2 % | 15.2 % | 30.7 % | 30.7 % | 16.0 % |
+| Interlaminar shear (first ply in both) | 19 | 15.2 % | 15.2 % | 30.6 % | 30.6 % | 16.0 % |
 | Transverse tension | 5 | 9.1 % | 9.1 % | 9.9 % | 9.9 % | 9.1 % |
 | All strengths | 39 | 12.4 % | 13.0 % | 21.4 % | 21.2 % | 12.8 % |
 
@@ -120,16 +119,19 @@ Read these numbers with three limits in mind:
   which takes the transverse-tension coefficient (6.6), while the
   laminate's ultimate strength follows the tension one (3.9). That is why
   tension is further off than the empirical solver, and than the heuristic, whose strengths hardly fall. Following the
-  failures to the ultimate load closes it
-  ([Progressive failure](#progressive-failure-ultimate-load)).
+  failures to the ultimate load brings it to the empirical solver's error
+  ([Progressive failure](#progressive-failure-ultimate-load)), which is also that of
+  assuming that voids do nothing (8.9 %).
 - **Local void content.** The coefficients were fitted against the
   specimen-average void content, and here each element reads them at its
   own. For a uniform field the two agree: an 8-ply quasi-isotropic
   T800/epoxy coupon in compression at 3 % keeps 0.812 of its pristine
   first-ply-failure load, where the empirical solver gives 0.813. For the
-  same average the result now depends on where the voids are: 0.873 with
-  the voids at the ply interfaces and 0.956 with them clustered at the
-  midplane, away from the 0° plies that govern. With a random in-plane
+  same average the result now depends on where the voids are: 0.956 with
+  them clustered at the midplane, away from the 0° plies that govern. With the
+  voids at the ply interfaces the coupon keeps 0.873 on the default mesh, whose
+  one element layer per ply evens them out, and 0.803 with four layers per ply
+  ([Porosity field](porosity.md#through-thickness-profiles)). With a random in-plane
   field (point-to-point CoV 0.5, correlation length 5 mm) the weakest
   element governs and 30 draws average 19 % below the uniform field's
   value, with local void contents up to 13 %. The datasets report only the
@@ -143,23 +145,27 @@ Read these numbers with three limits in mind:
 through the thickness of its ply, at the element's place in the plane
 ({data}`~porosity_fe.StrengthPorosity`). The coupons behind the coefficients had
 their voids between and inside the plies too, and only an average was measured, so
-the peak inside one ply is not what the laws were fitted to. It also depends on the
-mesh. With 3 % voids gathered at the ply interfaces of a 16-ply quasi-isotropic
-T800/epoxy laminate:
+the peak inside one ply is not what the laws were fitted to. How much of that peak an
+element sees also depends on the mesh. With 3 % voids gathered at the ply interfaces of
+a 16-ply T800/epoxy laminate:
 
 | Element layers per ply | Highest void content, element | Interlaminar shear strength kept there | Highest void content, ply | Strength kept |
 |---|---|---|---|---|
-| 1 | 3.23 % | 0.724 | 3.23 % | 0.724 |
-| 4 | 3.33 % | 0.717 | 3.16 % | 0.729 |
-| 8 | 3.59 % | 0.699 | 3.18 % | 0.727 |
-| 16 | 3.66 % | 0.693 | 3.15 % | 0.730 |
+| 1 | 3.20 % | 0.726 | 3.20 % | 0.726 |
+| 4 | 3.49 % | 0.706 | 3.20 % | 0.726 |
+| 8 | 3.69 % | 0.692 | 3.20 % | 0.726 |
+| 16 | 3.75 % | 0.687 | 3.20 % | 0.726 |
 
-With one element layer per ply, the default mesh, or with a void content that does
-not vary through a ply, the two rules are the same number to the last bit. With
-four layers they move the first-ply-failure load of a quasi-isotropic, a
-unidirectional and a blocked cross-ply laminate by less than 1 % in tension and
-compression. The option therefore matters on meshes refined through the ply, for
-stresses near an edge or a delamination. No dataset can tell the two rules
+The void content of the ply is the same on every mesh. That of the elements climbs
+towards the profile's peak at the interface, 3.78 %. With one element layer per ply,
+the default mesh, or with a void content that does not vary through a ply, the two rules
+are the same number to the last bit. So the option keeps the strengths of the default
+mesh when the mesh is refined through the ply.
+
+On the laminate it matters less than on the strength itself. The first-ply-failure load of
+a quasi-isotropic, a unidirectional and a blocked cross-ply $[0_4/90_4]_s$ laminate,
+in tension and compression with gripped edges, is 0.5 to 1.5 % higher with the ply rule on
+four layers and 1.0 to 2.8 % higher on sixteen. No dataset can tell the two rules
 apart, since every one is modelled with a uniform field. The stiffness and the
 interface onset criteria always read the local value.
 
@@ -207,10 +213,11 @@ strength–stiffness coupling. Checked against the validation datasets
 (`validate_porosity --fe --fe-strength stiffness`), it loses too little
 strength: the FE strengths are off by 21.4 % on average over the
 39 entries, and by 21.2 % at the first ply failure. For the first unidirectional laminate of Olivier et al.
-1995 at 10 % voids, $r_f$ is 0.9987 where the coupons have lost 6 % of
+1995 at 10 % voids, $r_f$ is 0.9990 where the coupons have lost 6 % of
 their tensile strength, and $r_m$ is 0.87, which leaves the short beam
 0.91 of its failure load where the coupons have lost a quarter. Only in
-tension is it as close as the calibrated rule. Use it to
+tension is it as close as the calibrated rule at the ultimate load, and closer
+at the first ply failure, but so is assuming that voids do nothing. Use it to
 see where and in which mode a laminate fails first, not for how much
 strength the porosity costs.
 ```
@@ -263,8 +270,8 @@ results record it, as {attr}`FieldResults.porosity_degradation
 in the `solver` block of the JSON export, and the onset follows the
 recorded value by default (`delamination_onset(results, mesh, material)`;
 pass `porosity_degradation=` to evaluate it with another mapping). The app offers the option as the sidebar's "FE porosity
-degradation", and the CLI's delamination screening as
-`porosity-analyze --porosity-degradation directional`.
+degradation" and the CLI as `--porosity-degradation directional`; for the strengths of this
+section choose the stiffness heuristic too (`--strength-degradation stiffness`).
 
 ## Tsai-Wu (default)
 
@@ -321,8 +328,8 @@ The four in-plane modes of Hashin (1980), on $(\sigma_1, \sigma_2, \tau_{12})$:
 
 | Mode | Active when | Index |
 |---|---|---|
-| Fiber tension | $\sigma_1 \ge 0$ | $(\sigma_1/X_t)^2 + (\tau_{12}/S_{12})^2$ |
-| Fiber compression | $\sigma_1 < 0$ | $(\sigma_1/X_c)^2$ |
+| Fibre tension | $\sigma_1 \ge 0$ | $(\sigma_1/X_t)^2 + (\tau_{12}/S_{12})^2$ |
+| Fibre compression | $\sigma_1 < 0$ | $(\sigma_1/X_c)^2$ |
 | Matrix tension | $\sigma_2 \ge 0$ | $(\sigma_2/Y_t)^2 + (\tau_{12}/S_{12})^2$ |
 | Matrix compression | $\sigma_2 < 0$ | $\left(\frac{\sigma_2}{2S_{23}}\right)^2 + \left[\left(\frac{Y_c}{2S_{23}}\right)^2 - 1\right]\frac{\sigma_2}{Y_c} + \left(\frac{\tau_{12}}{S_{12}}\right)^2$ |
 
@@ -352,10 +359,10 @@ It knows nothing of an explicit delamination ({doc}`delamination`), whose
 growth is judged by energy release rates instead. Unless `sigma_3t` and
 `tau_13` are set, $Y_t$ (from $\sigma_{2t}$) stands in for $Z_t$, and both
 interlaminar shears are checked against the apparent short-beam strength
-$\tau_\text{ilss}$. By default all are degraded by the same in-plane $r_m$
-as the other matrix strengths, whatever the void shape (see
-[Directional strengths](#directional-strengths-opt-in) for the opt-in
-alternative). The interface criteria of
+$\tau_\text{ilss}$. The stand-ins give the pristine values only: by default $Z_t$
+is lowered by the calibrated law of interlaminar tension and both shears by that of
+interlaminar shear
+([Calibrated strengths](#calibrated-strengths-the-default)). The interface criteria of
 [Interlaminar stresses and delamination onset](#interlaminar-stresses-and-delamination-onset)
 evaluate the same quadratic form on the interface tractions, averaged.
 ```
@@ -659,7 +666,7 @@ is also the last.
 
 Over the seven tension datasets (`validate_porosity --fe`,
 against `--fe-first-ply`) the error falls from 12.5 % at first-ply failure to
-9.0 %, the empirical solver's. All of it comes from the three laminates that
+8.9 %, the empirical solver's. All of it comes from the three laminates that
 crack early (`rojek_2019` 20.5 to 11.6 %, `liu_2018_md` 18.2 to 6.4 %, `elhajjar_2025` 12.6
 to 8.3 %).
 Compression, shear and transverse tension do not gain. Assuming that voids do nothing to the
@@ -705,7 +712,7 @@ stress-transfer constant $\phi$ drops out:
 |---|---|---|
 | 1 | 1 | 1 |
 | 1.1 | 0.68 | 0.75 |
-| 1.5 | 0.46 | 0.70 |
+| 1.5 | 0.47 | 0.70 |
 | 2 | 0.34 | 0.68 |
 | 2.5 | 0.27 | 0.68 |
 
@@ -745,7 +752,7 @@ where the assumed fractions gave anything from 664 to 826, and 883 MPa with
 gripped edges instead of 831. A cracked ply holds a share of its *transverse*
 strength, which porosity lowers more than the fibres', so the gripped
 laminate retains a little less (0.882 against 0.890). The seven tension
-datasets do not tell the two models apart (8.8 and 9.0 % off). It takes
+datasets do not tell the two models apart (8.8 and 8.9 % off). It takes
 several times the solves of ply discount on a coupon.
 
 **It does not remove the dependence on the element size**, below, and with a
@@ -1139,14 +1146,15 @@ Brewer-Lagace criterion $\bar\tau_{xz}$ meets $S_{13}$ and $\bar\tau_{yz}$
 meets $S_{23}$, with $x$ the $0°$ direction of the laminate; with the
 defaults both are $\tau_\text{ilss}$.
 
-By default every interlaminar strength is degraded by the same $r_m$, the
-square root of the in-plane matrix stiffness ratio, whatever the void shape.
-The direction-aware rule of delamination plan item 1.4 is available as the
-opt-in `porosity_degradation='directional'`
-([Directional strengths](#directional-strengths-opt-in)), so flat voids
-weaken the interface more; it is off by default because it changes every
-penny result. With it the stand-ins of the table above still apply, each
-scaled by its own direction's ratio.
+The stand-ins of the table give the pristine value. By default porosity lowers it by
+the law of the slot it fills, whatever the void shape: $Z_t$ by that of
+interlaminar tension, $S_{13}$ and $S_{23}$ by that of interlaminar shear, all with
+$\alpha = 10.0$. With `strength_degradation='stiffness'` every interlaminar strength
+is lowered by the same $r_m$, the square root of the in-plane matrix stiffness
+ratio, unless `porosity_degradation='directional'` gives each its own direction's
+ratio, so that flat voids weaken the interface more
+([Directional strengths](#directional-strengths-opt-in)). Without the stiffness
+heuristic the directional option changes no strength.
 
 ### Onset load factor
 
@@ -1263,7 +1271,7 @@ Composite Materials*, ASTM STP 775 (1982), which we did not access.
   ([Calibrated strengths](#calibrated-strengths-the-default)) is fitted to
   laminate coupons, with the limits listed there. The heuristic one
   ([Stiffness heuristic](#stiffness-heuristic)) is the same in every
-  direction unless `porosity_degradation='directional'` is chosen, which is
+  direction unless `porosity_degradation='directional'` is chosen with it, and is
   uncalibrated against measured interlaminar strengths of porous laminates.
 - `sigma_2t` and `tau_ilss` stand in for the interlaminar strengths unless
   `sigma_3t` and `tau_13` are set, and no preset sets them.

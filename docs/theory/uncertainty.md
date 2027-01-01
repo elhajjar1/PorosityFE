@@ -46,8 +46,8 @@ from their values in every draw (`result['samples']['inputs']`). For the
 knockdown $K_D = e^{-\alpha V_p}$ the variance of $\ln K_D$ is
 $(\alpha\,\sigma_{V_p})^2 + (V_p\,\sigma_\alpha)^2$ to first order, so with CoVs of
 0.2 on $V_p$ and 0.1 on $\alpha$ the shares are 0.8 and 0.2. The ranking gives
-0.82 and 0.18 over 400 draws, and puts a strength's share of the knockdown
-at zero.
+0.81 and 0.19 over 400 Latin-hypercube draws (`seed=0`), and puts a strength's
+share of the knockdown at zero.
 
 The empirical toughness modes `mode_I_toughness` and `mode_II_toughness`
 ({doc}`empirical`, "Toughness modes") go through the same function, with
@@ -78,12 +78,12 @@ To see whether such a band holds a laminate it has not seen, every study was lef
 of the scatter it was compared with. Of the 196 strengths measured up to 5 % voids the
 5 to 95 % band then holds 54 %, against 24 % with an assumed CoV of 0.1, and 75 %
 against 63 % with a 5 % scatter of the strength added ({doc}`../research`, "Uncertainty of
-the empirical knockdown", has the table by strength). That is why it has been the
-default of `--uq` and of the app since December 2026, and why it is still not enough: a band
-that says 90 % should hold 90 %.
+the empirical knockdown", has the table by strength). That is why it is the default of `--uq`
+and of the app, and why it is still not enough: a band that says 90 % should hold 90 %.
 
-Three limits. The scatter comes from 4 to 17 studies per mode, so it is itself
-uncertain, most of all in in-plane shear, where the band still misses half of the points.
+Three limits. The scatter comes from 4 to 17 datasets per mode, some of them from one paper,
+so it is itself uncertain. In compression, tension and in-plane shear the band holds only 26 to
+33 % of the points, and 58 to 75 % with the scatter of the strength added.
 It includes the scatter of each study's own coupons. And it is a scatter about the
 calibrated value, up to 5 % voids: it does not cover the error of the law beyond that. It
 is not a design allowable.
@@ -178,7 +178,7 @@ strict-JSON form that
 writes as the opt-in `fracture_uncertainty` block (schema 1.3, additive).
 The web app's sidebar offers the band once the toughness is entered
 (CoVs for $G_{Ic}$, $G_{IIc}$, $\eta$, $b_\text{I}$, $b_\text{II}$; 2000
-Latin-hypercube draws), and the Results tab's Defects block shows p5, p50
+Latin-hypercube draws), and the Research tab's Defects block shows p5, p50
 and p95, a histogram and the share of draws below a factor you enter.
 
 **Verification** (`tests/test_fracture_uncertainty.py`). With no scatter
@@ -193,7 +193,7 @@ draws:
 
 | CoV of $G_{Ic}$ | p5 / p50 / p95, band | closed form |
 |---|---|---|
-| 0.1 | 5.263 / 5.712 / 6.200 | 5.262 / 5.712 / 6.200 |
+| 0.1 | 5.262 / 5.712 / 6.200 | 5.262 / 5.712 / 6.200 |
 | 0.3 | 4.488 / 5.712 / 7.270 | 4.487 / 5.712 / 7.272 |
 
 **Not covered.** The band is the toughness inputs' share of the
@@ -302,13 +302,26 @@ scatter they explain together. For independent inputs the squared SRRC are
 the shares of the rank variance and sum to $R^2$ (Saltelli et al., *Global
 Sensitivity Analysis: The Primer*, 2008, section 1.2.5). An $R^2$ well below 1
 means the effect is not monotone in one input at a time, or depends on
-something the inputs do not describe. The first-ply failure load of a random
-field, for instance, depends on the void content where the stress peaks, not
-on the map's peak or spread, so its $R^2$ is low (about 0.1 on the QI
-coupon above): the field's arrangement matters, and its summary statistics
-do not capture it. An input that does not vary (to round-off) is left out
-and listed as constant. A draw with an infinite output is dropped, and the
-ranking needs more finite draws than inputs plus two.
+something the inputs do not describe.
+
+A study of random fields ranks two numbers of each map, its peak and its
+spread, and how much they explain depends on where the load is taken. On the QI
+coupon above $R^2$ is 0.91 for the first-ply-failure load of the whole coupon
+and 0.61 for that of its interior; over five such studies (seeds 0 to 4) it is
+0.62 to 0.92 and 0.18 to 0.74. The interior leaves out the elements within 3 to
+4 mm of the edges, nearly half of them, and in 21 of the 30 maps the peak is
+among those. The highest void content of the interior's own elements explains
+0.91 of the rank scatter of its load (0.86 to 0.94 over the five studies). So the
+load follows the highest void content of the region it is taken over. The
+map's numbers say how high its peak is and not where it is, and that is most of
+what they miss.
+
+The peak and the spread rise together (rank correlation 0.88 in this study), so
+the ranking cannot tell their shares apart: read $R^2$, not their order.
+
+An input that does not vary (to round-off) is left out and listed as constant. A
+draw with an infinite output is dropped, and the ranking needs more finite draws
+than inputs plus two.
 
 `porosity-analyze --uq` prints the input that drives each mode's failure
 stress, and `--fe-uq` the one that drives the first-ply failure load. The
