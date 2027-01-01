@@ -59,6 +59,7 @@ class TestComparison:
         wrong, = doc_numbers.problems(Quote(page, words, (0.8126, 1250.4)))
         assert wrong == ("page.md: 0.812 is 0.8126, in 'keeps 0.812 of its strength, "
                          "1,250 MPa'")
+        assert doc_numbers.problems(Quote(page, words, (None, 1250.4))) == []
 
     def test_a_missing_sentence_is_reported(self, page):
         wrong, = doc_numbers.problems(Quote(page, 'the beam keeps {}', (1.0,)))

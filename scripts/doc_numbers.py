@@ -58,8 +58,9 @@ class Quote:
     text : str
         The words on the page, ``{}`` for each number to check; line breaks and
         runs of blanks do not count. Numbers written out are part of the words.
-    values : tuple of float
-        The computed values, in the page's units, one per ``{}``.
+    values : tuple of float or None
+        The computed values, in the page's units, one per ``{}``; ``None`` for a
+        number that another case checks.
     section : str, optional
         Text that comes before the quote, such as the heading it stands under,
         when the same words are also elsewhere: the search starts there and ends
@@ -68,11 +69,12 @@ class Quote:
 
     page: str
     text: str
-    values: tuple[float, ...]
+    values: tuple[float | None, ...]
     section: str = ''
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, 'values', tuple(float(v) for v in self.values))
+        object.__setattr__(self, 'values', tuple(
+            None if v is None else float(v) for v in self.values))
         if self.text.count('{}') != len(self.values):
             raise ValueError(f"{self.page}: {self.text.count('{}')} places for "
                              f"{len(self.values)} values in {self.text!r}.")
@@ -114,7 +116,7 @@ def load_cases() -> dict[str, Case]:
     # The case modules import ``case`` and ``Quote`` from this one.
     sys.modules.setdefault('doc_numbers', sys.modules[__name__])
     if str(CASES_DIR) not in sys.path:
-        sys.path.insert(0, str(CASES_DIR))        # for their shared helpers
+        sys.path.append(str(CASES_DIR))           # for their shared helpers
     for path in sorted(CASES_DIR.glob('[!_]*.py')):
         name = f'doc_number_cases.{path.stem}'
         if name not in sys.modules:
@@ -178,7 +180,8 @@ def problems(quote: Quote) -> list[str]:
     for match in found:
         shown = [(token, value) for token, value in
                  zip(match.groups(), quote.values, strict=True)
-                 if not abs(_value(token) - value) <= _tolerance(token)]
+                 if value is not None
+                 and not abs(_value(token) - value) <= _tolerance(token)]
         if shown:
             changes = ', '.join(f"{token} is {value:.6g}" for token, value in shown)
             out.append(f"{quote.page}: {changes}, in {match.group(0)!r}")
@@ -207,7 +210,8 @@ def run(name: str) -> tuple[str, int, list[str], float]:
     if not quotes:
         return name, 0, ["the case quotes nothing"], time.perf_counter() - start
     wrong = [line for quote in quotes for line in problems(quote)]
-    return name, sum(len(q.values) for q in quotes), wrong, time.perf_counter() - start
+    checked = sum(value is not None for quote in quotes for value in quote.values)
+    return name, checked, wrong, time.perf_counter() - start
 
 
 def main(argv: list[str] | None = None) -> int:
