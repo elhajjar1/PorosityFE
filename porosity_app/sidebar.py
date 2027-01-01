@@ -23,6 +23,7 @@ from porosity_fe import (
 from porosity_fe.fracture_specimens import (
     _D6671_MODE_RATIO,
 )
+from porosity_fe.homogenization import _DEFAULT_VOID_SHAPES
 from porosity_fe.io import _dumps_json, _material_document, _material_from_document
 from porosity_fe.mesh import _layers_merge_angles
 from porosity_fe.pipeline import _default_mesh_resolution
@@ -31,6 +32,7 @@ from porosity_fe.reporting import (
 )
 
 from .config import (
+    _CFG_DEFAULTS,
     _CRITERION_LABELS,
     _DELAMINATION_SHAPES,
     _DISTRIBUTION_OPTIONS,
@@ -47,6 +49,7 @@ from .config import (
     _TOUGHNESS_LAW_LABELS,
     _VOID_ASPECT_DEFAULT,
     _VOID_SHAPES,
+    STRETCH,
     _config_to_key,
     _delta_T_suggestion,
     _fracture_specimen_mesh,
@@ -55,6 +58,7 @@ from .config import (
 from .scenario import (
     CUSTOM_MATERIAL_KEY,
     SCENARIO_INPUTS,
+    FilledNote,
     apply_scenario,
     custom_material_label,
     custom_material_record,
@@ -360,6 +364,29 @@ def _build_strength_degradation_input() -> str:
     return str(choice)
 
 
+#: Session state: the void shape that came with the stiffness rule, not chosen.
+_VOID_SHAPE_SET = "_void_shape_set"
+#: The void shape that comes with each stiffness rule (see :func:`_follow_void_shape`).
+_RULE_VOID_SHAPES = {**_DEFAULT_VOID_SHAPES, "directional": "flat"}
+
+
+def _follow_void_shape() -> None:
+    """On-change callback of the stiffness rule: give it the void shape it was checked
+    with, as the library does for a field without one, unless the user chose a shape.
+
+    So an older rule alone gives the numbers of the release it was the default of.
+    The directional one takes flat voids here: it is there for them, and spheres
+    would make it the isotropic one.
+    """
+    state = st.session_state
+    shape = state.get("void_shape_select", "flat")
+    chosen = shape != state.get(_VOID_SHAPE_SET, _RULE_VOID_SHAPES["long_voids"]) or (
+        shape == "flat" and state.get("void_aspect", _VOID_ASPECT_DEFAULT) != _VOID_ASPECT_DEFAULT)
+    if not chosen:
+        state["void_shape_select"] = state[_VOID_SHAPE_SET] = \
+            _RULE_VOID_SHAPES[state["porosity_degradation"]]
+
+
 def _build_porosity_degradation_input(void_shape: str) -> str:
     """FE porosity degradation mapping (``FESolver(porosity_degradation=)``);
     return its key, ``"long_voids"`` (the default), ``"diluted"``,
@@ -368,7 +395,7 @@ def _build_porosity_degradation_input(void_shape: str) -> str:
         "FE porosity degradation",
         options=list(_POROSITY_DEGRADATION_LABELS),
         format_func=_POROSITY_DEGRADATION_LABELS.__getitem__,
-        index=0, key="porosity_degradation",
+        index=0, key="porosity_degradation", on_change=_follow_void_shape,
         help=("How the local porosity degrades the ply stiffness in the FE "
               "solve. Long voids (default): they run along the fibres and thicken "
               "the plies; the flatter they are, the less they cost in the plane "
@@ -383,7 +410,10 @@ def _build_porosity_degradation_input(void_shape: str) -> str:
               "strengths Z_t, S_13 and S_23 too, but only with the stiffness "
               "heuristic as FE strength rule (theory pages: Micromechanics, "
               "Failure). "
-              + research_note("degradation_options", "Directional degradation")),
+              + research_note("degradation_options", "Directional degradation")
+              + " Each rule was checked with voids of one shape: flat for long voids, "
+                "spherical for diluted and isotropic. Void shape above follows the rule until you "
+                "choose one yourself."),
     )
     if choice in ("long_voids", "diluted"):
         st.caption(
@@ -404,6 +434,13 @@ def _build_porosity_degradation_input(void_shape: str) -> str:
                "it matters for penny and cylindrical voids."
                if void_shape == "spherical" else ""))
         _mark_research("degradation_options", "Directional degradation")
+    if choice in ("diluted", "isotropic"):
+        st.caption(
+            "The voids are spheres, the shape this rule was checked with."
+            if void_shape == _DEFAULT_VOID_SHAPES[choice] else
+            f"This rule was checked with spherical voids. The run takes the {void_shape} "
+            f"ones chosen above"
+            + (", so it does not give the numbers of 1.2." if choice == "isotropic" else "."))
     return str(choice)
 
 
@@ -725,7 +762,7 @@ def _build_custom_material_inputs(material_name: str) -> None:
             data=_dumps_json(_material_document(_material(material_name), label)),
             file_name=f"{'_'.join(label.split()) or 'material'}.json",
             mime="application/json",
-            use_container_width=True,
+            **STRETCH,
             key="dl_material_json",
         )
         st.file_uploader("Material file (JSON)", type=["json"],
@@ -742,7 +779,8 @@ def _load_scenario_upload() -> None:
     """On-change callback of the scenario file: restore its inputs.
 
     The status is stored as ``st.session_state["_scenario_status"] =
-    (level, message, notes)``; ``notes`` name the inputs not restored.
+    (level, message, notes)``; ``notes`` name the inputs not restored and the
+    rules an old scenario leaves out.
     """
     upload = st.session_state.get("scenario_upload")
     if upload is None:
@@ -755,8 +793,13 @@ def _load_scenario_upload() -> None:
         return
     notes = apply_scenario(document, st.session_state)
     restored = sum(key in SCENARIO_INPUTS for key in document["inputs"]) \
-        - sum(not note.startswith("The custom material")
+        - sum(not isinstance(note, FilledNote)
+              and not note.startswith("The custom material")
               and "not an input" not in note for note in notes)
+    # The restored shape counts as the rule's own when it is, so that it follows
+    # a later change of the rule (see _follow_void_shape).
+    st.session_state[_VOID_SHAPE_SET] = _RULE_VOID_SHAPES[
+        st.session_state.get("porosity_degradation", _CFG_DEFAULTS["porosity_degradation"])]
     if document.get("name"):
         st.session_state["scenario_name"] = str(document["name"])
     _validate_layup_inline()
@@ -792,7 +835,7 @@ def _build_scenario_inputs(cfg: dict | None) -> None:
                 data=serialise_scenario(document),
                 file_name=f"{'_'.join(name.split()) or 'porosity_scenario'}.json",
                 mime="application/json",
-                use_container_width=True,
+                **STRETCH,
                 key="dl_scenario_json",
                 help=("With the results of the last run."
                       if current else
@@ -806,7 +849,8 @@ def _build_scenario_inputs(cfg: dict | None) -> None:
                 level, message, notes = status
                 {"ok": st.success, "warn": st.warning, "err": st.error}[level](message)
                 for note in notes:
-                    st.caption(f"Not restored: {note}")
+                    st.caption(note if isinstance(note, FilledNote)
+                               else f"Not restored: {note}")
 
 
 def _build_sidebar_inputs() -> dict | None:
@@ -1153,7 +1197,7 @@ def _build_sidebar_inputs() -> dict | None:
         run = st.button(
             "Run analysis",
             type="primary",
-            use_container_width=True,
+            **STRETCH,
             disabled=_run_disabled,
             help=(
                 "Fix the layup string above before running." if _layup_bad

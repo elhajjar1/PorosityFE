@@ -61,5 +61,5 @@ def coupon_with_new_and_old_rules():
     yield Quote(PAGE, "keeps {} of its load in compression and {} in tension", loads(STIFFNESS))
     yield Quote(PAGE, "With both it keeps {} and {}", loads({**STIFFNESS, **ISOTROPIC}))
     flat = kept('compression', solver=ISOTROPIC, void_shape='flat')[0]
-    yield Quote(PAGE, "the coupon keeps {} of its stiffness, with spherical voids {}",
+    yield Quote(PAGE, "the coupon then keeps {} of its stiffness, with spherical voids {}",
                 (flat, kept('compression', solver=ISOTROPIC, void_shape='spherical')[0]))

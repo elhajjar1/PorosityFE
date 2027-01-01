@@ -15,7 +15,7 @@ from porosity_fe import (
     FEVisualizer,
 )
 
-from ..config import _FLEXURE_MODES, _config_to_key, calibration_note
+from ..config import _FLEXURE_MODES, STRETCH, _config_to_key, calibration_note
 from ..convergence import (
     _CONVERGENCE_LEVELS,
     convergence_plan,
@@ -185,7 +185,7 @@ def _build_buckling_expander(result: dict) -> None:
                 "a mode whose faces close (above a few per cent of its largest "
                 "displacement) is not physical, and the first mode that opens "
                 "is the one to read.")
-        st.dataframe(rows, hide_index=True, use_container_width=True)
+        st.dataframe(rows, hide_index=True, **STRETCH)
         _show_figure(plot_buckling_mode(result["mesh"], buckled.modes[0],
                                         buckled.load_factor), "buckling_mode",
                      "dl_png_buckling")
@@ -221,7 +221,7 @@ def _build_envelope_expander(result: dict) -> None:
                 return
         rows, table, caption = envelope_summary(out)
         _metric_row(rows)
-        st.dataframe(table, hide_index=True, use_container_width=True)
+        st.dataframe(table, hide_index=True, **STRETCH)
         st.caption(caption)
         _show_figure(FEVisualizer.plot_failure_envelope(out["envelope"],
                                                         stress=bool(as_stress)),
@@ -269,7 +269,7 @@ def _build_progressive_expander(result: dict) -> None:
                 return
         rows, table, caption = progressive_summary(out)
         _metric_row(rows)
-        st.dataframe(table, hide_index=True, use_container_width=True)
+        st.dataframe(table, hide_index=True, **STRETCH)
         st.caption(caption)
         plot = FEVisualizer.plot_progressive_failure \
             if PROGRESSIVE_LOADS[load][1] is not None else FEVisualizer.plot_ultimate_envelope
@@ -430,7 +430,7 @@ def _build_growth_expander(result: dict) -> None:
         rows, caption = growth_summary(growth)
         _metric_row(rows)
         st.caption(caption)
-        st.dataframe(growth_table(growth), hide_index=True, use_container_width=True)
+        st.dataframe(growth_table(growth), hide_index=True, **STRETCH)
         _show_figure(plot_growth(growth), "delamination_growth", "dl_png_growth")
 
 
@@ -508,7 +508,7 @@ def _build_durability_expander(result: dict) -> None:
             [{**r, **{k: f"{r[k]:.4f}" for k in
                       ("Porosity", "Fatigue", "Environment", "Knockdown")},
               "Strength (MPa)": f"{r['Strength (MPa)']:.1f}"} for r in rows],
-            hide_index=True, use_container_width=True)
+            hide_index=True, **STRETCH)
         for note in notes:
             st.caption(f"⚠ {note}")
 
@@ -534,7 +534,7 @@ def _build_scenario_comparison(result: dict) -> None:
           "This run": f"{r['This run']:.4g}",
           "Change (%)": "" if r["Change (%)"] is None else f"{r['Change (%)']:+.2f}"}
          for r in rows],
-        hide_index=True, use_container_width=True)
+        hide_index=True, **STRETCH)
     st.caption(
         "Saved run: the numbers stored in the scenario file. Change: this run "
         "relative to the saved one. An FE result is compared only when both "
@@ -553,7 +553,7 @@ def _build_fe_failure_results(result: dict) -> None:
                                               strict=True):
         col.metric(label, value, help=help_text)
     if mode_rows:
-        st.dataframe(mode_rows, hide_index=True, use_container_width=True)
+        st.dataframe(mode_rows, hide_index=True, **STRETCH)
     st.caption(caption)
 
 
@@ -602,7 +602,7 @@ def _build_convergence_expander(result: dict) -> None:
               "Est. time": ("unknown" if lv["time_s"] is None
                             else f"~{lv['time_s']:.0f} s")}
              for i, lv in enumerate(plan, start=1)],
-            hide_index=True, use_container_width=True)
+            hide_index=True, **STRETCH)
         times = [lv["time_s"] for lv in plan]
         total = ("an unknown time" if None in times
                  else f"about {sum(t for t in times if t is not None):.0f} s")
@@ -624,8 +624,8 @@ def _build_convergence_expander(result: dict) -> None:
                 st.error(f"The convergence check did not run: {exc}")
                 return
         levels, verdicts = convergence_tables(study)
-        st.dataframe(levels, hide_index=True, use_container_width=True)
-        st.dataframe(verdicts, hide_index=True, use_container_width=True)
+        st.dataframe(levels, hide_index=True, **STRETCH)
+        st.dataframe(verdicts, hide_index=True, **STRETCH)
         st.caption(
             f"Verdicts at a tolerance of {study.tol:.0%}: 'converged' (the "
             f"estimated error of the finest mesh is within it), 'not "
@@ -711,7 +711,7 @@ def _build_defect_results(result: dict) -> None:
         _metric_row(rows)
         st.caption(caption)
         st.dataframe(fe_front_rows(result), hide_index=True,
-                     use_container_width=True)
+                     **STRETCH)
         _show_figure(plot_front(result), "delamination_front", "dl_png_front")
     _build_fracture_uq_block(result)
     if split is not None:
@@ -724,7 +724,7 @@ def _build_defect_results(result: dict) -> None:
         rows, table, caption = onset
         _metric_row(rows)
         if table:
-            st.dataframe(table, hide_index=True, use_container_width=True)
+            st.dataframe(table, hide_index=True, **STRETCH)
         st.caption(caption)
 
 
@@ -817,7 +817,7 @@ def _build_uq_expander(result: dict):
         st.markdown("**Which inputs drive the failure stress**")
         rows = sensitivity_rows(ranking)
         if rows:
-            st.dataframe(rows, hide_index=True, use_container_width=True)
+            st.dataframe(rows, hide_index=True, **STRETCH)
         st.caption(sensitivity_caption(ranking))
 
 
@@ -876,7 +876,7 @@ def _build_fe_uq_expander(result: dict) -> None:
         st.markdown("**Which inputs drive the first-ply failure load**")
         table = sensitivity_rows(ranking)
         if table:
-            st.dataframe(table, hide_index=True, use_container_width=True)
+            st.dataframe(table, hide_index=True, **STRETCH)
         st.caption(sensitivity_caption(ranking))
 
 

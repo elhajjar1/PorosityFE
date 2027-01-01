@@ -147,7 +147,41 @@ together. This is one material with at least three coupons per condition and an 
 content, so it does not give a better law; use tests of your own laminate at temperature.
 ```
 
-Porosity was measured in that paper too, but only on pieces of the broken coupons, so it says nothing
+**Against one set of hot, wet tests, with voids.** Koushyar (2011)[^koushyar] tested short beams of IM7/977-2
+dry at room temperature and, from the same panels, at 82 °C after 30 days at 71 °C and 85 % relative
+humidity (datasets AO and AP). Three things can be read from them.
+
+*Level.* Below 0.35 % voids the hot, wet coupons kept 0.65 of the strength. With the glass transition
+of the panels, 172 °C dry, the factor is 0.78 without moisture, 0.66 with 1 % and 0.52 with 2 %, so it
+gives what was measured at 1.1 %. The moisture the coupons took up is not reported. This does not
+contradict the factor, and does not confirm it.
+
+*Glass transition.* Five void-free panels were cured at 182 to 149 °C, and their glass transition fell with it:
+
+| $T_{g,\text{dry}}$ | 175 °C | 172 °C | 150 °C | 137 °C | 94 °C |
+|---|---|---|---|---|---|
+| Kept hot and wet | 0.67 | 0.68 | 0.65 | 0.62 | 0.59 |
+| Factor, no moisture | 0.78 | 0.78 | 0.73 | 0.69 | 0.41 |
+| Factor, 1 % moisture | 0.67 | 0.66 | 0.58 | 0.51 | 0.01 |
+
+The strength hardly followed the glass transition, where the factor drops steeply towards it. So for a resin
+that is not fully cured the factor is far too severe near $T_g$. (The glass transition is that after the cure;
+30 days at 71 °C may have cured those panels further.)
+
+*Voids.* The package multiplies the factor by the knockdown of the voids. The porous coupons lost less to heat
+and moisture than the void-free ones, so here that is on the safe side:
+
+| Void content | Below 0.35 % | 0.5 to 1.5 % | 2 to 5 % | 5 to 12 % |
+|---|---|---|---|---|
+| Coupons, dry and hot, wet | 27 and 24 | 12 and 10 | 3 and 3 | 4 and 4 |
+| Hot, wet over dry | 0.65 | 0.65 | 0.73 | 0.76 |
+
+Beyond 2 % voids these are few coupons with a wide scatter. The fits the thesis prints, 6.7 % per 1 % voids dry and
+5.9 % hot and wet, say the same.
+
+Porosity was measured in the paper of Wen et al. too, but only on pieces of the broken coupons, so it says nothing
 about what voids cost, and the paper is not in the validation database.
 
 [^wen]: Wen, J., Wu, Y., Hou, X., Yan, M., Xiao, Y. (2023). Effect of high temperature on mechanical properties and porosity of carbon fiber/epoxy composites. Journal of Reinforced Plastics and Composites 42(19-20), 990-1005, doi:10.1177/07316844221143747. Figs. 3, 6, 9, 15 and 18.
+
+[^koushyar]: Koushyar, H. (2011). Effects of variation in autoclave pressure, cure temperature, and vacuum-application time on the porosity and mechanical properties of a carbon/epoxy composite. M.S. thesis, Wichita State University. Fig. 10 (glass transition, values printed), Table 3 (cure temperatures), Table 4 (strengths of the panels) and Figs. 25 to 28.

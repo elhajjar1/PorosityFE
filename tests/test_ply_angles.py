@@ -115,3 +115,46 @@ def test_none_with_unsupported_none_means_raises_internal_error():
 def test_deprecation_message_names_the_caller():
     with pytest.warns(DeprecationWarning, match=r'FESolver\.ply_angles'):
         _resolve_ply_angles(None, caller='FESolver.ply_angles')
+
+
+# --- The layup of the FE solver ------------------------------------------
+
+class TestSolverLayup:
+    """``FESolver(ply_angles=)`` never laid the mesh up again, and a layup that is
+    not the mesh's was ignored without a word: it is refused."""
+
+    LAYUP = [0.0, 90.0, 90.0, 0.0]
+
+    @pytest.fixture(scope='class')
+    def model(self):
+        import dataclasses
+        from porosity_fe import MATERIALS, CompositeMesh, PorosityField
+        material = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=4)
+        field = PorosityField(material, 0.02)
+        return CompositeMesh(field, material, nx=2, ny=2, nz=4, ply_angles=self.LAYUP), \
+            material, field
+
+    @pytest.mark.parametrize('given', [[0, 90, 90, 0], [0.0, -90.0, 90.0, 180.0], 'QI', 'qi'])
+    def test_the_mesh_s_own_and_the_default(self, model, given):
+        """The same plies written otherwise, and ``'QI'``, which is the default."""
+        from porosity_fe import FESolver
+        assert FESolver(*model, ply_angles=given).solve('tension').effective_modulus == \
+            FESolver(*model).solve('tension').effective_modulus
+
+    @pytest.mark.parametrize('given', [[45, -45, -45, 45], [90, 0, 0, 90], 'UD',
+                                       [0, 90, 90, 0, 0, 90, 90, 0]])
+    def test_another_one_is_refused(self, model, given):
+        from porosity_fe import FESolver
+        with pytest.raises(ValueError, match=r'is not the layup of the mesh, \[0, 90, 90, 0\]'):
+            FESolver(*model, ply_angles=given)
+
+    def test_a_pattern_is_repeated_as_the_mesh_repeats_it(self):
+        import dataclasses
+        from porosity_fe import MATERIALS, CompositeMesh, FESolver, PorosityField
+        material = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
+        field = PorosityField(material, 0.0)
+        mesh = CompositeMesh(field, material, nx=2, ny=2, nz=8, ply_angles=[0, 90])
+        FESolver(mesh, material, field, ply_angles=[0, 90])
+        FESolver(mesh, material, field, ply_angles=[0, 90] * 4)
+        with pytest.raises(ValueError, match='is not the layup of the mesh'):
+            FESolver(mesh, material, field, ply_angles=[90, 0])

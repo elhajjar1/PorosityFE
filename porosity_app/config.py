@@ -5,7 +5,11 @@ Split out of ``app.py`` (#224); ``app`` re-exports every name.
 
 from __future__ import annotations
 
+import inspect
 import math
+from typing import Any
+
+import streamlit as st
 
 from porosity_fe import MATERIALS, VOID_SHAPES, CompositeMesh, MaterialProperties
 from porosity_fe._types import _DEFAULT_STRENGTH_DEGRADATION
@@ -27,6 +31,13 @@ def calibration_note(vp_percent: float) -> str | None:
     return (f"Vp = {vp_percent:.1f} % is beyond the {bound:g} % calibration bound of "
             f"the empirical knockdown laws: their results are extrapolated and "
             f"may be inaccurate.")
+
+
+#: Makes a button or a table as wide as its container: ``st.button(..., **STRETCH)``.
+#: Streamlit replaced ``use_container_width`` by ``width`` and is dropping the old name.
+STRETCH: dict[str, Any] = (
+    {"width": "stretch"} if "width" in inspect.signature(st.download_button).parameters
+    else {"use_container_width": True})
 
 
 # Repo README link for in-app guidance (e.g. when FE solve is skipped, #129).

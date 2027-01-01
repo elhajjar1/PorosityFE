@@ -977,6 +977,28 @@ class TestCustomMaterialAndScenario:
         assert "Not restored: removed_input: not an input of this version; skipped." in notes
         assert at.session_state["vp_input"] == 2.0
 
+    def test_a_scenario_from_before_the_rules_lost_nothing(self):
+        """Its two rules are set to what its run used: that is not "not restored",
+        and the inputs it has are all counted (#285)."""
+        import json
+        inputs = {"vp_input": 2.0, "criterion_select": "hashin", "void_shape_select": "spherical"}
+        doc = {"format": "porosity-fe.app-scenario", "name": None, "material": None,
+               "summary": None, "inputs": inputs}
+        at = _fresh_app()
+        at.file_uploader(key="scenario_upload").upload(
+            "old.json", json.dumps(doc).encode(), "application/json").run()
+        assert not at.exception
+        assert any(w.value.startswith("Restored 3 inputs from old.json") for w in at.warning)
+        captions = [c.value for c in at.caption]
+        assert not any(c.startswith("Not restored") for c in captions)
+        for rule in ("FE strength rule", "FE porosity degradation"):
+            assert any(c.startswith(f"{rule}: not in this scenario") for c in captions)
+        assert at.session_state["porosity_degradation"] == "isotropic"
+        assert at.session_state["void_shape_select"] == "spherical"
+        # Going on with today's rule takes its shape along.
+        at.selectbox(key="porosity_degradation").set_value("long_voids").run()
+        assert at.session_state["void_shape_select"] == "flat"
+
     def test_not_a_scenario_file(self):
         at = _fresh_app()
         at.file_uploader(key="scenario_upload").upload(
@@ -1119,3 +1141,70 @@ class TestBucklingPanel:
         assert any(i.value.startswith("Linear buckling analyses the coupon")
                    for i in at.info)
         assert not any(b.label == "Run buckling analysis" for b in at.button)
+
+
+class TestVoidShapeFollowsTheRule:
+    """An older stiffness rule alone gives the numbers of its release, as in the
+    library: it takes the void shape it was checked with (#285)."""
+
+    @staticmethod
+    def _rule(at, rule):
+        at.selectbox(key="porosity_degradation").set_value(rule).run()
+        assert not at.exception
+        return at.session_state["void_shape_select"]
+
+    def test_until_a_shape_is_chosen(self):
+        at = _fresh_app()
+        assert at.session_state["void_shape_select"] == "flat"
+        assert self._rule(at, "isotropic") == "spherical"
+        assert any(c.value.startswith("The voids are spheres, the shape this rule")
+                   for c in at.caption)
+        assert self._rule(at, "diluted") == "spherical"
+        assert self._rule(at, "long_voids") == "flat"
+        assert self._rule(at, "directional") == "flat"      # spheres would undo it
+        assert self._rule(at, "isotropic") == "spherical"
+
+    @pytest.mark.parametrize("shape", ["penny", "flat"])
+    def test_a_chosen_shape_stays(self, shape):
+        at = _fresh_app()
+        self._rule(at, "isotropic")
+        at.selectbox(key="void_shape_select").set_value(shape).run()
+        assert any(f"The run takes the {shape} ones chosen above, so it does not give the "
+                   f"numbers of 1.2." in c.value for c in at.caption)
+        assert self._rule(at, "diluted") == shape
+        assert self._rule(at, "isotropic") == shape
+
+    def test_a_chosen_width_over_height_stays(self):
+        at = _fresh_app()
+        at.number_input(key="void_aspect").set_value(5.0).run()
+        assert self._rule(at, "isotropic") == "flat"
+        assert at.session_state["void_aspect"] == 5.0
+
+    def test_gives_the_library_s_numbers(self):
+        """The isotropic rule in the app and in the library, nothing else changed."""
+        from porosity_fe import FESolver, PorosityField
+        at = _fresh_app()
+        self._rule(at, "isotropic")
+        _run_small_analysis(at)
+        assert not at.exception
+        result = at.session_state["result"]
+        mesh, material = result["mesh"], result["material"]
+        field = PorosityField(material, result["porosity_field"].Vp)
+        from porosity_fe import CompositeMesh
+        plain = CompositeMesh(field, material, nx=mesh.nx, ny=mesh.ny, nz=mesh.nz,
+                              ply_angles=[0, 90, 90, 0])
+        own = FESolver(plain, material, field, porosity_degradation="isotropic").solve(
+            result["config"]["loading_mode"])
+        assert result["fe_field"].knockdown == pytest.approx(own.knockdown, rel=1e-12)
+        assert result["fe_field"].first_ply_failure_load_factor == pytest.approx(
+            own.first_ply_failure_load_factor, rel=1e-9)
+
+
+def test_no_widget_uses_the_width_argument_streamlit_drops():
+    from pathlib import Path
+    from porosity_app.config import STRETCH
+    import porosity_app
+    assert STRETCH in ({"width": "stretch"}, {"use_container_width": True})
+    for path in Path(porosity_app.__file__).parent.rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert "use_container_width=" not in text, path
