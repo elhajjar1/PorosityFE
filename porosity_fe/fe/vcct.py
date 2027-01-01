@@ -112,9 +112,9 @@ class CrackFront:
         Mode mixity ``(G_II + G_III) / G_T``; ``NaN`` where ``G_T = 0``.
     Vp : np.ndarray
         Porosity (fraction) at the crack plane under the front node: the
-        mean of :attr:`CompositeMesh.porosity
-        <porosity_fe.CompositeMesh.porosity>` at the pair's two nodes, the
-        porosity field sampled on the interface. The toughness is knocked
+        porosity field sampled on the interface
+        (:meth:`CompositeMesh.field_porosity
+        <porosity_fe.CompositeMesh.field_porosity>`). The toughness is knocked
         down at it (:class:`~porosity_fe.ToughnessKnockdown`).
     G_c : np.ndarray or None
         Mixed-mode toughness at the node's ``psi`` and ``Vp``
@@ -510,9 +510,16 @@ def vcct_energy_release_rates(mesh: CompositeMesh, displacement: np.ndarray,
 
     Examples
     --------
+    >>> from porosity_fe import (MATERIALS, CompositeMesh, FESolver,
+    ...                          PorosityField, vcct_energy_release_rates)
+    >>> mat = MATERIALS['IM7_8552_epoxy']
+    >>> pf = PorosityField(mat, 0.02)
+    >>> mesh = CompositeMesh.for_dcb(pf, mat, plane_strain=True, ny=1)
+    >>> result = FESolver(mesh, mat, pf, ply_angles='UD').solve('dcb', applied_load=50.0)
     >>> front = vcct_energy_release_rates(mesh, result.displacement,
     ...                                   result.interface_forces)
-    >>> front.G_T.max()                       # N/mm               # doctest: +SKIP
+    >>> round(float(front.G_T.max()), 3)      # N/mm
+    0.084
     """
     geometry = _front_geometry(mesh)
     if geometry is None:

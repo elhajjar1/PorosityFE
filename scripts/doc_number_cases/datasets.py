@@ -12,6 +12,7 @@ WHATSNEW = 'docs/whatsnew.md'
 CLI = 'docs/cli.rst'
 METHODS = 'porosity_fe/methods/established.py'
 METHODS_RESEARCH = 'porosity_fe/methods/research.py'
+DOCSTRINGS = 'porosity_fe/fe/failure.py'
 
 #: The strengths as the pages name them, in the order of their tables.
 STRENGTHS = {'Tension': 'tensile_strength', 'Compression': 'compression_strength',
@@ -128,6 +129,9 @@ def finite_element_errors_at_the_ultimate_load():
     yield Quote(WHATSNEW, 'The FE moduli are off by {} % on average and the FE strengths, at the '
                           'ultimate load of each coupon, by {} %', (fe['moduli'], fe['strengths']))
     yield from _failure_table(0, fe, law)
+    yield Quote(DOCSTRINGS, 'which are what the coupon tests measure, {} % and {} %, against {} % '
+                            'for the empirical solver',
+                (fe['strengths'], None, law['strengths']))
     yield Quote(CLI, 'the FE moduli are off by {} %, as laminate theory is, and the FE strengths '
                      "by {} %, about the empirical pipeline's {} %",
                 (fe['moduli'], fe['strengths'], law['strengths']))
@@ -158,6 +162,7 @@ def finite_element_errors_at_the_first_ply():
                 [fe[name] for name in ('tensile_strength', 'compression_strength',
                                        'shear_strength', 'ilss', 'transverse_tensile_strength')])
     yield from _failure_table(1, fe)
+    yield Quote(DOCSTRINGS, 'absolute error of {} % with it and of {} %', (fe['strengths'], None))
     yield Quote(METHODS, 'it is {} % off on the moduli (20 sets of tests) and {} % on the strengths',
                 (fe['moduli'], fe['strengths']))
     yield Quote(README, '(Tsai-Wu) instead: {} % over the strengths and {} % in tension',

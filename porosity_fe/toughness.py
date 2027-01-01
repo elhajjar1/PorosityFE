@@ -189,8 +189,8 @@ class ToughnessKnockdown:
     >>> mine = ToughnessKnockdown(b_I=4.0, b_II=10.0)
     >>> mine.uncalibrated, mine.coefficient('III')
     (False, 10.0)
-    >>> float(mine.factor(0.02, 'I'))                # exp(-0.08)  # doctest: +SKIP
-    0.923...
+    >>> round(float(mine.factor(0.02, 'I')), 4)      # exp(-0.08)
+    0.9231
     """
 
     law: str | Callable[[float, str], float] = 'exponential'
@@ -419,10 +419,11 @@ def toughness_knockdown_factor(Vp: Any, mode: ToughnessMode = 'I',
 
     Examples
     --------
-    >>> toughness_knockdown_factor(0.03, 'I')           # exp(-6.2 * 0.03)  # doctest: +SKIP
-    0.830...
-    >>> toughness_knockdown_factor(0.03, 'II', ToughnessKnockdown(b_I=5.0, b_II=12.0))  # doctest: +SKIP
-    0.697...
+    >>> round(toughness_knockdown_factor(0.03, 'I'), 4)           # exp(-6.2 * 0.03)
+    0.8303
+    >>> mine = ToughnessKnockdown(b_I=5.0, b_II=12.0)
+    >>> round(toughness_knockdown_factor(0.03, 'II', mine), 4)    # exp(-12 * 0.03)
+    0.6977
     """
     law = _resolve_toughness_knockdown(toughness_knockdown)
     mode = _check_mode(mode)

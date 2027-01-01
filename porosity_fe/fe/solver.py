@@ -122,7 +122,7 @@ class FESolver:
     3. Eliminate the prescribed DOFs: ``K_ff u_f = F_f - K_fc u_c``
     4. Solve the reduced system (sparse LU or CG; MINRES is deprecated)
     5. Recover stresses at Gauss points
-    6. Evaluate failure criterion at each GP (Tsai-Wu, Hashin, or max-stress)
+    6. Evaluate failure criterion at each GP (Tsai-Wu, Hashin, max-stress or LaRC04)
     7. Compute knockdown factor
 
     With ``delta_T`` (``loading='thermal'``, or a mechanical mode plus
@@ -147,12 +147,10 @@ class FESolver:
     ply_angles : list of float or {'QI', 'UD'}, optional
         Optional list of ply angles (degrees), OR a string sentinel —
         ``'QI'`` (default, ``[0, 90, 45, -45]_s``) or ``'UD'`` (all-zero
-        unidirectional). When provided, the resolved angle list is
-        forwarded into the underlying :class:`CompositeMesh` per-element
-        ``ply_angles`` array via :meth:`CompositeMesh.generate_mesh` only
-        if the mesh has not yet been laid up with it — the mesh's
-        ``ply_angles`` field remains the authoritative source for the
-        per-element transformations used during solve. Passing ``None``
+        unidirectional). Kept as :attr:`ply_angles` for the record only: the
+        solve takes the angles the mesh was built with
+        (``mesh.ply_angles``), so give the layup to :class:`CompositeMesh`;
+        this argument does not lay it up again. Passing ``None``
         is deprecated and resolved to ``'QI'`` with a
         :class:`DeprecationWarning` (#44 item 2).
     failure_criterion : {'tsai_wu', 'hashin', 'max_stress', 'larc04'}, optional
@@ -197,8 +195,8 @@ class FESolver:
         stiffness and pristine-reference caches are keyed on it. Unknown
         values raise :class:`ValueError`.
     porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}, optional
-        Keyword-only. How the local porosity degrades the ply stiffness and
-        strengths (see :data:`PorosityDegradation`). ``'long_voids'`` (default)
+        Keyword-only. How the local porosity degrades the ply stiffness
+        (see :data:`PorosityDegradation`). ``'long_voids'`` (default)
         takes voids that run along the fibres and are wider than high, in a ply
         that is one material across its fibres. They thicken the ply, so ``E11``
         falls by ``Vp``; ``E22`` and ``G12`` fall a little faster, ``E33`` and
@@ -212,29 +210,30 @@ class FESolver:
         1.3.0, is the same for voids that replace resin: the moduli at the
         thickness of the void-free laminate. Both project the Mori-Tanaka
         tensor of the porous matrix onto an isotropic one before the
-        Halpin-Tsai ratios and scale every matrix strength by the in-plane
-        ratio ``r_m``, so a flat (penny) void weakens ``E33``, ``G13``,
-        ``G23``, ``Z_t`` and ``S_13`` no more than ``E22`` and ``Y_t``.
+        Halpin-Tsai ratios, so a flat (penny) void weakens ``E33``, ``G13``
+        and ``G23`` no more than ``E22`` and ``G12``.
         ``'directional'`` is ``'isotropic'`` but keeps the transversely isotropic Mori-Tanaka
-        tensor, degrades each ply constant from its own matrix direction
-        and scales ``Z_t``, ``S_13`` and ``S_23`` by their own stiffness
-        ratios relative to the in-plane one (delamination plan 1.4; theory
-        pages on micromechanics and failure). For spherical voids, the
+        tensor and degrades each ply constant from its own matrix direction
+        (delamination plan 1.4; theory page on micromechanics). For spherical voids, the
         shape these three take when the field is given none, those two agree to round-off. For penny voids in the
         ply plane at ``Vp = 0.03`` (T800/epoxy) the directional mapping
         takes ``E33`` to 0.74 of pristine instead of 0.885, ``G13`` and
-        ``G23`` to 0.85 instead of 0.90, ``Z_t`` to 0.80 instead of 0.935
-        and ``S_13 = S_23`` to 0.87, while ``E22`` and ``G12`` recover to
+        ``G23`` to 0.85 instead of 0.90, while ``E22`` and ``G12`` recover to
         0.97; on the production mesh the ILSS knockdown drops from 0.930 to
         0.876 and the compression knockdown rises from 0.985 to 0.995 (flat
-        voids parallel to the load). Held by :attr:`assembler` and part of
+        voids parallel to the load). The ply strengths do not depend on this
+        option by default. Only with ``strength_degradation='stiffness'`` does
+        ``'directional'`` scale ``Z_t``, ``S_13`` and ``S_23`` by their own
+        stiffness ratios instead of the in-plane ``r_m`` of the other mappings
+        (above, ``Z_t`` to 0.80 instead of 0.935 and ``S_13 = S_23`` to 0.87;
+        theory page on failure). Held by :attr:`assembler` and part of
         its stiffness cache key, so direct, CG and thermal solves all see
         it; the pristine reference is shared (``Vp = 0`` is identical).
         Threaded to the failure criteria, the load factors and the interior
         metrics, and recorded on :attr:`FieldResults.porosity_degradation`,
         in ``summary().details`` and in the JSON export (``solver``
         block), which :func:`~porosity_fe.delamination_onset` follows by
-        default. Not calibrated
+        default. ``'directional'`` is not calibrated
         against measured out-of-plane constants of porous laminates, and
         for crowded pennies (local ``Vp`` near 0.1) the Mori-Tanaka
         out-of-plane stiffness is 7-10 % too stiff with no projection to
@@ -264,9 +263,10 @@ class FESolver:
         (default) scales each ply strength by the calibrated Judd-Wright law
         of its mode at the element's own void content, ``exp(-alpha Vp)``
         (fibre tension, fibre compression, transverse tension, in-plane
-        shear, interlaminar shear; transverse compression takes the shear
-        coefficient). ``'stiffness'``, the default before 1.3.0, scales each
-        strength by the square root of its stiffness retention, an
+        shear, interlaminar shear and interlaminar tension; transverse
+        compression takes the in-plane shear coefficient).
+        ``'stiffness'``, the default before 1.3.0, scales each
+        strength by the square root of a stiffness retention, an
         uncalibrated heuristic that loses too little: over the validation
         database the FE first-ply-failure strengths are off by 21.2 % on
         average with it and by 13.0 % with ``'empirical'``. The coefficients are fitted to
@@ -411,11 +411,13 @@ class FESolver:
 
     @property
     def porosity_degradation(self) -> PorosityDegradation:
-        """Porosity degradation mapping, ``'isotropic'`` or ``'directional'``
-        (read-only; see :data:`PorosityDegradation`).
+        """Porosity degradation mapping, ``'long_voids'`` (the default),
+        ``'diluted'``, ``'isotropic'`` or ``'directional'`` (read-only; see
+        :data:`PorosityDegradation`).
 
-        Held by :attr:`assembler`, whose stiffness cache is keyed on it;
-        the failure criteria and load factors of :meth:`solve` follow it.
+        Held by :attr:`assembler`, whose stiffness cache is keyed on it. It
+        reaches the ply strengths of :meth:`solve` only with
+        ``strength_degradation='stiffness'``.
         """
         return self.assembler.porosity_degradation
 
@@ -485,8 +487,8 @@ class FESolver:
             Applied nominal strain (negative for compression). Used by the
             displacement-controlled modes ('compression', 'tension',
             'shear'). Defaults to ``-0.01`` for ``'compression'`` and
-            ``+0.01`` for ``'tension'`` and ``'shear'``. (Before 2.3 the
-            default was ``-0.01`` for every mode, so ``solve('tension')``
+            ``+0.01`` for ``'tension'`` and ``'shear'``. (Before 1.3.0
+            it was ``-0.01`` for every mode, so ``solve('tension')``
             silently ran a compression solve.) A strain whose sign
             contradicts ``'compression'`` / ``'tension'`` logs a warning.
         applied_load : float
@@ -919,9 +921,14 @@ class FESolver:
         >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
         >>> pf = PorosityField(mat, 0.03)
         >>> mesh = CompositeMesh(pf, mat, nx=6, ny=4, nz=8)
-        >>> response = FESolver(mesh, mat, pf).in_plane()          # doctest: +SKIP
-        >>> biaxial = response.results(resultants=(200.0, 100.0, 0.0))   # N/mm  # doctest: +SKIP
-        >>> envelope = response.failure_envelope(('Nx', 'Ny'))      # doctest: +SKIP
+        >>> response = FESolver(mesh, mat, pf).in_plane()
+        >>> biaxial = response.results(resultants=(200.0, 100.0, 0.0))   # N/mm
+        >>> round(biaxial.first_ply_failure_load_factor, 2)
+        3.29
+        >>> envelope = response.failure_envelope(('Nx', 'Ny'))
+        >>> lowest, angle = envelope.min_retention()   # over the void-free laminate's
+        >>> round(lowest, 2)
+        0.81
         """
         return _in_plane.in_plane_response(self, delta_T=delta_T, solver=solver, rtol=rtol)
 
@@ -962,7 +969,7 @@ class FESolver:
         >>> fe = FESolver(mesh, mat, pf)
         >>> r = fe.progressive_failure(resultants=(1, 0, 0))
         >>> round(r.first_ply_stress), round(r.ultimate_stress), round(r.retention, 2)
-        (372, 831, 0.89)
+        (400, 831, 0.89)
         """
         return _progressive.progressive_failure(self, loading, resultants=resultants,
                                                 **options)
@@ -994,7 +1001,9 @@ class FESolver:
         >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=8)
         >>> pf = PorosityField(mat, 0.02)
         >>> mesh = CompositeMesh(pf, mat, nx=20, ny=4, nz=8, ply_angles='UD')
-        >>> result = FESolver(mesh, mat, pf, ply_angles='UD').buckling()  # doctest: +SKIP
+        >>> result = FESolver(mesh, mat, pf, ply_angles='UD').buckling()
+        >>> round(result.critical_stress), f"{result.critical_strain:.1e}"   # MPa
+        (109, '6.9e-04')
         """
         return _buckling.linear_buckling(self, loading, n_modes,
                                          applied_strain=applied_strain, **solve_kwargs)

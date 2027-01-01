@@ -712,8 +712,9 @@ def compliance_calibration(crack_lengths: Sequence[float] | np.ndarray,
     Examples
     --------
     >>> cal = compliance_calibration([30, 35, 40], [0.0236, 0.0367, 0.0538],
-    ...                              25.0, method='mbt')   # doctest: +SKIP
-    >>> cal.energy_release_rate(60.0, 30.0)                 # doctest: +SKIP
+    ...                              25.0, method='mbt')
+    >>> round(float(cal.energy_release_rate(60.0, 30.0)), 3)      # N/mm
+    0.161
     """
     if method not in ('mbt', 'power', 'cubic'):
         raise ValueError(f"method must be 'mbt', 'power' or 'cubic', got {method!r}.")

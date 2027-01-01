@@ -51,9 +51,9 @@ _D2344_SPAN_TO_THICKNESS = 4.0
 _D2344_LENGTH_TO_THICKNESS = 6.0
 _D2344_WIDTH_TO_THICKNESS = 2.0
 _D2344_NOSE_RADIUS = 3.0
-# Default in-plane element length of CompositeMesh.for_ilss, h / 4: the
-# quarter-span shear and the knockdown are within 0.2 % and 1.2 % (of the
-# stiffness loss) of an h / 8 mesh there (theory page, "Short-beam shear").
+# Default in-plane element length of CompositeMesh.for_ilss, h / 4: at 3 %
+# voids the quarter-span shear and the knockdown are within 0.2 % and 2 % (of
+# the stiffness loss) of an h / 8 mesh there (theory page, "Short-beam shear").
 _D2344_ELEMENTS_PER_THICKNESS = 4
 
 
@@ -335,9 +335,9 @@ class CompositeMesh:
     Builds a regular grid of 8-node hexahedral elements over a
     rectangular coupon of dimensions ``L_x x L_y x L_z``, samples the
     porosity field at every node, assigns each element the ply id and
-    ply angle (degrees) of the ply containing its centroid, and flags
-    elements whose centroid falls inside any explicit
-    :class:`VoidGeometry` for the explicit-inclusion solver path.
+    ply angle (degrees) of the ply containing its centroid, and flags the
+    elements that explicit :class:`VoidGeometry` voids fill by at least half
+    for the explicit-inclusion solver path.
 
     The in-plane coupon size is ``length`` x ``width`` (default 50 x 20 mm,
     a standard ASTM-style coupon); through-thickness ``L_z`` is taken from
@@ -490,6 +490,7 @@ class CompositeMesh:
     --------
     A default-size coupon with the T800 ply and 2 % uniform porosity:
 
+    >>> from porosity_fe import MATERIALS, CompositeMesh, PorosityField
     >>> mat = MATERIALS['T800_epoxy']
     >>> field = PorosityField(mat, void_volume_fraction=0.02,
     ...                       distribution='uniform')
@@ -759,6 +760,7 @@ class CompositeMesh:
         A D7264 specimen of the 24-ply T800 QI laminate (span 140.5 mm,
         48 x 4 x 24 elements):
 
+        >>> from porosity_fe import MATERIALS, CompositeMesh, PorosityField
         >>> mat = MATERIALS['T800_epoxy']
         >>> field = PorosityField(mat, 0.02)
         >>> mesh = CompositeMesh.for_flexure(field, mat)
@@ -1030,6 +1032,7 @@ class CompositeMesh:
         The 24-ply T800 QI laminate (h = 4.392 mm): a 26.4 x 8.8 mm
         specimen on a 17.6 mm span, 24 x 8 x 24 elements:
 
+        >>> from porosity_fe import MATERIALS, CompositeMesh, PorosityField
         >>> mat = MATERIALS['T800_epoxy']
         >>> field = PorosityField(mat, 0.03)
         >>> mesh = CompositeMesh.for_ilss(field, mat)
@@ -1210,15 +1213,20 @@ class CompositeMesh:
         The D5528 defaults on the T800 ply, with the IM7/8552 toughness of
         the theory page's table for illustration (N/mm):
 
+        >>> import dataclasses
+        >>> from porosity_fe import MATERIALS, CompositeMesh, FESolver, PorosityField
         >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], G_Ic=0.212,
         ...                           G_IIc=0.774, bk_eta=2.1)
         >>> field = PorosityField(mat, 0.0)
         >>> mesh = CompositeMesh.for_dcb(field, mat)
         >>> mesh.fracture_geometry.crack_length, mesh.L_x, mesh.L_y
         (50.0, 125.0, 25.0)
-        >>> result = FESolver(mesh, mat, field).solve(
-        ...     'dcb', applied_load=50.0)                     # doctest: +SKIP
-        >>> 50.0 * result.fracture_load_factor   # onset load, N  # doctest: +SKIP
+
+        Its onset load in N takes a solve of about ten seconds:
+
+        >>> solver = FESolver(mesh, mat, field, ply_angles='UD')
+        >>> result = solver.solve('dcb', applied_load=50.0)     # doctest: +SKIP
+        >>> onset = 50.0 * result.fracture_load_factor          # doctest: +SKIP
         """
         a0 = _finite_positive('crack_length', crack_length)
         total = _finite_positive('length', length)
@@ -1508,7 +1516,7 @@ class CompositeMesh:
         strengths. A point value on a ply interface, such as the toughness
         at a crack front or an interlaminar strength, takes the field
         itself instead: on one element layer per ply the interface nodes
-        sit on the profile's peaks, about 1.25 ``Vp``, and the scaled
+        sit on the profile's peaks, 1.23 ``Vp`` for 24 plies, and the scaled
         value there would depend on the mesh. Zeroed porosity (a pristine
         or pore-free variant of the mesh) stays zero.
         """

@@ -55,6 +55,11 @@ python scripts/fingerprint.py --compare base.json out.json
 python scripts/fingerprint.py --check scripts/fingerprint_baseline.json
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
   python scripts/fingerprint.py --write-baseline scripts/fingerprint_baseline.json
+
+# The numbers the documentation quotes, recomputed and compared with the
+# sentences they stand in (job `doc_numbers`; about a quarter of an hour on one
+# core). Run it after any change that moves a result, a default or a dataset:
+OMP_NUM_THREADS=1 python scripts/doc_numbers.py --jobs 4 [--quick] [--page fe.md]
 ```
 
 ## Architecture
@@ -101,6 +106,14 @@ strength rule and the given shape on every new result (`recorded_void_shape`; `t
 the resin's `Vp / (1 - V_f)`: a cell with every fibre meshed
 (`tests/test_void_dilution.py`) says the latter overshoots. Branch on
 `== 'directional'`, never on `!= 'isotropic'`.
+
+### Documented numbers
+
+A page quotes what today's defaults give; a table about an older option names the option right there. When a
+number moves, correct it and reread the conclusion around it. The cases of `scripts/doc_number_cases/`
+(one file per page; `datasets.py` for the errors against the validation datasets, on every page) hold the
+sentence or table row with `{}` for each computed number, so rewording a quoted sentence means rewording its case.
+A new porous number on a page gets a case. Docstring examples run in `tests/test_docstrings.py`.
 
 ### Two solver paths, one mesh
 
@@ -497,7 +510,7 @@ collection puts `test_cli.py` first.
 
 ## CI matrix
 
-`.github/workflows/tests.yml` runs four jobs: `lint` (ruff + mypy on
+`.github/workflows/tests.yml` runs five jobs: `lint` (ruff + mypy on
 Python 3.12 with `numpy<2`), `test` (pytest on `{ubuntu, macos, windows}` ×
 `{3.11, 3.12, 3.13, 3.14}` against an editable install; the ubuntu/3.12
 cell also measures statement and branch coverage with a 95 % floor
@@ -508,7 +521,8 @@ and the FE validation headline via `POROSITY_FE_VALIDATION=1`),
 ubuntu/3.12, single threaded, on the numpy / scipy recorded in the
 baseline, run on the runner's BLAS kernel and again on Sandybridge's; see
 Commands; a case whose fields are round-off by physics names them in
-`_CASE_OPTIONS`), and `streamlit_smoke` (decoupled
+`_CASE_OPTIONS`), `doc_numbers` (every case of `scripts/doc_numbers.py`; the quick ones also run in
+the test matrix), and `streamlit_smoke` (decoupled
 single-OS/Python job: the `app` import and the app tests, which the core
 matrix skips without Streamlit — Streamlit wheel availability on a new
 Python can't be allowed to drop the whole library matrix red, see issue

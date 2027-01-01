@@ -32,7 +32,7 @@ polish, (5) architecture cleanups, and (6) CI/packaging/docs/hygiene. Items are
 tagged **[S]**mall (≤ half day), **[M]**edium (1–3 days), **[L]**arge (multi-day
 / design needed).
 
-## Status (2026-12-17)
+## Status (2026-12-31)
 
 The sections below are kept as written on 2026-07-16 (file:line references
 point at that tree). What has landed since, by pull request:
@@ -90,7 +90,9 @@ point at that tree). What has landed since, by pull request:
 | #269 | Fixed letters for the validation datasets (`validation/DATASETS.md`) |
 | #274 | In-plane shear and transverse tension coefficients lowered to 6.0 and 6.6 (your decision of 2026-12-30): all strengths 14.3 to 12.8 % off |
 | #276 | Long, flat voids as the default stiffness rule (your decision of 2026-12-31), their width over height an input: transverse modulus 7.3 to 1.7 % off, all moduli 7.7 to 6.6 % |
-| #277 | `validate_porosity --fe` compares coupon strengths with the ultimate load (your decision of 2026-12-31): tension 12.5 to 9.0 % off |
+| #277 | `validate_porosity --fe` compares coupon strengths with the ultimate load (your decision of 2026-12-31): tension 12.5 to 8.9 % off |
+| #278 | The theory page says what the fibre-kinking prediction takes for granted (the shape of the shear curve of a porous ply) |
+| #288 | Options of `porosity-analyze` that were accepted and did nothing now act or are refused; results record the stiffness rule and void shape they were computed with |
 
 Still open:
 

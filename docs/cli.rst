@@ -26,7 +26,12 @@ run. It replaces ``--material`` and applies to every option below.
 
 ``--list-methods`` prints what the tool can do in its two sections,
 :doc:`established` and :doc:`research`, with the evidence for each method. In
-``--help`` the option groups of research methods are marked ``[research]``.
+``--help`` the option groups of research methods are marked ``[research]``. A few
+options of the unmarked group of the finite-element solve are research too:
+``--plies``, ``--in-situ``, ``--fe-criterion larc04`` and ``--strength-degradation
+stiffness``. ``--porosity-degradation`` and ``--void-aspect`` stand in the group of
+the delamination screening, but set the stiffness of every FE analysis, which is an
+established method (its ``directional`` rule is not).
 
 The laminate and the scope of a run are options:
 
@@ -75,7 +80,7 @@ The laminate and the scope of a run are options:
   ``porosity_buckling_<loading>_<config>_<Vp>.json``, the FE export of the
   prebuckling solve with a ``buckling`` block (load factors, critical
   strain and stress, the void-free reference and the knockdown of the
-  critical stress). ``--porosity-degradation`` applies.
+  critical stress). ``--porosity-degradation`` and ``--void-aspect`` apply.
 - ``--envelope PLANE`` (``Nx-Ny``, ``Nx-Nxy`` or ``Ny-Nxy``) adds the
   first-ply-failure envelope of every analysed configuration at each
   porosity level under combined in-plane loading
@@ -104,7 +109,8 @@ The laminate and the scope of a run are options:
   ``hashin`` or ``larc04``; ``--progressive-matrix FRACTION`` is the stiffness
   a cracked ply keeps (default 0.001, an assumption: try 0.2 as well), and
   ``--progressive-cracking density`` works it out from the crack density
-  instead. See :doc:`theory/failure`, "Progressive failure".
+  instead. ``--porosity-degradation``, ``--strength-degradation``, ``--layup``
+  and ``--plies`` apply. See :doc:`theory/failure`, "Progressive failure".
 - ``--in-situ [BETA]`` uses in-situ strengths in the FE path and in
   ``--material-cards``: a ply held between others cracks later than on its own.
   The cards then have one material per strength, and each says which of its
@@ -114,7 +120,8 @@ The laminate and the scope of a run are options:
   :doc:`theory/failure`, "In-situ strengths".
 - ``--delta-t K`` puts the residual stress of a temperature change from the
   stress-free state (negative for a cool-down) under every load of
-  ``--envelope`` and ``--progressive``. It needs a material with thermal
+  ``--envelope`` and ``--progressive`` (the solves of ``--fe`` do not take it).
+  It needs a material with thermal
   expansion coefficients and is never inferred.
 - ``--cycles N`` adds the S-N fatigue factor and ``--service-temperature
   T`` / ``--moisture M`` the hygrothermal one (they need a dry
@@ -171,17 +178,23 @@ the default, ``long_voids``, they are long, run along the fibres and thicken it,
 the porous laminate, voids included. ``diluted`` puts them in the resin between the
 fibres instead, and thickens the ply too. ``isotropic``, the default before 1.3.0, is
 for the thickness of a void-free one. ``directional`` is opt-in and uncalibrated:
-flat voids (``--delam-config interface_penny``) weaken the out-of-plane
-stiffness and the interlaminar strengths more than the in-plane ones; for
-spherical voids it is ``isotropic``. It applies to every solve of the run and is
-recorded in the ``solver`` block of the JSON, or in the study's own block
-(``fe_uq``, ``failure_envelope``, ``progressive_failure``). Without ``--delamination`` the run
-is unchanged, and its options are refused (``--porosity-degradation`` is
-also taken by ``--fe``; see :doc:`theory/delamination`).
+flat voids (such as those of the configuration ``interface_penny``) weaken the
+out-of-plane stiffness more than the in-plane one; for
+spherical voids it is ``isotropic``. The ply strengths do not depend on the option,
+except with ``--strength-degradation stiffness``, where ``directional`` weakens the
+interlaminar strengths too. The option applies to every FE solve of the run
+(``--fe``, ``--fe-uq``, ``--envelope``, ``--progressive``, ``--buckling``,
+``--delamination``) and to ``--material-cards``, and is refused without any of them.
+It is recorded in the ``solver`` block of the JSON, or in the study's own block
+(``fe_uq``, ``failure_envelope``, ``progressive_failure``), and in the header of a card.
+The other options of the screening are refused without ``--delamination``.
 
 ``--void-aspect RATIO`` is the width of the voids over their height, as seen in a
-section across the fibres (3 without it). It reaches every configuration that does not name
-another void shape, in the solves of ``--fe``, ``--fe-uq``, ``--buckling``,
+section across the fibres. It reaches every configuration that does not name
+another void shape, ``uniform_flat`` and the clustered ones. Without it
+``uniform_flat`` has 3, and the clustered ones the shape the stiffness rule was
+checked with: 3 for ``long_voids``, round voids for the others. It acts in the
+solves of ``--fe``, ``--fe-uq``, ``--buckling``,
 ``--envelope``, ``--progressive`` and ``--delamination`` and in ``--material-cards``;
 a run without any of them refuses it, because the empirical laws do not know the shape,
 and so does a run whose only solve is a screening of a configuration with another shape.
@@ -256,8 +269,8 @@ hole").
 ``NAME[*COUNT][@MM]``, bottom ply first, each ``COUNT`` plies of the preset
 ``NAME`` (or of the ``--material-file`` material, by its name) ``MM`` thick
 (default the material's ply thickness). ``--layup`` gives the angles, tiled
-to the plies. The run is FE only, ``--fe``, ``--fe-uq`` and/or
-``--envelope`` (and, for plies of one material that differ in thickness only,
+to the plies. The run is FE only, ``--fe``, ``--fe-uq``, ``--envelope`` and/or
+``--progressive`` (and, for plies of one material that differ in thickness only,
 ``--material-cards``; with ``--open-hole`` if wanted): there is no empirical sweep, whose laws knock
 down one material's strength, and the single-material options
 (``--material``, ``--t-ply``, ``--required-knockdown``, ``--uq``,
@@ -325,7 +338,7 @@ The tension, compression and shear strengths of ``--fe`` are the ultimate loads 
 laminates, which is what the tests measured: progressive failure after the first ply,
 with gripped edges (a research method, :doc:`theory/failure`). The interlaminar shear strength is the
 first-ply-failure load of the short beam. ``--fe-first-ply`` compares the coupon strengths with
-the load at which the first ply fails instead. That takes the tension error from 9.0 % to
+the load at which the first ply fails instead. That takes the tension error from 8.9 % to
 12.5 % and all the strengths to 13.0 %, because a laminate with plies across the load
 survives that failure. ``--fe-ultimate`` names the default.
 

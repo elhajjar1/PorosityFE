@@ -212,8 +212,9 @@ def interior_element_mask(mesh: CompositeMesh, geometry: FlexureGeometry,
     mid-span, under the load: the bottom (tension) face there stays
     interior, and the top face is interior from ``margin`` either side of
     the load. On the default 24-ply T800 QI specimen the interior maximum
-    failure index is 0.99 of the domain maximum (0.95 with whole sections
-    dropped); the rest is the free edge.
+    failure index is 0.99 of the domain maximum without voids and 1.00 of it
+    at 3 % voids; with whole sections dropped it would be 0.95 of it in both.
+    It sits in the 90 degree ply next to the tension face, beside mid-span.
 
     Parameters
     ----------

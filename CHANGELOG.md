@@ -12,6 +12,10 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **The numbers the documentation quotes are checked** (#286). `scripts/doc_numbers.py` computes about 1,100 of them again and
+  compares each with the sentence or table row it stands in; the CI job `doc_numbers` runs it, and the quick cases run in
+  the test matrix. Changing a default now names every quoted number that moved. The examples in the docstrings
+  run as tests too (`tests/test_docstrings.py`).
 - **What the fibre-kinking prediction takes for granted, on record.** With the measured, curved shear law of
   IM7/8552 the loss `'larc04'` predicts in compression depends on what voids do to the curved part: 13 % at 3 % voids if it shrinks
   with the shear strength, which is what the linear law amounts to, 4 % if only the stress in it rises, 1 % if it stays. No test tells which,
@@ -2018,6 +2022,17 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **The documentation says what today's package does** (#282, #283, #284). No computed result changes. Besides many
+  numbers left from earlier defaults:
+  - "What's new in 1.3" lists every change of a result, and its ways back to the 1.2 rules were run against code of that
+    version: the old FE strengths need `porosity_degradation='isotropic'` as well as `strength_degradation='stiffness'`.
+  - Conclusions that no longer held: what the numbers of a random void map explain of a strength (most of it, not almost nothing);
+    how the strengths of whole plies and of elements compare on a fine mesh; which loads decide the path of an NCR (compression
+    after interlaminar shear); how much random voids scatter the strength beside a hole (no more than without one).
+  - The first-ply load in tension is further off (12.5 %) than assuming that voids do nothing (8.9 %), and the
+    Established page says so. The database does hold a hot, wet test (dataset AP), not yet compared with the
+    temperature and moisture factor.
+  - The README's figure of the stress around a void showed a formula that is no longer in the code.
 - **Command-line options that were accepted and did nothing** (#279). Nothing changes in a run that uses none of them:
   - `--in-situ` now reaches `--material-cards`. The cards had the ply's own strengths, without a word: for IM7/8552
     in `[0/90]_s` a transverse strength of 53 MPa at 3 % voids where the in-situ ones are 67 and 83. `material_cards`

@@ -121,9 +121,11 @@ class Calibration:
     """
 
     # ------------------------------------------------------------------
-    # Empirical Vp -> strength knockdown coefficients (QI-calibrated)
+    # Empirical Vp -> strength knockdown coefficients
     # ------------------------------------------------------------------
-    # QI-calibrated coefficients. Compression and tension were fitted to an
+    # They hold unscaled for a quasi-isotropic laminate, hence the name of the
+    # tables; not every one was fitted to such coupons. Compression and tension
+    # were fitted to an
     # early data file for the ``[0/45/90/-45/0]_s`` coupons of Elhajjar 2025
     # (Sci. Rep. 15:25977) whose points are not in the paper. The coupons
     # themselves, digitized from its Fig. 5a, support alpha = 2.6 +- 0.4
@@ -165,8 +167,9 @@ class Calibration:
     }
     #: How far the Judd-Wright coefficient of one published study is from the
     #: calibrated ``JUDD_WRIGHT_ALPHA_QI``, by mode: the root mean square of the
-    #: relative difference over the studies of the validation database, each
-    #: fitted on its own up to 5 % voids (4 to 17 studies per mode;
+    #: relative difference over the datasets of the validation database, each
+    #: fitted on its own up to 5 % voids (4 to 17 datasets per mode, some of them
+    #: from one publication;
     #: ``validation.validate_all.study_coefficients``, which a test compares with
     #: this table). It is the ``coef_cov='studies'`` of
     #: :func:`~porosity_fe.propagate_uncertainty` and changes no knockdown.
@@ -384,7 +387,8 @@ def _layup_scales(material: MaterialProperties,
 class EmpiricalSolver:
     """Fast analytical solver using empirical porosity-strength models.
 
-    Coefficients are calibrated against quasi-isotropic data. Only the
+    The coefficients (:class:`Calibration`, which says what each was fitted to)
+    hold unscaled for a quasi-isotropic laminate. Only the
     fiber-direction laminate modes (``tension``, ``compression``) are
     layup-scaled: layups more matrix-dominated than QI under an ``x`` load
     (``[±45]``, ``[90]``, ...) are amplified by a CLT strain-energy blend of
@@ -475,7 +479,8 @@ class EmpiricalSolver:
             ``linear_beta`` are optional partial overrides for the
             QI-calibrated coefficients (see README "Empirical Strength
             Knockdown"). Each accepts a dict keyed by mode
-            (``'compression'`` / ``'tension'`` / ``'shear'`` / ``'ilss'``);
+            (``'compression'`` / ``'tension'`` / ``'shear'`` / ``'ilss'`` /
+            ``'transverse_tension'``);
             modes that are absent fall back to the QI defaults. Override
             values are layup-scaled exactly like the defaults (the scale
             itself is computed from the QI tables, never from the
@@ -1903,10 +1908,9 @@ class EmpiricalSolver:
                        h: float = 1e-4) -> float:
         """Central-difference fallback for the local knockdown sensitivity.
 
-        Useful for paths where the gradient is not closed form (FE or
-        Mori-Tanaka couplings).  For the bundled empirical models this
-        matches :meth:`local_sensitivities` to ~1e-7 and is shipped as a
-        cross-check / drop-in for non-analytic models.
+        For a law whose gradient is not closed form, such as a callable
+        toughness law. For the bundled empirical models it
+        matches :meth:`local_sensitivities` to ~1e-7, as a cross-check.
 
         Parameters
         ----------

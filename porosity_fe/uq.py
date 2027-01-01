@@ -923,11 +923,16 @@ def fracture_load_factor_uncertainty(
 
     Examples
     --------
+    >>> from porosity_fe import MATERIALS, CompositeMesh, FESolver, PorosityField
+    >>> mat = MATERIALS['IM7_8552_epoxy']
+    >>> pf = PorosityField(mat, 0.02)
+    >>> mesh = CompositeMesh.for_dcb(pf, mat, plane_strain=True, ny=1)
+    >>> results = FESolver(mesh, mat, pf, ply_angles='UD').solve('dcb', applied_load=50.0)
     >>> band = results.fracture_load_factor_uncertainty(
-    ...     material, covs={'G_Ic': 0.05, 'G_IIc': 0.07}, n_samples=2000,
-    ...     method='lhs', seed=0)                                   # doctest: +SKIP
-    >>> band.nominal, band.percentiles                             # doctest: +SKIP
-    (2.747, {'p5': 2.63, 'p50': 2.75, 'p95': 2.86})
+    ...     mat, covs={'G_Ic': 0.05, 'G_IIc': 0.07}, n_samples=500,
+    ...     method='lhs', seed=0)
+    >>> round(band.nominal, 2), round(band.percentiles['p5'], 1)
+    (1.49, 1.4)
     """
     from .fe import vcct
 

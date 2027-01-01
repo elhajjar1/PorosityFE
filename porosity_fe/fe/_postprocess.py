@@ -229,10 +229,11 @@ def failure_metrics(
     ``None``). ``residual_local`` is the residual stress of a combined
     solve, whose own maximum failure index is reported (for
     ``thermal_only`` it is the total one). ``interior`` masks the elements
-    of the interior metrics. ``porosity_degradation`` is the mapping the
-    solve degraded its stiffness with; the strengths follow it, by the rule
+    of the interior metrics. The strengths are degraded by the rule
     ``strength_degradation`` (:func:`porosity_fe.fe.failure.degraded_strengths`)
-    at the void content ``strength_porosity`` says (:data:`porosity_fe.StrengthPorosity`).
+    at the void content ``strength_porosity`` says (:data:`porosity_fe.StrengthPorosity`);
+    ``porosity_degradation``, the mapping of the solve's stiffness, enters them only
+    with ``'stiffness'``.
     With ``'empirical'`` a warning is logged when an element's void content
     is beyond the calibration of the empirical law.
 

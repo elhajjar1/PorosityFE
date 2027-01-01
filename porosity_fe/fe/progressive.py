@@ -58,11 +58,13 @@ as the strain grows; ``matrix_cracking='density'`` follows that
 **What it is not.** Neighbours also keep a thin ply from cracking early, which
 is in neither unless the laminate comes from
 :func:`~porosity_fe.in_situ_stack`. There is no delamination growing from
-the cracks and no fracture energy, so failure that starts at a stress
-concentration (a free edge, a hole) depends on the element size, and a
-coupon with free edges on the stiffness a cracked ply is assumed to keep,
-which is what the crack density is for. For the strength of an unnotched
-laminate use in-plane ``resultants``, which have neither problem.
+the cracks. Without a fracture energy, failure that starts at a stress
+concentration (a free edge, a hole) depends on the element size; for the
+fibres of an open-hole coupon ``fiber_fracture_energy=`` gives one
+(:mod:`porosity_fe.fe.fiber_fracture`). A coupon with free edges depends on the
+stiffness a cracked ply is assumed to keep, which is what the crack density is
+for. For the strength of an unnotched laminate use in-plane ``resultants``,
+which have neither problem.
 """
 
 from __future__ import annotations
@@ -167,10 +169,11 @@ class PlyDiscount:
     part of its stiffness. No value is fitted to data.
 
     With in-plane ``resultants`` (gripped edges) the ultimate load of a
-    laminate with fibres along the load hardly depends on it: 831, 836 and
-    853 MPa for a T800 quasi-isotropic laminate in tension that keeps 0.001,
-    0.05 and 0.2. A coupon with free edges depends on it more, 703, 780
-    and 825 MPa, because fibres that end at a free edge are loaded through
+    laminate with fibres along the load hardly depends on it: 831, 837 and
+    855 MPa for an 8-ply T800 quasi-isotropic laminate with 3 % voids in
+    tension that keeps 0.001, 0.05 and 0.2. A coupon with free edges (20 mm
+    wide, 8 x 4 elements) depends on it more, 664, 781
+    and 826 MPa, because fibres that end at a free edge are loaded through
     the matrix. Run a second value (``PlyDiscount(matrix=0.2)``) to see how
     much a result rests on it, or ``matrix_cracking='density'``, which works
     the fraction out.
@@ -939,8 +942,9 @@ def progressive_failure(
         compression that does not fall with the element size
         (:mod:`porosity_fe.fe.fiber_fracture`). The fibres then break only
         across the net section, and soften instead of letting go. It is a
-        measured property and has no default: 81.5 in tension and 106.3 in
-        compression for IM7/8552 (Camanho, Maimi and Davila, 2007).
+        measured property and has no default: for IM7/8552 81.5 in tension
+        (Camanho, Maimi and Davila, 2007), and in compression 106.3 (the same)
+        or 61 (NASA/TM-20205009618), which is closer to the open-hole tests.
     delta_T : float, optional
         Temperature change from the stress-free state in K, negative for a
         cool-down. Its residual stress is then under every load, and is

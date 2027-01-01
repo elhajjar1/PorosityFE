@@ -395,11 +395,16 @@ def fe_porosity_uncertainty(
 
     Examples
     --------
-    >>> from porosity_fe import MATERIALS
-    >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=4)  # doctest: +SKIP
-    >>> study = fe_porosity_uncertainty(mat, 0.03, cov=0.5,
-    ...                                 correlation_length=5.0, seed=1)  # doctest: +SKIP
-    >>> study.statistics('first_ply_failure_load_factor')  # doctest: +SKIP
+    Few draws on a coarse mesh, to keep the example quick:
+
+    >>> import dataclasses
+    >>> from porosity_fe import MATERIALS, fe_porosity_uncertainty
+    >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=4)
+    >>> study = fe_porosity_uncertainty(mat, 0.02, cov=0.3, correlation_length=5.0,
+    ...                                 seed=1, n_samples=4, mesh_res=(8, 4, 4))
+    >>> study.n_samples, round(study.statistics('knockdown')['mean'], 2)
+    (4, 0.98)
+    >>> spread = study.statistics('first_ply_failure_load_factor')['percentiles']
     """
     mat: MaterialProperties | PlyStack
     if isinstance(material, str):

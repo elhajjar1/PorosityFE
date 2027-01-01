@@ -667,9 +667,16 @@ def interface_tractions(results: FieldResults, mesh: CompositeMesh, *,
 
     Examples
     --------
+    >>> import dataclasses
+    >>> from porosity_fe import MATERIALS, CompositeMesh, FESolver, PorosityField
+    >>> material = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=4)
+    >>> field = PorosityField(material, 0.02)
+    >>> mesh = CompositeMesh(field, material, nx=8, ny=4, nz=4, ply_angles=[0, 90])
+    >>> result = FESolver(mesh, material, field).solve('tension')
     >>> tr = interface_tractions(result, mesh)
-    >>> edge = (tr.interface == 3) & np.isclose(tr.x, mesh.L_x / 2)
-    >>> tr.traction[edge, 2]        # sigma_zz across the width at mid-length
+    >>> edge = (tr.interface == 1) & np.isclose(tr.x, mesh.L_x / 2)
+    >>> tr.traction[edge, 2].shape   # sigma_zz across the width at mid-length
+    (5,)
     """
     stress = _checked_stress(results, mesh)
     grid = _grid(mesh)
@@ -835,12 +842,13 @@ def _degraded_rows(material: MaterialProperties, radii: tuple | None, vp: np.nda
     """``(Z_t, S_13, S_23, Z_c)`` per row, degraded at each row's porosity.
 
     One evaluation per distinct porosity level; ``Z_c`` is ``NaN`` without
-    a compression strength. With ``porosity_degradation='directional'``
-    the strengths take the through-thickness ratios of
-    :func:`porosity_fe.fe.failure._interlaminar_strength_ratios` (``Z_c``
-    that of ``Z_t``), with the ``S_13`` stand-in of ``criterion``. With
-    ``strength_degradation='empirical'`` every strength takes its
-    calibrated factor instead (``Z_c`` that of ``Z_t``).
+    a compression strength, and takes the factor of ``Z_t`` with one. With
+    ``strength_degradation='empirical'`` (the default) every strength takes the
+    calibrated factor of its own mode. With ``'stiffness'`` all take the matrix
+    ratio, or with ``porosity_degradation='directional'`` the
+    through-thickness ratios of
+    :func:`porosity_fe.fe.failure._interlaminar_strength_ratios`. ``criterion``
+    picks the ``S_13`` stand-in.
     """
     Zt, S13, S23, Zc_s = (np.full(vp.size, np.nan) for _ in range(4))
     levels, inverse = np.unique(np.clip(vp, 0.0, 1.0), return_inverse=True)
@@ -935,7 +943,8 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
         direction, the margin of the interior failure metrics of the
         in-plane loading modes.
     void_shape_radii : tuple, optional
-        Void shape of the strength degradation; default that of
+        Void shape of the strength degradation, read with
+        ``strength_degradation='stiffness'``; default that of
         ``mesh.porosity_field``.
     porosity_degradation : {'long_voids', 'diluted', 'isotropic', 'directional'}, optional
         Porosity degradation of the strengths (see
@@ -944,8 +953,9 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
         (:attr:`FieldResults.porosity_degradation
         <porosity_fe.FieldResults.porosity_degradation>`; ``'isotropic'``
         for results without it); pass a value to evaluate the onset with
-        another mapping. With
-        ``'directional'`` ``Z_t`` (and ``Zc``) take the through-thickness
+        another mapping. It changes a strength only with
+        ``strength_degradation='stiffness'``: with ``'directional'`` ``Z_t``
+        (and ``Zc``) then take the through-thickness
         ratio ``r_Zt``, ``S_13`` the ``r_S13`` and ``S_23`` the ``r_S23`` of
         :func:`porosity_fe.fe.failure._interlaminar_strength_ratios`
         instead of ``r_m``, so flat voids weaken the interface more; for
@@ -955,9 +965,11 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
         :data:`porosity_fe.StrengthDegradation`). ``None`` (default) takes
         the one the solve used, ``results.strength_degradation``
         (``'stiffness'`` for results without it). With ``'empirical'``
-        ``Z_t`` (and ``Zc``) follow the calibrated transverse-tension law
-        and the interlaminar shears the interlaminar-shear one, each at the
-        interface's void content.
+        ``Z_t`` (and ``Zc``) follow the law of interlaminar tension
+        (:attr:`Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION
+        <porosity_fe.Calibration.JUDD_WRIGHT_ALPHA_INTERLAMINAR_TENSION>`)
+        and the interlaminar shears the calibrated interlaminar-shear one, each
+        at the interface's void content.
 
     Returns
     -------
@@ -976,11 +988,12 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
     -----
     **Strengths.** ``Z_t`` is ``material.sigma_3t``, or ``sigma_2t`` when
     it is ``None``; ``S_13`` is ``material.tau_13``, or ``tau_ilss`` when
-    it is ``None``; ``S_23`` is ``tau_ilss``. All are degraded by the
-    matrix ratio ``r_m`` of :func:`porosity_fe.fe.failure.degraded_strengths`
-    at the porosity of the interface node, like the matrix strengths of the
-    ply criteria (by their own ratios with
-    ``porosity_degradation='directional'``).
+    it is ``None``; ``S_23`` is ``tau_ilss``. All are degraded at the
+    porosity of the interface node, by ``strength_degradation``: each by the
+    Judd-Wright law of its own mode, whatever strength stands in for it
+    (``'empirical'``), or by the matrix ratio ``r_m`` of
+    :func:`porosity_fe.fe.failure.degraded_strengths` (``'stiffness'``; by
+    their own ratios with ``porosity_degradation='directional'``).
 
     **Load factor.** Linear analysis: the traction is ``t_th + lam t_m``,
     with ``t_th`` the averaged thermal residual traction of a combined
@@ -993,9 +1006,17 @@ def delamination_onset(results: FieldResults, mesh: CompositeMesh,
 
     Examples
     --------
+    >>> import dataclasses
+    >>> from porosity_fe import MATERIALS, CompositeMesh, FESolver, PorosityField
+    >>> material = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=4)
+    >>> field = PorosityField(material, 0.02)
+    >>> mesh = CompositeMesh(field, material, nx=8, ny=4, nz=4, ply_angles=[0, 90])
+    >>> result = FESolver(mesh, material, field).solve('tension')
     >>> onset = delamination_onset(result, mesh, material)
-    >>> onset.max_index, onset.critical_interface, onset.onset_load_factor
-    >>> onset.grid(onset.index, onset.critical_interface)   # (ny+1, nx+1) map
+    >>> onset.strength_degradation, bool(onset.onset_load_factor > 0.0)
+    ('empirical', True)
+    >>> onset.grid(onset.index, onset.critical_interface).shape   # (ny+1, nx+1)
+    (5, 9)
     """
     if criterion not in ONSET_CRITERIA:
         raise ValueError(

@@ -165,8 +165,18 @@ def extrapolate_to_nodes(field_gp: np.ndarray, mesh: CompositeMesh, *,
 
     Examples
     --------
+    >>> import dataclasses
+    >>> from porosity_fe import MATERIALS, CompositeMesh, FESolver, PorosityField
+    >>> mat = dataclasses.replace(MATERIALS['T800_epoxy'], n_plies=4)
+    >>> pf = PorosityField(mat, 0.02)
+    >>> mesh = CompositeMesh(pf, mat, nx=6, ny=4, nz=4)
+    >>> result = FESolver(mesh, mat, pf).solve('tension')
     >>> nodal, corner = extrapolate_to_nodes(result.stress_global, mesh)
-    >>> sigma_xx_top = nodal[mesh.nodes[:, 2] == mesh.L_z, 0]
+    >>> nodal.shape == (mesh.n_nodes, 6), corner.shape == (mesh.n_elements, 8, 6)
+    (True, True)
+    >>> sigma_xx_top = nodal[np.isclose(mesh.nodes[:, 2], mesh.L_z), 0]
+    >>> sigma_xx_top.size                    # the nodes of the top face
+    35
     """
     if average not in ('ply', 'all', 'none'):
         raise ValueError(

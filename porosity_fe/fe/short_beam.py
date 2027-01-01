@@ -55,9 +55,10 @@ def require_ilss_geometry(mesh: CompositeMesh) -> FlexureGeometry:
     ValueError
         If the mesh has no ILSS geometry. The solver does not snap the
         supports to node lines of another mesh: on the 30 x 10 production
-        plate the nearest node lines give a span of 4.17 thicknesses and a
-        knockdown 6 % of the stiffness loss off the D2344 specimen's, and
-        the snapped span would change with the mesh.
+        plate the node lines allow a span of 3.79 or 4.17 thicknesses, whose
+        knockdown is 2.5 or 6.9 % of the stiffness loss off the D2344
+        specimen's (at 6 % voids), and the snapped span would change with the
+        mesh.
     """
     geometry = getattr(mesh, 'ilss_geometry', None)
     if geometry is not None:

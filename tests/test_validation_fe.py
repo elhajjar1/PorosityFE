@@ -688,7 +688,7 @@ class TestUltimateLoad:
         reason="set POROSITY_FE_VALIDATION=1 to run the FE solver over the "
                "bundled tension datasets")
     def test_tension_datasets_pinned(self):
-        """The numbers the docs quote: 12.5 % at first-ply failure, 9.0 % at
+        """The numbers the docs quote: 12.5 % at first-ply failure, 8.9 % at
         the ultimate load, from the three laminates that crack early."""
         errors = {}
         for name in ('elhajjar_2025', 'liu_2018', 'liu_2018_md', 'olivier_1995_r922',

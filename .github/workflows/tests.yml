@@ -144,6 +144,37 @@ jobs:
         OPENBLAS_CORETYPE: Sandybridge
       run: python scripts/fingerprint.py --check scripts/fingerprint_baseline.json
 
+  doc_numbers:
+    # The numbers the documentation quotes (issue #286): computed again and
+    # compared with the sentences and tables they stand in. The quick cases also
+    # run in the test matrix; here the slow ones do too, two at a time. A
+    # failure lists each sentence with its computed value: correct the page, and
+    # read the conclusion around the number, or find out what moved it.
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: "3.12"
+        cache: pip
+        cache-dependency-path: |
+          pyproject.toml
+          requirements*.txt
+
+    - name: Install package
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e .
+
+    - name: Recompute the documented numbers
+      env:
+        OMP_NUM_THREADS: "1"
+        OPENBLAS_NUM_THREADS: "1"
+      run: python scripts/doc_numbers.py --jobs 2
+
   streamlit_smoke:
     # Decoupled from the core matrix so Streamlit wheel availability
     # (especially on Python 3.13) can't drop the whole library matrix red.

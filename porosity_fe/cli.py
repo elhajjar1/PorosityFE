@@ -250,14 +250,15 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             "to the preset's ply count), 'UD', or laminate notation with the "
             "ply angles in degrees, such as '[0/45/-45/90]_2s' or "
             "'[0_2/±45]s'. An explicit layup sets the ply count. It applies "
-            "to the sweep, --uq, --fe, --delamination and "
-            "--required-knockdown, and is recorded in the JSON."
+            "to the sweep and to every analysis the options below add, and is "
+            "recorded in the JSON of the sweep."
         ),
     )
     parser.add_argument(
         "--t-ply", type=float, default=None, metavar="MM",
         help=("Ply thickness in mm (default: the preset's); of the porous laminate, "
-              "voids included, unless --porosity-degradation says otherwise."),
+              "voids included (of a void-free one with --porosity-degradation "
+              "isotropic or directional)."),
     )
     parser.add_argument(
         "--configs", nargs="+", default=None, metavar="NAME",
@@ -413,9 +414,11 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             "'glass_epoxy@0.2,T700_epoxy*6,glass_epoxy@0.2' (COUNT plies "
             "of preset NAME, or of the --material-file material by its "
             "name, each MM thick, default the material's t_ply). --layup "
-            "gives the angles, tiled to the plies. The run is then FE only "
-            "(--fe and/or --fe-uq, no empirical sweep: its laws take one "
-            "material), and the FE JSON gains a ply_stack block."
+            "gives the angles, tiled to the plies. The run is then FE only: "
+            "--fe, --fe-uq, --envelope and --progressive, and --material-cards "
+            "when all plies are of one material. There is no empirical sweep, "
+            "whose laws take one material. The FE JSON gains a ply_stack block. "
+            "A research method, like --in-situ."
         ),
     )
     fe.add_argument(
@@ -427,7 +430,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
             "Needs a measured G_Ic in the material (IM7_8552_epoxy, or "
             "--material-file). The in-plane shear strength is raised too only "
             "with BETA, the shear non-linearity in gamma = tau/G12 + "
-            "BETA tau^3 (1/MPa^3, 2.98e-8 for IM7/8552), and a G_IIc."
+            "BETA tau^3 (1/MPa^3, 2.98e-8 for IM7/8552), and a G_IIc. "
+            "A research method."
         ),
     )
     fe.add_argument(
@@ -480,7 +484,8 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "(N/mm, in the sense of the load), beside the void-free "
               "coupon's, in porosity_open_hole_strength_<load>_<config>_<Vp>"
               ".json. A measured property with no default: 81.5 in tension "
-              "and 61 in compression for IM7/8552. Model one repeat of a "
+              "and 61 (or 106.3, another source) in compression for IM7/8552. "
+              "Model one repeat of a "
               "repeated layup: minutes for four plies, a quarter of an hour "
               "for eight. A research method, like --point-stress-distance."))
     buck = parser.add_argument_group(
@@ -556,7 +561,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
     cure = parser.add_argument_group(
         _group_title("thermal residual stress (FE)", 'thermal'),
         "Opt-in: the residual stress of a temperature change under every load "
-        "of --envelope and --progressive.")
+        "of --envelope and --progressive. The solves of --fe do not take it.")
     cure.add_argument(
         "--delta-t", type=float, default=None, metavar="K",
         help=("Temperature change from the stress-free state in K, negative for "
@@ -759,15 +764,20 @@ def _build_arg_parser() -> argparse.ArgumentParser:
               "thickness with its voids), 'diluted' (voids in the resin that thicken "
               "the plies), 'isotropic' (voids that replace resin; the default "
               "before 1.3) or 'directional' (uncalibrated: as isotropic, but flat voids weaken "
-              "E33, G13, G23, Z_t and S_13 more than the in-plane properties). "
+              "E33, G13 and G23 more than the in-plane moduli, and Z_t and the "
+              "interlaminar shear strengths too, but only with --strength-degradation "
+              "stiffness; a research option). Applies to every FE analysis of "
+              "the run and to --material-cards, not only to the screening. "
               "Recorded in the JSON."))
     delam.add_argument(
         "--void-aspect", type=float, default=None, metavar="RATIO",
-        help=("Width over height of the voids for the FE solves, in every "
-              "configuration that does not name another shape (uniform_flat and the "
-              "clustered ones; default 3): about 1 for round voids, more for flat "
-              "ones. From micrographs or X-ray scans of your laminate. Recorded in "
-              "the JSON."))
+        help=("Width over height of the voids for the FE analyses and "
+              "--material-cards, in every configuration that does not name another "
+              "shape: uniform_flat and the clustered ones. About 1 for round voids, "
+              "more for flat ones, from micrographs or X-ray scans of your laminate. "
+              "Without it uniform_flat has 3, and the clustered ones the shape "
+              "--porosity-degradation was checked with: 3 for long_voids, round for "
+              "the others. Recorded in the JSON."))
     return parser
 
 

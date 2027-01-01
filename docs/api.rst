@@ -561,9 +561,12 @@ type checkers use them; at run time each function validates its own input.
    ``'isotropic'``, the default before 1.3.0, is for voids that replace resin.
    Both project the Mori-Tanaka tensor of the porous matrix onto an isotropic
    one. ``'directional'`` is ``'isotropic'`` with the tensor kept transversely
-   isotropic, so flat (penny) voids weaken the out-of-plane constants and the
-   interlaminar strengths more (opt-in, uncalibrated; see the theory pages on
-   micromechanics and failure); the two agree for spherical voids.
+   isotropic, so flat (penny) voids weaken the out-of-plane constants more
+   (opt-in, uncalibrated; see the theory pages on
+   micromechanics and failure); the two agree for spherical voids. The ply
+   strengths do not depend on it, except with
+   ``strength_degradation='stiffness'``, where ``'directional'`` weakens the
+   interlaminar strengths more too.
 
 .. py:data:: StrengthDegradation
 

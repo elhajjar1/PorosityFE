@@ -206,9 +206,9 @@ class FieldResults:
         does not govern is still visible. The ``'delamination'`` entry is
         the stress-based delamination-initiation index: Hashin's
         interlaminar mode evaluated at the ply Gauss points, which sit
-        inside the plies, not on the interfaces; there is no explicit
-        delamination in the model. ``None`` for Tsai-Wu, which does not
-        separate modes.
+        inside the plies, not on the interfaces. The growth of an explicit
+        delamination is in :attr:`crack_front` instead. ``None`` for Tsai-Wu,
+        which does not separate modes.
     per_element_mode_failure_index : dict or None
         Per-element maximum over the Gauss points of each mode, one
         ``(n_elem,)`` array per key of :attr:`failure_mode_maxima`
