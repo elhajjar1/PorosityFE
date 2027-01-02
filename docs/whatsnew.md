@@ -342,6 +342,7 @@ undone, and how, is [below](#going-back-to-the-12-rules).
   `compute_degraded_clt_flexural_modulus` and `local_sensitivities`;
 - an explicit layup with more plies than the material's `n_plies`, or a porosity
   field made for another laminate;
+- a layup given to `FESolver` that is not the mesh's (the solve always took the mesh's);
 - `tsai_wu_F12` below -0.5, void radii that are not positive, and
   `distribution='interface'` on a single ply;
 - an unknown `structural_class` in `recommend_disposition`, whose first argument is
@@ -351,7 +352,7 @@ undone, and how, is [below](#going-back-to-the-12-rules).
 
 | To get | In Python | `porosity-analyze` | In the app |
 |---|---|---|---|
-| the stiffness of 1.2, for plies of void-free thickness | `porosity_degradation='isotropic'`, with no void shape or the one you used | `--porosity-degradation isotropic --configs uniform_spherical` (or another of the old five) | "FE porosity degradation": Isotropic, **and** "Void shape": spherical |
+| the stiffness of 1.2, for plies of void-free thickness | `porosity_degradation='isotropic'`, with no void shape or the one you used | `--porosity-degradation isotropic --configs uniform_spherical` (or another of the old five) | "FE porosity degradation": Isotropic, which sets "Void shape" to spherical unless you have chosen one |
 | the FE strengths of 1.2 | the line above **and** `strength_degradation='stiffness'` | the line above and `--strength-degradation stiffness` | the line above and "FE strength rule": Stiffness heuristic |
 | the 1.2 element and mesh | `formulation='hex8'`, and `mesh_res=(30, 10, 12)` in `build_empirical_pipeline` | not available | Expert mode, `nz` = 12; the element is not available |
 | the empirical shear and transverse tension of 1.2 | `EmpiricalSolver(..., judd_wright_alpha={'shear': 8.0, 'transverse_tension': 10.0}, linear_beta={'shear': 7.0, 'transverse_tension': 9.0})` | not available | not available |
@@ -361,9 +362,9 @@ What to expect of each:
 - **The FE strengths need both rules.** With `strength_degradation='stiffness'` alone the
   coupon keeps 0.998 of its load in compression and 0.982 in tension: the
   strengths are the old ones, the stresses are not. With both it keeps 0.99 and 1.00.
-- **The app and `uniform_flat` keep their flat voids** under every stiffness rule. With
-  Isotropic alone the coupon keeps 0.990 of its stiffness, with spherical voids
-  0.992.
+- **The older rules go with spherical voids.** A flat shape that you choose, and the configuration
+  `uniform_flat` of `porosity-analyze`, stay flat under every stiffness rule: the coupon then
+  keeps 0.990 of its stiffness, with spherical voids 0.992.
 - **These are the rules of 1.2, not its last digit.** The corrected void tensor stays. On the
   coupon with the old element, one layer per ply, the void-free failure indices are those
   of 1.2.0. At 3 % voids they are within about 2 % of them, and the stiffness kept is

@@ -382,7 +382,8 @@ full table.
 list, resolved through `porosity_fe._ply_angles._resolve_ply_angles`.
 `EmpiricalSolver`, `CompositeMesh`, and `FESolver` all funnel through this
 helper to avoid divergent defaults (the bug #44 item 2 fixed). Don't
-re-implement sentinel handling at a call site.
+re-implement sentinel handling at a call site. The layup is the mesh's: `FESolver` refuses another
+one (`CompositeMesh._check_same_layup`; its default `'QI'` is not checked).
 
 ### Sweep orchestration
 
@@ -463,7 +464,8 @@ why `pyproject.toml` adds `E402` / `I001` to
 `[tool.ruff.lint.per-file-ignores]` for `app.py`; don't reorder those
 imports. A sidebar input a scenario restores is keyed and takes its
 default from `_seed(key, default)`, never `value=`, and is listed in
-`scenario.SCENARIO_INPUTS` with its bounds. The material of a config is
+`scenario.SCENARIO_INPUTS` with its bounds. The void shape follows the stiffness rule until the user
+chooses one (`sidebar._follow_void_shape`). Full-width widgets take `**STRETCH`. The material of a config is
 `config._cfg_material(cfg)` (a custom material's fields in
 `cfg["material"]`, else the preset; never index `MATERIALS` with
 `material_name` in the app) and its plate `config._cfg_plate(cfg)`; both

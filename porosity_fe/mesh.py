@@ -2092,6 +2092,23 @@ class CompositeMesh:
                           "layup is not")
         return issues
 
+    def _check_same_layup(self, ply_angles: list[float], caller: str) -> None:
+        """``ValueError`` unless ``ply_angles``, repeated to the laminate's plies as
+        the constructor does, is the layup this mesh was built with."""
+        n_plies = int(self.material.n_plies)
+        own = _normalize_angles(self._ply_layup)
+        if len(ply_angles) <= n_plies and np.allclose(
+                _normalize_angles(_expand_layup(ply_angles, n_plies)), own, atol=_ANGLE_TOL):
+            return
+
+        def text(angles) -> str:
+            return ", ".join(f"{a:g}" for a in angles)
+
+        raise ValueError(
+            f"{caller} [{text(ply_angles)}] is not the layup of the mesh, "
+            f"[{text(self._ply_layup)}], and the solve takes the mesh's. Build the "
+            f"CompositeMesh with the layup you want, or leave ply_angles out here.")
+
     def _log_layup_warning(self) -> None:
         """Log :meth:`layup_discrepancies` as a warning, once per generated mesh.
 

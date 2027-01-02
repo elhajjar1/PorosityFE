@@ -615,22 +615,25 @@ solver.get_failure_load('ilss', environment={'T': 70.0, 'M': 1.0}).knockdown
 
 or `porosity-analyze --cycles 1e5` and `--service-temperature 70 --moisture 1 --tg-dry 200`.
 
-- **Compared with nothing here on porous laminates.** The slopes, 0.08 and 0.10 per factor of ten in
+- **Fatigue: compared with nothing here on porous laminates.** The slopes, 0.08 and 0.10 per factor of ten in
   cycles, come from published reviews of carbon-fibre laminates (Mandell 1991, Curtis
-  1989). The temperature and moisture factor is a published rule for the resin
-  (Chamis 1983). The validation database holds no fatigue tests.
-- **Not yet compared: one set of hot, wet tests.** Dataset AP (`koushyar_2011_hw`) has the
-  short-beam strength of IM7/977-2 at 82 °C, after 30 days at 71 °C and 85 % relative humidity,
-  from 0.2 to 11 % voids, and dataset AO (`koushyar_2011_rtd`) that of the same panels dry, at
-  room temperature. Each is compared with the effect of the voids alone; the pair has not been
-  set against the temperature and moisture factor
-  ([issue 287](https://github.com/elhajjar1/PorosityFE/issues/287)).
+  1989). The validation database holds no fatigue tests.
+- **Temperature and moisture: one set of hot, wet tests with voids.** The factor is a published rule for
+  the resin (Chamis 1983). Short beams of IM7/977-2 kept 0.65 of their strength at 82 °C after 30 days at
+  71 °C and 85 % relative humidity (dataset AP, `koushyar_2011_hw`, against the same panels dry, AO,
+  `koushyar_2011_rtd`). The factor gives 0.78 without moisture and 0.66 with 1 %, and the moisture taken up
+  is not reported, so the tests neither confirm nor contradict it. Porous coupons lost less to
+  heat and moisture than void-free ones (0.73 to 0.76 kept beyond 2 % voids, on seven coupons of each kind), so multiplying
+  the two losses was on the safe side. In panels cured at too low a temperature the factor was far too severe: 0.41 even without
+  moisture, where 0.59 was kept
+  ([Hygrothermal conditioning](theory/fatigue_environment.md#hygrothermal-conditioning)).
 - **Against one set of hot tests the temperature factor is unsafe.** A T700/epoxy (Wen et al. 2023)
   kept 70 % of its interlaminar strength at 70 °C and 46 % at 120 °C, where the factor gives 84
   and 64 %, and 39 % of its compressive strength at 70 °C. In in-plane shear and transverse
   tension it lost less than the factor says
   ([Hygrothermal conditioning](theory/fatigue_environment.md#hygrothermal-conditioning)).
-- **Not checked.** That the factors simply multiply with the effect of voids. By
+- **Not checked.** That the fatigue factor simply multiplies with the effect of voids, and the temperature factor
+  in any strength but interlaminar shear. By
   default voids do not change the slope of the fatigue curve, though the review the
   delamination plan cites (Mehdikhani et al. 2019) finds that fatigue amplifies the
   effect of voids; `FatigueModel(porosity_slope=...)` takes a value of your own and

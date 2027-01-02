@@ -12,6 +12,11 @@ constrained FE solver with the incompatible-mode brick by default. Several
 results change on upgrade; the docs page "What's new in 1.3" lists them.
 
 ### Added
+- **The temperature and moisture factor beside hot, wet tests** (#287): short beams of IM7/977-2, void-free and porous
+  (datasets **AO** and **AP**, and the cure series of the same thesis). At 82 °C, after 30 days at 71 °C and 85 % relative humidity,
+  they kept 0.65 of the strength; the factor gives 0.78 without moisture and 0.66 with 1 %, and how much they took up is not reported, so they
+  neither confirm nor contradict it. Near the glass transition it is far too severe for panels that were not fully cured. Porous coupons lost less
+  than void-free ones, so multiplying by the effect of voids was on the safe side. The method stays a research one.
 - **The numbers the documentation quotes are checked** (#286). `scripts/doc_numbers.py` computes about 1,100 of them again and
   compares each with the sentence or table row it stands in; the CI job `doc_numbers` runs it, and the quick cases run in
   the test matrix. Changing a default now names every quoted number that moved. The examples in the docstrings
@@ -2022,6 +2027,12 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **A layup given to `FESolver` that is not the mesh's is refused.** The solve always took the mesh's layup, and the other one was
+  ignored without a word. `'QI'` is the default of the argument, so it is not checked.
+- **The app: an older stiffness rule alone gives the older numbers** (#285). It now brings the void shape it was checked with, as in the
+  library, until you choose a shape yourself; it kept the flat voids of the new default. The sidebar says which shape the run takes. Loading an old
+  scenario no longer reports the two rules it does not record as "Not restored", and counts its inputs right.
+- **The app no longer uses an argument that Streamlit is dropping** (`use_container_width`), on the versions that have its successor.
 - **The documentation says what today's package does** (#282, #283, #284). No computed result changes. Besides many
   numbers left from earlier defaults:
   - "What's new in 1.3" lists every change of a result, and its ways back to the 1.2 rules were run against code of that
@@ -2030,8 +2041,7 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
     how the strengths of whole plies and of elements compare on a fine mesh; which loads decide the path of an NCR (compression
     after interlaminar shear); how much random voids scatter the strength beside a hole (no more than without one).
   - The first-ply load in tension is further off (12.5 %) than assuming that voids do nothing (8.9 %), and the
-    Established page says so. The database does hold a hot, wet test (dataset AP), not yet compared with the
-    temperature and moisture factor.
+    Established page says so. The database does hold a hot, wet test (dataset AP).
   - The README's figure of the stress around a void showed a formula that is no longer in the code.
 - **Command-line options that were accepted and did nothing** (#279). Nothing changes in a run that uses none of them:
   - `--in-situ` now reaches `--material-cards`. The cards had the ply's own strengths, without a word: for IM7/8552

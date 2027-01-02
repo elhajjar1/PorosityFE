@@ -247,11 +247,17 @@ def parse_scenario(text: str | bytes) -> dict:
     return document
 
 
+class FilledNote(str):
+    """A note on an input that a scenario does not have and that was set to what
+    its run used: nothing was lost."""
+
+
 def apply_scenario(document: dict, state) -> list[str]:
     """Put the inputs of a scenario into the session state.
 
     Returns notes for the user: one per input that could not be restored
-    (unknown, of the wrong type, out of range), each naming the input.
+    (unknown, of the wrong type, out of range), each naming the input, and a
+    :class:`FilledNote` per rule that an old scenario does not record.
     The custom material and the saved run's numbers are restored first, so
     the Material entry of a custom material is valid.
     """
@@ -297,13 +303,15 @@ def apply_scenario(document: dict, state) -> list[str]:
         # Saved when the stiffness heuristic was the only rule: today's
         # default would give the scenario other failure results.
         state["strength_degradation"] = _UNRECORDED_STRENGTH_DEGRADATION
-        notes.append("FE strength rule: not in this scenario, which was saved before "
-                     "there was a choice; set to the stiffness heuristic it used.")
+        notes.append(FilledNote(
+            "FE strength rule: not in this scenario, which was saved before "
+            "there was a choice; set to the stiffness heuristic it used."))
     if "criterion_select" in document["inputs"] \
             and "porosity_degradation" not in document["inputs"]:
         state["porosity_degradation"] = _UNRECORDED_POROSITY_DEGRADATION
-        notes.append("FE porosity degradation: not in this scenario, which was saved "
-                     "before there was a choice; set to the isotropic mapping it used.")
+        notes.append(FilledNote(
+            "FE porosity degradation: not in this scenario, which was saved "
+            "before there was a choice; set to the isotropic mapping it used."))
     if "mesh_nz" in document["inputs"] and "mesh_nz" in state:
         # A restored nz is a value the user set: it must not follow the
         # layup's default (see sidebar._sync_default_nz).

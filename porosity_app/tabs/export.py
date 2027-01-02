@@ -27,7 +27,7 @@ from porosity_fe.reporting import (
     serialise_ncr_pdf,
 )
 
-from ..config import _CFG_DEFAULTS, _config_to_key
+from ..config import _CFG_DEFAULTS, STRETCH, _config_to_key
 from ..runners import fe_vtu_bytes_cached
 from ..summaries import _load_factor_text, ncr_delamination_available
 from ..tabs.common import _placeholder_tab
@@ -76,7 +76,7 @@ def _material_cards_download(result: dict, export_stem: str) -> None:
             data=text,
             file_name=f"{export_stem}_cards{suffix}",
             mime="text/plain",
-            use_container_width=True,
+            **STRETCH,
             key="dl_export_cards",
         )
 
@@ -93,7 +93,7 @@ def _build_export_tab(result: dict | None, layup_for_title: str):
         data=payload_json,
         file_name=f"{export_stem}.json",
         mime="application/json",
-        use_container_width=True,
+        **STRETCH,
         key="dl_export_json",
     )
     st.download_button(
@@ -101,7 +101,7 @@ def _build_export_tab(result: dict | None, layup_for_title: str):
         data=_serialise_payload_csv(payload),
         file_name=f"{export_stem}.csv",
         mime="text/csv",
-        use_container_width=True,
+        **STRETCH,
         key="dl_export_csv",
     )
     if result.get("fe_field") is not None:
@@ -113,7 +113,7 @@ def _build_export_tab(result: dict | None, layup_for_title: str):
             data=fe_vtu_bytes_cached(_config_to_key(result["config"]), result),
             file_name=f"{export_stem}_fe_{fe_slug}.vtu",
             mime="application/octet-stream",
-            use_container_width=True,
+            **STRETCH,
             key="dl_export_vtu",
             help=(
                 "Binary VTK XML (.vtu) of the FE mesh for ParaView: "
@@ -237,7 +237,7 @@ def _build_export_tab(result: dict | None, layup_for_title: str):
         )
         make_ncr = st.form_submit_button(
             "Generate summary", type="primary",
-            use_container_width=True,
+            **STRETCH,
         )
 
     if not make_ncr:
@@ -308,7 +308,7 @@ def _build_export_tab(result: dict | None, layup_for_title: str):
             data=serialise_ncr_pdf(ncr),
             file_name=f"{stem}.pdf",
             mime="application/pdf",
-            use_container_width=True,
+            **STRETCH,
             key="dl_ncr_pdf",
         )
     with dl2:
@@ -317,7 +317,7 @@ def _build_export_tab(result: dict | None, layup_for_title: str):
             data=ncr_md,
             file_name=f"{stem}.md",
             mime="text/markdown",
-            use_container_width=True,
+            **STRETCH,
             key="dl_ncr_md",
         )
     with dl3:
@@ -326,7 +326,7 @@ def _build_export_tab(result: dict | None, layup_for_title: str):
             data=serialise_ncr_json(ncr),
             file_name=f"{stem}.json",
             mime="application/json",
-            use_container_width=True,
+            **STRETCH,
             key="dl_ncr_json",
         )
     with st.expander("Preview summary"):

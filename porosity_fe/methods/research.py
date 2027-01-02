@@ -358,10 +358,12 @@ RESEARCH: tuple[Method, ...] = (
         evidence=(
             "The slope of the fatigue curve comes from published reviews of carbon-fibre "
             "laminates and the temperature and moisture factor from a published rule for the "
-            "resin. Neither factor, nor multiplying it by the effect of voids, has been compared "
-            "with tests on porous laminates: the validation database holds no fatigue tests, and "
-            "its one set of hot, wet ones (short beams at 82 °C) has not been set against the "
-            "temperature and moisture factor yet. Against hot tests of one void-poor T700/epoxy the "
+            "resin. No fatigue test on porous laminates is in the validation database. One set of "
+            "hot, wet short beams (82 °C) kept 0.65 of the strength, where the factor gives 0.78 "
+            "without moisture and 0.66 with 1 %; how much they took up is not reported, so they "
+            "neither confirm nor contradict it. Porous coupons lost less to heat and moisture than "
+            "void-free ones, so multiplying by the effect of voids was on the safe side. Against hot "
+            "tests of one void-poor T700/epoxy the "
             "temperature factor is unsafe in interlaminar shear (0.70 kept at 70 °C, where it "
             "gives 0.84) and in compression, and too severe in in-plane shear."),
         limits=(

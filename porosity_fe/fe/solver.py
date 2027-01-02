@@ -147,10 +147,11 @@ class FESolver:
     ply_angles : list of float or {'QI', 'UD'}, optional
         Optional list of ply angles (degrees), OR a string sentinel —
         ``'QI'`` (default, ``[0, 90, 45, -45]_s``) or ``'UD'`` (all-zero
-        unidirectional). Kept as :attr:`ply_angles` for the record only: the
-        solve takes the angles the mesh was built with
+        unidirectional). The solve takes the angles the mesh was built with
         (``mesh.ply_angles``), so give the layup to :class:`CompositeMesh`;
-        this argument does not lay it up again. Passing ``None``
+        this argument does not lay it up again. It is kept as
+        :attr:`ply_angles` and must agree with the mesh: another layup raises
+        :class:`ValueError` (``'QI'`` is the default, so it is not checked). Passing ``None``
         is deprecated and resolved to ``'QI'`` with a
         :class:`DeprecationWarning` (#44 item 2).
     failure_criterion : {'tsai_wu', 'hashin', 'max_stress', 'larc04'}, optional
@@ -302,7 +303,8 @@ class FESolver:
     callers can introspect what layup the solver was built for; the
     actual per-element angles used during ``solve()`` come from
     ``self.mesh.ply_angles``, which is set when the mesh was constructed
-    (passing ``ply_angles`` here does *not* relayup the mesh).
+    (passing ``ply_angles`` here does *not* relayup the mesh, and a list or
+    ``'UD'`` that is not the mesh's layup is refused).
 
     Each element takes the angle of the ply at its centroid, so a mesh
     whose element layers span several plies of different angles (``nz``
@@ -359,6 +361,9 @@ class FESolver:
         # explicit contract.
         self.ply_angles = _resolve_ply_angles(
             ply_angles, none_means='QI', caller='FESolver.ply_angles')
+        if ply_angles is not None and not (
+                isinstance(ply_angles, str) and ply_angles.upper() == 'QI'):
+            mesh._check_same_layup(self.ply_angles, 'FESolver.ply_angles')
         # Warn (once per mesh) when the element layers merge plies of
         # different angles, so the solve sees a different laminate.
         mesh._log_layup_warning()
