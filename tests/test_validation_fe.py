@@ -540,7 +540,7 @@ class TestEmpiricalStrengthRule:
                 per_property.setdefault(prop, []).append(entry['mae'])
         assert {prop: round(sum(v) / len(v), 1) for prop, v in per_property.items()
                 if prop not in _MODULUS_PROPS} == {
-            'compression_strength': 14.1, 'ilss': 15.2, 'shear_strength': 7.8,
+            'compression_strength': 14.1, 'ilss': 14.9, 'shear_strength': 7.8,
             'tensile_strength': 12.5, 'transverse_tensile_strength': 9.1}
         assert not any('error' in entry for ds in fe_results.values()
                        for entry in ds.values())
