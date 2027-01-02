@@ -322,16 +322,16 @@ datasets, one analysis per data point of the test each property comes from
 error, overall and for the moduli and the strengths beside the empirical
 pipeline's, and adds an "FE path" section to
 ``validation_detail_report.md``. The headline MAE and the PNG do not
-change. Over the bundled datasets the FE moduli are off by 6.6 %, as
-laminate theory is, and the FE strengths by 12.4 %, about
-the empirical pipeline's 12.8 %. Both use the same strength coefficients, so
+change. Over the bundled datasets the FE moduli are off by 6.4 %, as
+laminate theory is, and the FE strengths by 12.3 %, about
+the empirical pipeline's 12.7 %. Both use the same strength coefficients, so
 this shows that the FE path reproduces them and is not an independent check;
 the report says so.
 
 ``--fe-strength stiffness`` (with ``--fe``) runs the FE solver with the
 uncalibrated strength heuristic that was the default before 1.3.0
 (``FESolver(strength_degradation='stiffness')``; :doc:`theory/failure`,
-"Stiffness heuristic"). Its strengths are off by 21.4 %; the moduli do not
+"Stiffness heuristic"). Its strengths are off by 21.2 %; the moduli do not
 change.
 
 The tension, compression and shear strengths of ``--fe`` are the ultimate loads of the
@@ -339,7 +339,7 @@ laminates, which is what the tests measured: progressive failure after the first
 with gripped edges (a research method, :doc:`theory/failure`). The interlaminar shear strength is the
 first-ply-failure load of the short beam. ``--fe-first-ply`` compares the coupon strengths with
 the load at which the first ply fails instead. That takes the tension error from 8.9 % to
-12.5 % and all the strengths to 13.0 %, because a laminate with plies across the load
+12.5 % and all the strengths to 12.9 %, because a laminate with plies across the load
 survives that failure. ``--fe-ultimate`` names the default.
 
 ``--fe-criterion`` (with ``--fe``) sets the failure criterion: by default maximum stress for

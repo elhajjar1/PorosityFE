@@ -56,12 +56,12 @@ points up to 13 % voids:
 | Compression | 4 | 14.1 % | 8.1 % | 32.1 % |
 | In-plane shear | 4 | 7.8 % | 9.6 % | 4.7 % |
 | Transverse tension | 5 | 9.1 % | 5.4 % | 17.6 % |
-| Interlaminar shear | 19 | 16.0 % | 9.1 % | 25.3 % |
-| All | 39 | 12.8 % | 8.0 % | |
+| Interlaminar shear | 19 | 15.7 % | 8.8 % | 25.3 % |
+| All | 39 | 12.7 % | 7.8 % | |
 
-Assuming that voids do nothing is 25.2 % off over the same 39 sets. Tension does not meet the rule
+Assuming that voids do nothing is 25.0 % off over the same 39 sets. Tension does not meet the rule
 of this page: the law and assuming no effect are both 8.9 % off there, because the law takes too
-much off. The linear law is 18.2 % off over all sets and the power law 10.5 %.
+much off. The linear law is 18.1 % off over all sets and the power law 10.4 %.
 
 In-plane shear and transverse tension take the highest coefficient that a study read from its paper
 supports up to 5 % voids. Both were lowered in December 2026; before that they were above every study,
@@ -179,11 +179,11 @@ the Tsai-Wu criterion:
 
 | Quantity | Sets of tests | Error |
 |---|---|---|
-| Moduli | 20 | 6.6 % |
-| Strengths (first-ply failure) | 39 | 13.0 % |
+| Moduli | 20 | 6.4 % |
+| Strengths (first-ply failure) | 39 | 12.9 % |
 
 By strength the errors are 12.5 % in tension, 14.1 % in compression, 7.8 % in
-in-plane shear, 15.2 % in interlaminar shear and 9.1 % in transverse tension. Beyond 5 % voids
+in-plane shear, 14.9 % in interlaminar shear and 9.1 % in transverse tension. Beyond 5 % voids
 they grow as those of the empirical laws do. The ply strengths follow the empirical laws with the same coefficients,
 so this shows that the FE path reproduces those laws. It is not an
 independent check of them.
@@ -222,10 +222,10 @@ short_beam_shear(FESolver(beam, material, field).solve('ilss'), beam)
 
 Command line: `--fe ilss`.
 
-**How far off it was.** 15.2 % on 19 sets of interlaminar shear tests on porous
-laminates, with the coefficient of the empirical knockdown; assuming no effect is 36.1 % off. Nine sets that go beyond
+**How far off it was.** 14.9 % on 19 sets of interlaminar shear tests on porous
+laminates, with the coefficient of the empirical knockdown; assuming no effect is 35.7 % off. Nine sets that go beyond
 5 % voids (Bender, Bowles, Costa's tape, Gagauz, Goodwin, Jeong's polyimide and Olivier's first prepreg)
-are 15 to 32 % off and the other ten 8.8 % on average.
+are 15 to 32 % off and the other ten 8.3 % on average.
 
 **Where not to use it.** For a first-ply load closer than about 5 %: it moves by
 that much with the mesh. The stresses right under the supports and the load do

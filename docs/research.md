@@ -298,9 +298,9 @@ or `porosity-analyze --fe flexure_3pt`.
 - **Checked against theory.** Without voids the specimen's modulus is within 0.2 % of
   lamination theory for a unidirectional beam, and 1.1 % below it for a
   quasi-isotropic one, because its free edges are softer.
-- **Compared with porous laminates.** Seven sets of flexure tests: 11.9 % off, where
-  assuming that voids do nothing is 14.8 % off, and closer in each of the seven. But
-  the coupons lost 12.1 % of their modulus on average and the model loses 2.5 %, so
+- **Compared with porous laminates.** Seven sets of flexure tests: 11.5 % off, where
+  assuming that voids do nothing is 14.3 % off, and closer in each of the seven. But
+  the coupons lost 11.8 % of their modulus on average and the model loses 2.5 %, so
   it misses most of the effect. Softer resin, shear in short spans and flat voids are
   far too small to explain the rest; laminates that thicken by more than their voids
   have the right size for two of the four unidirectional sets, and nothing here
@@ -574,14 +574,14 @@ a case with a known answer the void content and the coefficient cause 80 and
 
 The band itself is still too narrow. The range meant to hold
 90 % of the results holds 54 % of the 196 strengths measured on laminates with up to
-5 % voids, and 75 % with the 5 % scatter of the strength added. That is with
+5 % voids, and 74 % with the 5 % scatter of the strength added. That is with
 `coef_cov='studies'`, the scatter of the coefficient between published studies, each study
-left out of the scatter it is compared with. With an assumed 10 % it holds 24 and 63 %:
+left out of the scatter it is compared with. With an assumed 10 % it holds 26 and 63 %:
 
 | Strength | Points | Assumed 10 % | With the strength scatter | `'studies'` (the default) | With the strength scatter |
 |---|---|---|---|---|---|
 | Tension | 36 | 11 % | 69 % | 33 % | 75 % |
-| Interlaminar shear | 115 | 28 % | 64 % | 63 % | 77 % |
+| Interlaminar shear | 115 | 31 % | 65 % | 63 % | 76 % |
 | Compression | 19 | 11 % | 47 % | 26 % | 68 % |
 | In-plane shear | 12 | 25 % | 42 % | 33 % | 58 % |
 | Transverse tension | 14 | 43 % | 71 % | 86 % | 86 % |
@@ -690,8 +690,8 @@ FESolver(mesh, ply, field, ply_angles=angles, strength_porosity='ply')       # P
 
 or `--strength-degradation stiffness` and `--porosity-degradation directional`.
 
-- **Compared with porous laminates: the stiffness-based rule.** 21.4 % off over the 39
-  strength entries of the database, against 12.4 % for the default (21.2 and 13.0 % at the first ply failure) and 25.2 % for
+- **Compared with porous laminates: the stiffness-based rule.** 21.2 % off over the 39
+  strength entries of the database, against 12.3 % for the default (21.0 and 12.9 % at the first ply failure) and 25.0 % for
   assuming that voids do nothing. It loses too little:
   at 10 % voids it leaves a short beam 91 % of its interlaminar strength,
   where the coupons of Olivier et al. (1995) kept 74 %. Only in tension is it no

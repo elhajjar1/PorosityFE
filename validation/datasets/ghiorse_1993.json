@@ -65,11 +65,11 @@
       ],
       "normalized_values": [
         1.0,
-        0.903,
-        0.806,
-        0.709,
-        0.612,
-        0.515
+        0.949,
+        0.8471,
+        0.7451,
+        0.6432,
+        0.5413
       ],
       "digitization_method": "tabulated"
     },
@@ -90,14 +90,14 @@
       ],
       "normalized_values": [
         1.0,
-        0.947,
-        0.894,
-        0.841,
-        0.788,
-        0.735
+        0.9728,
+        0.9183,
+        0.8639,
+        0.8095,
+        0.755
       ],
       "digitization_method": "tabulated"
     }
   },
-  "notes": "Values derived from stated knockdown rates (9.7%/% ILSS, 10.3%/% flex str, 5.3%/% flex mod) at 0.5% intervals. Linear model per the paper's reported relationship. Note: paper does not explicitly tabulate per-point values; these are regression-derived."
+  "notes": "Not measured points: calculated from the loss rates the paper states per 1 % voids (9.7 % of the interlaminar shear strength, 5.3 % of the flexural modulus; the 10.3 % of the flexural strength has no key here). The paper itself has not been seen. The rates are taken as shares of the void-free value, a straight line from 0 % voids, and every value is divided by that of the least porous laminate, 0.5 %: (1 - rate * Vp) / (1 - rate * 0.5). Counted from the 0.5 % laminate instead, they would be up to 0.02 higher. The measured points, if the paper gives them, would replace these."
 }

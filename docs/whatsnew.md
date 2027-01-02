@@ -206,10 +206,10 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   are labelled illustrative: the released drawing or process
   specification governs.
 - **`validate_porosity --fe`** runs the FE solver against the strength
-  and modulus datasets. The FE moduli are off by 6.6 % on average and the FE
-  strengths, at the ultimate load of each coupon, by 12.4 %, about what the empirical laws are
+  and modulus datasets. The FE moduli are off by 6.4 % on average and the FE
+  strengths, at the ultimate load of each coupon, by 12.3 %, about what the empirical laws are
   whose coefficients they use. The 1.2
-  strength rule is off by 21.4 % (`--fe-strength stiffness`). See
+  strength rule is off by 21.2 % (`--fe-strength stiffness`). See
   {doc}`theory/failure`, "Calibrated strengths", for the limits.
 - **More validation data, and what it says.** There are 32 strength and modulus
   datasets, from 13. Nineteen are from papers that were not in 1.2.0. Those of Bowles 1992,
@@ -217,7 +217,7 @@ studies rank which inputs drive each output (`sensitivity_ranking`). See
   again from the papers; Almeida 1994, Wang 2022, Wen 2023 and Zhang 2025, which have no
   such data, were removed. The new data fit no coefficient but those of in-plane shear and
   transverse tension, lowered to the highest value a checked study supports. The headline
-  error rises from the 7.7 % that 1.2.0 published to 10.7 %: 7.3 % up to the 5 % voids the
+  error rises from the 7.7 % that 1.2.0 published to 10.6 %: 7.2 % up to the 5 % voids the
   laws are calibrated to and 17.8 % beyond. Each dataset's baseline point, right by
   construction, no longer counts. Two files are still not checked against their papers; the
   README names them.
@@ -260,7 +260,7 @@ undone, and how, is [below](#going-back-to-the-12-rules).
   the plies the thickness of the porous laminate.** The voids run along the fibres
   and are three times as wide as high unless you say otherwise (`void_shape=`,
   `--void-aspect`), so they cost more through the thickness than in the plane. The
-  mean error over the measured moduli falls from 8.1 to 6.6 %. See
+  mean error over the measured moduli falls from 7.9 to 6.5 %. See
   {doc}`theory/micromechanics`, "Long voids in the ply".
 - **FE strengths fall much further with porosity.** Each ply strength
   now follows the calibrated law of its mode instead of the square root of

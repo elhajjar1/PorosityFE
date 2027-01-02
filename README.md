@@ -295,9 +295,9 @@ and p5/p50/p95 of the knockdown and failure stress. The sampled inputs are:
 
 The last two CoVs are assumptions; replace them with values from your own
 data. The 5 to 95 % band is still too narrow: it holds 54 % of the 196 strengths
-measured up to 5 % voids (75 % with the scatter of the strength), each study left out of
+measured up to 5 % voids (74 % with the scatter of the strength), each study left out of
 the scatter it is compared with. With an assumed 10 % (`--uq-coef-cov 0.10`) it holds
-24 % (63 %).
+26 % (63 %).
 Each result also ranks the scattered inputs by their share of the
 scatter (`sensitivity`, Spearman and standardized rank regression), and the
 summary line names the input that drives each mode's failure stress. The
@@ -1129,24 +1129,24 @@ or in-process via `validation/validate_all.py`.
 
 | Property | # datasets | Overall MAE | Assuming no effect of voids |
 |---|---|---|---|
-| ILSS (short-beam shear) | 19 | 16.0% | 36.1% |
+| ILSS (short-beam shear) | 19 | 15.7% | 35.7% |
 | Tensile strength | 7 | 8.9% | 8.9% |
 | Tensile modulus | 5 | 2.3% | 3.5% |
 | Compression modulus | 1 | 2.6% | 9.1% |
 | Transverse tensile modulus | 4 | 1.7% | 4.2% |
 | Transverse tensile strength | 5 | 9.1% | 15.8% |
-| Flexural modulus (D-matrix CLT) | 7 | 11.9% | 14.8% |
+| Flexural modulus (D-matrix CLT) | 7 | 11.5% | 14.3% |
 | Compression strength | 4 | 14.1% | 22.1% |
 | Shear strength | 4 | 7.8% | 16.1% |
 | Shear modulus (A-matrix CLT) | 3 | 9.5% | 11.3% |
 
-The last column is what a model that ignores the voids would score, and says whether the error in the middle means anything. In interlaminar and in-plane shear the law takes half of it away, and in compression and transverse tension about two fifths. In tension it takes nothing: ignoring the voids is as close. The shear modulus hardly gains: its tests lost 9.6 % on average and the model takes 2.6 % off. The moduli are those of the porous laminate at its own thickness, as a test measures them, with nothing fitted: the voids thicken the plies, run along the fibres and are three times as wide as high unless you say otherwise ([Long voids in the ply](docs/theory/micromechanics.md)). The flexural modulus is a research method here all the same: the coupons lost 12.1 % on average and the model loses 2.5 %, less than a quarter of it. With `porosity_degradation='isotropic'`, the default before 1.3.0, the five moduli are 3.1 (tensile), 7.6 (compression), 2.1 (transverse), 14.6 (flexural) and 9.1 % (shear) off: worse where the fibres carry the load, about the same where the matrix does.
+The last column is what a model that ignores the voids would score, and says whether the error in the middle means anything. In interlaminar and in-plane shear the law takes half of it away, and in compression and transverse tension about two fifths. In tension it takes nothing: ignoring the voids is as close. The shear modulus hardly gains: its tests lost 9.6 % on average and the model takes 2.6 % off. The moduli are those of the porous laminate at its own thickness, as a test measures them, with nothing fitted: the voids thicken the plies, run along the fibres and are three times as wide as high unless you say otherwise ([Long voids in the ply](docs/theory/micromechanics.md)). The flexural modulus is a research method here all the same: the coupons lost 11.8 % on average and the model loses 2.5 %, less than a quarter of it. With `porosity_degradation='isotropic'`, the default before 1.3.0, the five moduli are 3.1 (tensile), 7.6 (compression), 2.1 (transverse), 14.2 (flexural) and 9.1 % (shear) off: worse where the fibres carry the load, about the same where the matrix does.
 
 **Up to 5 % voids, and beyond.** The laws are calibrated to about 5 % voids. The table counts every point, and two in five of them lie beyond:
 
 | Points | Overall MAE | (dataset, property) pairs | ILSS | Compression strength | Transverse tensile strength |
 |---|---|---|---|---|---|
-| Up to 5 % voids (275) | **7.3%** | 57 | 9.1% | 8.1% | 5.4% |
+| Up to 5 % voids (275) | **7.2%** | 57 | 8.8% | 8.1% | 5.4% |
 | Beyond (164) | **17.8%** | 40 | 25.3% | 32.1% | 17.6% |
 
 Beyond 5 % voids 129 of the 143 measured strengths are above the law, some far above it. The others are below it: by up to 0.15 of the void-free strength in the interlaminar shear of a satin-weave fabric, and 0.05 elsewhere. So the law is not a safe estimate there either.
@@ -1169,19 +1169,19 @@ Transverse compression strength (`sigma_2c`) has no empirical loading mode becau
 Predicted against measured, every scored data point of the database: on the line the model is exact, and the band is ±10 % of the measured value. `validate_porosity` writes this figure (`validation_parity_strength_modulus.png`), one for the toughness datasets and, with `--fe`, one for the FE path. Each panel's "by dataset" MAE is the table's.
 
 Overall MAE:
-- Property-weighted: **10.72%** across 59 (dataset, property) pairs (each entry weighted equally — what `validate_porosity` reports as the headline).
-- Point-weighted: **14.13%** across 439 individual (Vp, normalized) data points (each measurement weighted equally — the standard convention in regression-error reporting).
+- Property-weighted: **10.58%** across 59 (dataset, property) pairs (each entry weighted equally — what `validate_porosity` reports as the headline).
+- Point-weighted: **14.03%** across 439 individual (Vp, normalized) data points (each measurement weighted equally — the standard convention in regression-error reporting).
 
 Each dataset's baseline point, normalized to 1 and so predicted exactly by construction, is left out of both and of the point counts.
 
 **The datasets have letters.** Each keeps a fixed letter, A to AU so far, listed in [validation/DATASETS.md](validation/DATASETS.md) with what it measures and whether its numbers were checked against the paper.
 
-**Which files were checked against their papers.** The numbers of 30 of the 32 datasets were read from the papers. The other two belong to one import of May 2026: H `ghiorse_1993` and W `tang_1987` have not been compared with their papers yet. Of the thirteen files of that import eleven were compared by the end of 2026. Ten did not hold their papers' data, and one (Stamopoulos et al. 2016) held a table that the figures and the text of its paper contradict. Seven of the papers were entered again from their tables and figures, the coupons of Elhajjar (2025) among them, whose old file the tension and compression coefficients were fitted to, and four files were removed: Almeida 1994, Wang 2022 and Wen 2023, whose papers do not measure these properties against void content, and Zhang 2025 (PEEK), whose paper computes them.
+**Which files were checked against their papers.** The numbers of 30 of the 32 datasets were read from the papers. The other two belong to one import of May 2026: H `ghiorse_1993` and W `tang_1987` have not been compared with their papers yet. The points of H are not measured ones: they are calculated from the loss rates the paper states per 1 % voids, taken as shares of the void-free value. Of the thirteen files of that import eleven were compared by the end of 2026. Ten did not hold their papers' data, and one (Stamopoulos et al. 2016) held a table that the figures and the text of its paper contradict. Seven of the papers were entered again from their tables and figures, the coupons of Elhajjar (2025) among them, whose old file the tension and compression coefficients were fitted to, and four files were removed: Almeida 1994, Wang 2022 and Wen 2023, whose papers do not measure these properties against void content, and Zhang 2025 (PEEK), whose paper computes them.
 
 | Files | (dataset, property) pairs | Overall MAE | Up to 5 % voids | Assuming no effect, up to 5 % |
 |---|---|---|---|---|
 | Read from the papers | 54 | 10.9% | 7.1% | 10.9% |
-| H and W | 5 | 8.9% | 8.9% | 25.9% |
+| H and W | 5 | 7.2% | 7.2% | 23.9% |
 
 The first row is the better guide to what to expect on a laminate that is not in the database. On those files alone, up to 5 % voids, the law beats assuming no effect in compression (8.1 against 19.1 %), interlaminar shear (9.2 against 16.4 %), in-plane shear (9.6 against 11.8 %) and transverse tension (5.4 against 9.0 %), and is further off in tension (6.3 against 4.8 %): there it takes too much off.
 
@@ -1191,13 +1191,13 @@ The two aggregations differ because datasets carry very different numbers of poi
 
 | FE quantity | Entries | FE MAE | Empirical pipeline |
 |---|---|---|---|
-| Moduli (structural stiffness) | 20 | 6.6% | 6.6% (CLT) |
-| Strengths (ultimate load; interlaminar shear: first-ply failure) | 39 | 12.4% | 12.8% (Judd-Wright) |
-| All | 59 | 10.4% (13.4% point-weighted over 439 points) | 10.7% (14.1%) |
+| Moduli (structural stiffness) | 20 | 6.4% | 6.5% (CLT) |
+| Strengths (ultimate load; interlaminar shear: first-ply failure) | 39 | 12.3% | 12.7% (Judd-Wright) |
+| All | 59 | 10.3% (13.3% point-weighted over 439 points) | 10.6% (14.0%) |
 
-The FE stiffness follows the data as well as laminate theory does, since both use the same porous ply. The FE strength error is 14.1 % in compression, 8.9 % in tension, 7.8 % in in-plane shear, 15.2 % in interlaminar shear and 9.1 % in transverse tension, averaged by dataset. The ply strengths take the coefficients of the empirical laws, so this shows that the FE path reproduces those laws; it is not a second check of them. `--fe-first-ply` compares the load at which the first ply fails (Tsai-Wu) instead: 13.0 % over the strengths and 12.5 % in tension, because a multidirectional laminate survives that load. The other strengths hardly move.
+The FE stiffness follows the data as well as laminate theory does, since both use the same porous ply. The FE strength error is 14.1 % in compression, 8.9 % in tension, 7.8 % in in-plane shear, 14.9 % in interlaminar shear and 9.1 % in transverse tension, averaged by dataset. The ply strengths take the coefficients of the empirical laws, so this shows that the FE path reproduces those laws; it is not a second check of them. `--fe-first-ply` compares the load at which the first ply fails (Tsai-Wu) instead: 12.9 % over the strengths and 12.5 % in tension, because a multidirectional laminate survives that load. The other strengths hardly move.
 
-The heuristic that was the default before 1.3.0 (`--fe-strength stiffness`; `FESolver(strength_degradation='stiffness')`) is off by 21.4 % on the strengths: it scales them by `sqrt(stiffness retention)`, which at 10 % voids leaves a unidirectional laminate 99.9 % of its tensile strength and a short beam 91 % of its failure load, where Olivier et al. 1995 measured 94 % and 74 %. It loses far too little in compression and interlaminar shear, and is as close as the default only in tension (8.9 %).
+The heuristic that was the default before 1.3.0 (`--fe-strength stiffness`; `FESolver(strength_degradation='stiffness')`) is off by 21.2 % on the strengths: it scales them by `sqrt(stiffness retention)`, which at 10 % voids leaves a unidirectional laminate 99.9 % of its tensile strength and a short beam 91 % of its failure load, where Olivier et al. 1995 measured 94 % and 74 %. It loses far too little in compression and interlaminar shear, and is as close as the default only in tension (8.9 %).
 
 **Interlaminar toughness (exploratory, not in the headline).** Eight more datasets measure the interlaminar toughness against void content: Hakim et al. 2017 (T700/EPON 828 DCB, static G_Ic 0.52 / 0.44 / 0.45 N/mm at 1.49 / 1.77 / 3.43 % voids, Table 1), Agius & Fox 2015 (G_IIc 21 % higher below 0.3 % voids than at 1.5 %, from the abstract), Olivier et al. 2007 (T700GC/M21 DCB, propagation G_Ic 0.348 / 0.266 N/mm at 0.1 / 5.09 % voids, the means of the Fig. 8 R-curves read from the PDF's vector graphics), Asp & Brandt 1997 (HTA/6376C DCB and ENF, void-free / 0.9 %: mode I initiation unchanged, propagation +74 %, mode II −8 %), Russell & Street 1982 (AS1/3501-6, 2.1 %: mode I initiation +5 %, mode II +12 %) Vorobyev et al. 2020 (infused UD carbon/epoxy DCB, G_Ic 0.25 / 0.13 / 0.11 N/mm at 0.41 / 1.12 / 5.23 %) and Carraro et al. 2015 (STS40 NCF/EC157 DCB, two files for the 0° and −45° interfaces, void-free against 1.9 % and 1.23 %: initiation 0.88 and 1.35 times the void-free value, propagation 1.32 and 1.61 times, read from the R-curves of Figs. 15 and 18). They run through the porosity-toughness law of the FE fracture outputs (`ToughnessKnockdown`, default `G_c = G_c0 exp(-b Vp)` with the uncalibrated placeholders `b_I = 6.2`, `b_II = 14`) and are reported in a section and summary line of their own: 22.50 % property-weighted, 25.40 % point-weighted over 10 entries and 16 points (baseline points left out). The studies contradict each other (toughness falls, holds or rises with voids; a least-squares b per mode and stage runs from −2.9 to 15.9, per study from −62 to 18.6), so the placeholders stay uncalibrated; see the delamination theory page. The headline above is unchanged by them. Each toughness block is tagged with its test stage (initiation / propagation) and starter crack (insert / precracked), `unspecified` where the source does not say. Abdelal 2013 (a dissertation, glass/epoxy) was examined and held back: its panels read 0.4–1.0 % voids by burn-off and 1.5–5.8 % by X-ray CT.
 
