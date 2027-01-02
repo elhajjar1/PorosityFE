@@ -265,7 +265,7 @@ class TestAgainstMeasuredModuli:
         return {prop: np.mean(v, axis=0) for prop, v in found.items()}
 
     @pytest.mark.parametrize('prop, expected', [
-        ('flexural_modulus', [11.91, 14.61, 11.79, 14.78]),
+        ('flexural_modulus', [11.47, 14.16, 11.35, 14.32]),
         ('tensile_modulus', [2.32, 3.06, 2.31, 3.47]),
         ('compression_modulus', [2.65, 7.65, 1.77, 9.10]),
         # Across the fibres 'diluted' is further off than assuming no effect.

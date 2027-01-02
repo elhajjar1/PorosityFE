@@ -102,7 +102,7 @@ Still open:
   runs from an equivalent coefficient of 4.5 to 0.4 with what voids do to the curved part of the shear
   curve, which no test here tells; it needs shear curves of porous coupons up to failure.
 - **Validation data of the May 2026 import** (data): two files are left, H (Ghiorse
-  1993) and W (Tang 1987), which need the PDFs.
+  1993; its points are calculated from the loss rates the paper states) and W (Tang 1987), which need the PDFs.
 - **The shape of the voids** (data): the default stiffness takes them three times as wide as high (your
   decision of 2026-12-31: transverse modulus 7.3 to 1.7 % off). Sections across the fibres of the
   laminates with measured moduli would replace that judgement.
@@ -110,8 +110,8 @@ Still open:
   coupons of Tang 1987 and Ghiorse 1993, if the papers give them
   (Olivier 1995, Liu 2006 and Stamopoulos 2016 do not, coupon by coupon); the three cross-ply sets lose more than anything explains.
 - **The `--uq` band** (data): it scatters the coefficient as the published studies do by default since
-  your decision of 2026-12-31, and holds 54 % of the measured strengths (75 % with the strength's scatter) where
-  it says 90; with the assumed 10 % it was 24 %. More studies in in-plane shear and compression, or a
+  your decision of 2026-12-31, and holds 54 % of the measured strengths (74 % with the strength's scatter) where
+  it says 90; with the assumed 10 % it is 26 %. More studies in in-plane shear and compression, or a
   coefficient nearer their mean, would close more of the gap.
 - **The coefficients themselves** (owner, #221): those of compression and tension were fitted to
   points that are not in the paper; its coupons, digitized from Fig. 5a, support 2.6 and 1.1. The
@@ -124,7 +124,7 @@ Still open:
 - **Power-law exponents and the source of the ILSS coefficient**
   (owner): the exponents are close to the studies in tension and across the fibres (1.8 against 1.9,
   4.5 against 4.1) and half in compression (2.8 against 5.8), and the power law is now the closest of
-  the three (10.5 against 12.8 % for Judd-Wright); the repository does not record what 10.0 was fitted to.
+  the three (10.4 against 12.7 % for Judd-Wright); the repository does not record what 10.0 was fitted to.
 - **Porous coupons with a hole** (data): no measured strength is in the database.
   Rubin and Jerina (1993), cited in the review of Mehdikhani et al. (2019), report
   open-hole compression up to 15 % voids; the paper is not open access.

@@ -76,7 +76,7 @@ propagate_uncertainty(0.03, 'T800_epoxy', 'ilss', vp_cov=0.1, coef_cov='studies'
 
 To see whether such a band holds a laminate it has not seen, every study was left out
 of the scatter it was compared with. Of the 196 strengths measured up to 5 % voids the
-5 to 95 % band then holds 54 %, against 24 % with an assumed CoV of 0.1, and 75 %
+5 to 95 % band then holds 54 %, against 26 % with an assumed CoV of 0.1, and 74 %
 against 63 % with a 5 % scatter of the strength added ({doc}`../research`, "Uncertainty of
 the empirical knockdown", has the table by strength). That is why it is the default of `--uq`
 and of the app, and why it is still not enough: a band that says 90 % should hold 90 %.

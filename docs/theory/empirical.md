@@ -117,13 +117,13 @@ validation database on its own, up to 5 % voids and with a free void-free streng
 | `compression` | 6.9 | 4 | 2.5 to 9.1 | 5.9 ± 3.6 | 0.47 |
 | `tension` | 3.9 | 7 | -0.5 to 5.9 | 2.0 ± 2.0 | 0.68 |
 | `shear` | 6.0 | 4 | -0.5 to 6.0 | 2.8 ± 2.9 | 0.67 |
-| `ilss` | 10.0 | 17 | 2.3 to 14.2 | 7.2 ± 3.6 | 0.45 |
+| `ilss` | 10.0 | 17 | 2.3 to 13.5 | 7.1 ± 3.6 | 0.45 |
 | `transverse_tension` | 6.6 | 5 | 1.7 to 6.6 | 4.2 ± 1.9 | 0.45 |
 
 A study is here one dataset: the coupons of one material and one test condition. A paper with two
 materials gives two, so the 17 datasets of interlaminar shear come from 11 papers, the 7 of tension
 from 5 and the 5 of transverse tension from 4. With one mean value per paper the last column would
-read 0.46, 0.72 and 0.39 for these three.
+read 0.45, 0.72 and 0.39 for these three.
 
 None of the coefficients in use is a mean of these studies. Those of compression, tension
 and interlaminar shear are within one standard deviation of it. Those of in-plane
@@ -155,7 +155,7 @@ study that follows the law and below 1 one that lost less
 | Atmospheric cure | 3 | 0.23 to 1.28 | 0.62 ± 0.57 |
 | Consolidation pressure | 22 | -0.13 to 1.52 | 0.55 ± 0.39 |
 | Resin infusion | 2 | 0.40 to 0.74 | 0.57 ± 0.24 |
-| Not stated | 6 | 0.45 to 1.42 | 0.81 ± 0.39 |
+| Not stated | 6 | 0.45 to 1.35 | 0.80 ± 0.37 |
 
 *Consolidation pressure* is a lower or later pressure in the autoclave, press or die;
 *atmospheric cure* no more than a vacuum bag; *added agent* a blowing agent or water between

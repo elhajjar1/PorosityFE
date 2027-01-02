@@ -424,8 +424,8 @@ and the parity figures `validation_parity_*.png` (`generate_parity_plots`:
 predicted against measured per property; each result entry's `baseline` mask
 marks the normalization anchors the MAE and the figures leave out; the README
 copy in `screenshots/` is rendered at `savefig.dpi` 110).
-The headline (10.72 %) counts every point; `summarize_mae_by_range` splits it at the
-5 % voids the laws are calibrated to (7.30 % within, 17.77 % beyond), and
+The headline (10.58 %) counts every point; `summarize_mae_by_range` splits it at the
+5 % voids the laws are calibrated to (7.15 % within, 17.77 % beyond), and
 `study_coefficients` fits each study's own Judd-Wright `alpha`; its `cov` is
 `Calibration.JUDD_WRIGHT_ALPHA_STUDY_COV` (`propagate_uncertainty(coef_cov='studies')`, the default of
 `--uq` and the app, not of the function, where nothing scatters unless named),
@@ -440,12 +440,12 @@ figures, with how each value was read in `data_source` and how the voids were ma
 (`coefficients_by_void_origin` groups the studies by it).
 `validate_porosity --fe` (`run_all_datasets_fe`) also runs the FE solver
 against the strength and modulus datasets, one analysis per data point, and
-reports its MAE apart from the headline: 6.58 % on the moduli and 12.40 % on
+reports its MAE apart from the headline: 6.42 % on the moduli and 12.26 % on
 the strengths (which take the empirical coefficients). A coupon strength is the ultimate load by default
 (progressive failure, maximum stress), as the tests measure it; the short beam has only its first-ply failure
-(Tsai-Wu). `--fe-first-ply` (`ultimate=False`) compares first-ply loads, 13.04 %: quote that number for the
+(Tsai-Wu). `--fe-first-ply` (`ultimate=False`) compares first-ply loads, 12.89 %: quote that number for the
 established FE coupon solve, since progressive failure is a research method. Each entry records its `quantity` and criterion.
-`--fe-strength stiffness` runs the old heuristic (21.37 %, 21.16 % at the first ply). The full-database numbers are pinned by tests behind
+`--fe-strength stiffness` runs the old heuristic (21.20 %, 20.98 % at the first ply). The full-database numbers are pinned by tests behind
 `POROSITY_FE_VALIDATION=1` (about a minute each).
 
 ### Streamlit app bootstrap

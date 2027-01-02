@@ -2027,6 +2027,12 @@ results change on upgrade; the docs page "What's new in 1.3" lists them.
   executable build is `ValidatePorosity.spec`.
 
 ### Fixed
+- **Dataset H (Ghiorse 1993) corrected** (#281). Its points are calculated from the loss rates the paper states per 1 % voids. They were
+  left as shares of the void-free value while the 0.5 % laminate was set to 1, so the first half per cent lost twice its
+  share; they are now all divided by the value at 0.5 %. The file is still not checked against the paper. No coefficient
+  changes.
+  - Headline 10.72 to 10.58 % over 59 entries and 439 points (7.15 % up to 5 % voids, 17.77 % beyond). Interlaminar shear
+    16.0 to 15.7 %, flexural modulus 11.9 to 11.5 %; FE strengths 12.4 to 12.3 %, FE moduli 6.6 to 6.4 %.
 - **A layup given to `FESolver` that is not the mesh's is refused.** The solve always took the mesh's layup, and the other one was
   ignored without a word. `'QI'` is the default of the argument, so it is not checked.
 - **The app: an older stiffness rule alone gives the older numbers** (#285). It now brings the void shape it was checked with, as in the

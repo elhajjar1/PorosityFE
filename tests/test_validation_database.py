@@ -71,7 +71,16 @@ def test_ghiorse_1993_dataset_loads():
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                         'validation', 'datasets', 'ghiorse_1993.json')
     data = load_dataset(path)
-    assert 'ilss' in data['properties']
+    assert set(data['properties']) == {'ilss', 'flexural_modulus'}
+    # Calculated from the rates the paper states, as shares of the void-free value, and
+    # divided by the 0.5 % laminate. That one was set to 1 with the others left
+    # relative to 0 % voids, so the first half per cent lost twice its share (#281).
+    for name, rate in (('ilss', 0.097), ('flexural_modulus', 0.053)):
+        prop = data['properties'][name]
+        vp = prop['void_content_pct']
+        assert vp[0] == data['baseline_porosity_pct'] == 0.5
+        assert prop['normalized_values'] == pytest.approx(
+            [(1 - rate * v) / (1 - rate * vp[0]) for v in vp], abs=6e-5)
 
 
 @pytest.mark.parametrize('name, properties, points', [
@@ -469,7 +478,8 @@ def test_predict_strength_runs_for_transverse_tensile():
 # worse), the 15 modulus / cross-ply entries are bit-identical. The entries of
 # Jeong 1997, Liu 2006, Olivier 1995, Bowles 1992, Liu 2018 and Stamopoulos
 # 2016 are those of the data read again from the papers (2026-12-30): new data,
-# the same model.
+# the same model. Those of Ghiorse 1993 are of its rates read as shares of the
+# void-free value (#281).
 # ---------------------------------------------------------------------------
 
 _MAE_BASELINES = {
@@ -487,8 +497,8 @@ _MAE_BASELINES = {
     ('elhajjar_2025', 'tensile_strength'): 8.340,
     ('gagauz_2017_8552', 'ilss'): 22.2,
     ('gagauz_2017_m21', 'ilss'): 35.129,
-    ('ghiorse_1993', 'flexural_modulus'): 16.582,
-    ('ghiorse_1993', 'ilss'): 12.186,
+    ('ghiorse_1993', 'flexural_modulus'): 13.491,
+    ('ghiorse_1993', 'ilss'): 6.744,
     ('goodwin_1997_5h', 'ilss'): 14.462,
     ('goodwin_1997_plain', 'ilss'): 21.622,
     ('jeong_1997_fabric', 'ilss'): 9.148,
@@ -650,8 +660,8 @@ def test_headline_mae_pinned(_all_results):
     # 12.067 / 14.894 before the coefficients of in-plane shear and transverse
     # tension were lowered from 8.0 and 10.0 to 6.0 and 6.6; 11.082 / 14.358 before
     # the voids were taken as long and flat (porosity_degradation='long_voids').
-    assert s['property_weighted_mae'] == pytest.approx(10.720, abs=0.05)
-    assert s['point_weighted_mae'] == pytest.approx(14.129, abs=0.05)
+    assert s['property_weighted_mae'] == pytest.approx(10.576, abs=0.05)
+    assert s['point_weighted_mae'] == pytest.approx(14.032, abs=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -966,5 +976,5 @@ def test_report_has_a_separate_toughness_section(_all_results, tmp_path):
     assert '| russell_street_1982 | G_Ic | mixed | insert | 2 | 14.20 |' in tail
     assert '| russell_street_1982 | G_IIc | initiation | insert | 1 | 33.16 |' in tail
     assert '| vorobyev_2020 | G_Ic | initiation | insert | 2 | 76.29 |' in tail
-    assert 'Property-weighted: **10.72%**' in head
+    assert 'Property-weighted: **10.58%**' in head
     assert 'not an independent validation' in tail

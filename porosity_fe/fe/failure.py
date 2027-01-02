@@ -499,10 +499,10 @@ def degraded_strengths(material: MaterialProperties, void_shape_radii: tuple | N
     tension, ``S12`` and ``Yc`` in-plane shear, ``S23`` interlaminar shear.
     The void shape and ``porosity_degradation`` do not enter. On the
     validation database the FE first-ply-failure strengths have a mean
-    absolute error of 13.0 % with it and of 21.2 % with ``'stiffness'``
+    absolute error of 12.9 % with it and of 21.0 % with ``'stiffness'``
     (``validate_porosity --fe --fe-first-ply``; 39 sets of tests); the
-    ultimate loads, which are what the coupon tests measure, 12.4 % and
-    21.4 %, against 12.8 % for the empirical solver, whose coefficients these
+    ultimate loads, which are what the coupon tests measure, 12.3 % and
+    21.2 %, against 12.7 % for the empirical solver, whose coefficients these
     are. The coefficients are fitted to laminate coupons up to 5 % voids and
     applied here to a ply at the local void content, an assumption; and a
     first-ply failure is not a laminate's strength.

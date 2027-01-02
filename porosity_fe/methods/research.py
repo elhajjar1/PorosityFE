@@ -175,9 +175,9 @@ RESEARCH: tuple[Method, ...] = (
             "Gives the flexural modulus of a porous laminate, from laminate theory or from the "
             "three- and four-point flexure specimens of ASTM D7264."),
         evidence=(
-            "Against seven sets of flexure tests on porous laminates it is 11.9 % off, where "
-            "assuming that voids do nothing is 14.8 %, and it is the closer in each set. But the "
-            "tests lost 12.1 % on average and the model loses 2.5 %, less than a quarter. None "
+            "Against seven sets of flexure tests on porous laminates it is 11.5 % off, where "
+            "assuming that voids do nothing is 14.3 %, and it is the closer in each set. But the "
+            "tests lost 11.8 % on average and the model loses 2.5 %, less than a quarter. None "
             "of the studies here records how much thicker the porous coupons were, which would "
             "tell part of the rest."),
         limits=(
@@ -334,7 +334,7 @@ RESEARCH: tuple[Method, ...] = (
             "through the empirical knockdown, and ranks which of them matters most."),
         evidence=(
             "The band is still too narrow. The range meant to hold 90 % of the results holds "
-            "54 % of the 196 strengths measured on laminates with up to 5 % voids, and 75 % with "
+            "54 % of the 196 strengths measured on laminates with up to 5 % voids, and 74 % with "
             "the scatter of the strength added (26 and 68 % in compression). That is with the "
             "scatter of the coefficient between published studies, the default, each study left "
             "out of the scatter it is compared with. With an assumed 10 % instead it holds 24 "
@@ -407,8 +407,8 @@ RESEARCH: tuple[Method, ...] = (
             "the ply more through its thickness than in its plane, and strengths that read "
             "the void content of the whole ply instead of each element's own."),
         evidence=(
-            "The stiffness-based strengths are 21.4 % off over 39 sets of strength tests on "
-            "porous laminates, against 12.4 % for the default and 25.2 % for assuming that voids "
+            "The stiffness-based strengths are 21.2 % off over 39 sets of strength tests on "
+            "porous laminates, against 12.3 % for the default and 25.0 % for assuming that voids "
             "do nothing: they fall too little. The directional option is further off than the "
             "default from the through-thickness stiffness measured in two studies: it "
             "loses too little. Together the two keep 0.87 of the through-thickness strength "

@@ -109,14 +109,14 @@ below 0.01:
 |---|---|---|---|---|---|
 | Tensile | 5 | 2.32 % | 2.31 % | 3.06 % | 3.47 % |
 | Compressive | 1 | 2.65 % | 1.77 % | 7.65 % | 9.10 % |
-| Flexural | 7 | 11.91 % | 11.79 % | 14.61 % | 14.78 % |
+| Flexural | 7 | 11.47 % | 11.35 % | 14.16 % | 14.32 % |
 | Transverse tensile | 4 | 1.71 % | 7.31 % | 2.11 % | 4.20 % |
 | Shear | 3 | 9.45 % | 9.69 % | 9.13 % | 11.34 % |
-| All | 20 | 6.64 % | 7.71 % | 8.05 % | 9.04 % |
+| All | 20 | 6.49 % | 7.55 % | 7.89 % | 8.88 % |
 
 Each of the two older rules is close in one direction: `'diluted'` along the fibres and
-`'isotropic'` across them. The default is about as good as the better of the two in both: 7.5 %
-over the thirteen sets of moduli that the fibres carry (7.4 and 9.6 %), and 5.0 % over the seven that the matrix
+`'isotropic'` across them. The default is about as good as the better of the two in both: 7.3 %
+over the thirteen sets of moduli that the fibres carry (7.1 and 9.4 %), and 5.0 % over the seven that the matrix
 carries (8.3 and 5.1 %).
 
 Across the fibres, study by study, it is 0.7 % off for Aratama et al. 2019, 0.3 % for Liu et al.
@@ -317,7 +317,7 @@ each study, and what each explanation could give at most:
 | Olivier 1995, second prepreg, UD, 8.4 % | 0.838 | 0.983 | 0.966 | 0.929 | 0.855 |
 | Liu 2006, 0/90, 3.1 % | 0.825 | 0.994 | 0.990 | 0.975 | 0.942 |
 | Liu 2004, 0/90, 8.0 % | 0.590 | 0.981 | 0.969 | 0.925 | 0.845 |
-| Ghiorse 1993, 0/90, 5.0 % | 0.735 | 0.993 | 0.993 | 0.955 | 0.900 |
+| Ghiorse 1993, 0/90, 5.0 % | 0.755 | 0.993 | 0.993 | 0.955 | 0.900 |
 
 All shares are against the least porous laminate of the study. The first two explanations are lamination theory with the
 transverse shear of the beam ({doc}`fe`, "Flexure") at the test's span (16 thicknesses where

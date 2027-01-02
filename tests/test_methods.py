@@ -154,7 +154,7 @@ class TestTheRule:
                 assert errors[name][2] > 0.5 * errors[name][3], name
         assert {name: errors[name][0] / errors[name][1] for name in names
                 if name.endswith('strength') or name == 'ilss'} == pytest.approx({
-            'ilss': 0.444, 'tensile_strength': 1.000, 'compression_strength': 0.635,
+            'ilss': 0.440, 'tensile_strength': 1.000, 'compression_strength': 0.635,
             'shear_strength': 0.480, 'transverse_tensile_strength': 0.572}, abs=0.005)
 
     def test_the_transverse_modulus_does(self, errors):
@@ -185,5 +185,5 @@ class TestTheRule:
 
     def test_the_flexural_modulus_misses_most_of_the_loss(self, errors):
         """Why it is a research method. If this fails the model has improved."""
-        assert errors['flexural_modulus'][2:] == pytest.approx([2.54, 12.1], abs=0.05)
+        assert errors['flexural_modulus'][2:] == pytest.approx([2.54, 11.77], abs=0.05)
         assert method('flexure').section == 'research'
